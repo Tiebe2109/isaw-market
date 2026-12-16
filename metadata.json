@@ -1,0 +1,6 @@
+{
+  "name": "EthioMarket",
+  "description": "Ethiopian multi-vendor marketplace with verified dual-track delivery dispatch, secret-code handoff verification, and Telebirr/CBE/COD checkout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

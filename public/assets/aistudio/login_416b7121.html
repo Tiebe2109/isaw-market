@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login | EthioMarket</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light d-flex align-items-center" style="min-height: 100vh;">
+    <div class="container" style="max-width: 400px;">
+        <div class="card shadow p-4 border-0">
+            <h3 class="fw-bold text-center mb-4">Login</h3>
+            
+            <div id="errorAlert" class="alert alert-danger d-none small fw-bold text-center" role="alert"></div>
+
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label>User Name</label>
+                    <input type="text" id="loginName" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label>Phone Number</label>
+                    <input type="tel" id="loginPhone" class="form-control" 
+                           pattern="^(09|07)\d{8}$" 
+                           title="Phone number must be 10 digits and start with 09 or 07"
+                           placeholder="09... or 07..." required>
+                </div>
+                <button type="submit" id="sendOtpBtn" class="btn btn-primary w-100">Send OTP</button>
+            </form>
+
+            <form id="otpForm" class="mt-3 d-none">
+                <hr>
+                <div class="mb-3">
+                    <label id="otpLabel">OTP Code</label>
+                    <input type="text" id="otpCode" class="form-control text-center fw-bold"
+                           maxlength="6" placeholder="Enter OTP code">
+                    <div id="otpHint" class="form-text d-none text-primary fw-bold">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Enter the OTP code your admin gave you.
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success w-100">Verify & Login</button>
+            </form>
+        </div>
+        <div class="text-center mt-3">
+            <a href="agent-register.html" class="text-decoration-none small text-muted">
+                Delivery agent? <strong>Register here</strong>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // Auto-fill from Registration
+        document.getElementById('loginName').value = localStorage.getItem('pendingName') || '';
+        document.getElementById('loginPhone').value = localStorage.getItem('pendingPhone') || '';
+
+        function showError(message) {
+            const alertBox = document.getElementById('errorAlert');
+            alertBox.innerText = message;
+            alertBox.classList.remove('d-none');
+        }
+
+        function hideError() {
+            document.getElementById('errorAlert').classList.add('d-none');
+        }
+
+        document.getElementById('loginForm').onsubmit = async (e) => {
+            e.preventDefault();
+            hideError();
+            
+            const name = document.getElementById('loginName').value;
+            const phone = document.getElementById('loginPhone').value;
+
+            // 1. Frontend Validation
+            const phoneRegex = /^(09|07)\d{8}$/;
+            if (!phoneRegex.test(phone)) {
+                showError("Invalid Phone: Must be 10 digits starting with 09 or 07.");
+                return;
+            }
+
+            try {
+                // 2. Sending Name + Phone to check if they match in the DB
+                const res = await fetch('/api/auth/send-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, phone })
+                });
+
+                const data = await res.json();
+                
+                if (data.success) {
+                    document.getElementById('otpForm').classList.remove('d-none');
+                    document.getElementById('sendOtpBtn').disabled = true;
+
+                    if (data.is_agent) {
+                        // Agent: field stays empty, they type the OTP admin gave them
+                        document.getElementById('otpLabel').innerText = 'OTP Code';
+                        document.getElementById('otpHint').classList.remove('d-none');
+                        document.getElementById('otpCode').focus();
+                    } else {
+                        // Customer/Admin: auto-fill OTP from response
+                        document.getElementById('otpCode').value = data.otp;
+                        document.getElementById('otpLabel').innerText = 'OTP Code (Auto-filled)';
+                    }
+                } else {
+                    // If backend catches suspension here, it will show the reason
+                    showError(data.error || "Login failed. Please check your credentials."); 
+                }
+            } catch (err) {
+                showError("Network error. Could not connect to the server.");
+            }
+        };
+
+        document.getElementById('otpForm').onsubmit = async (e) => {
+            e.preventDefault();
+            hideError();
+
+            try {
+                const res = await fetch('/api/auth/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        phone: document.getElementById('loginPhone').value,
+                        otp: document.getElementById('otpCode').value
+                    })
+                });
+
+                const data = await res.json();
+                
+                if (data.success) {
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+
+                    // ROLE-BASED REDIRECTION
+                    if (data.user.role === 'admin') {
+                        window.location.href = 'admin.html';
+                    } else if (data.user.role === 'agent') {
+                        window.location.href = 'agent.html';
+                    } else {
+                        window.location.href = 'index.html';
+                    }
+                } else {
+                    // This change is critical: It passes the server's specific error message 
+                    // (e.g., "Account Suspended") instead of defaulting to "Invalid OTP"
+                    showError(data.error || "Invalid OTP code.");
+                }
+            } catch (err) {
+                showError("Network error. Could not verify OTP.");
+            }
+        };
+    </script>
+</body>
+</html>

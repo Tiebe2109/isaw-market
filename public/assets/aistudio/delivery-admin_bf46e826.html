@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Delivery Control</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f2f4f8;--surface:#ffffff;--surface2:#f7f8fc;
+  --border:#e0e4ef;--ink:#1a1d2e;--muted:#8892a4;
+  --blue:#1a56c4;--blue-light:#eef3fd;
+  --green:#1a7a4f;--green-light:#e6f5ee;
+  --amber:#b86d00;--amber-light:#fdf3e0;
+  --red:#c0392b;--red-light:#fde8e6;
+  --teal:#0e8a72;--teal-light:#e2f7f3;
+}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+
+/* header */
+header{background:var(--ink);color:#e8ecf5;padding:0 32px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.brand{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;letter-spacing:-.2px}
+.brand em{color:#7eb8ff;font-style:normal}
+.admin-badge{background:rgba(126,184,255,.12);border:1px solid rgba(126,184,255,.3);color:#7eb8ff;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:2px;padding:4px 12px;border-radius:4px;text-transform:uppercase}
+
+/* tabs */
+.tab-bar{background:var(--surface);border-bottom:2px solid var(--border);padding:0 32px;display:flex;gap:0}
+.tab{padding:14px 20px;font-size:13px;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--muted);font-family:'IBM Plex Sans',sans-serif;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;display:flex;align-items:center;gap:6px}
+.tab.on{color:var(--ink);border-bottom-color:var(--blue)}
+.tab:hover{color:var(--ink)}
+.tab-count{background:var(--red);color:#fff;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:1px 6px;border-radius:99px;display:none}
+.tab-count.show{display:inline}
+
+.page{max-width:1000px;margin:0 auto;padding:28px 24px}
+
+/* auth */
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:36px;max-width:400px;box-shadow:0 2px 16px rgba(26,29,46,.07)}
+.auth-card h2{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;margin-bottom:4px}
+.auth-card p{color:var(--muted);font-size:13px;margin-bottom:28px}
+label{display:block;font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+input{width:100%;padding:11px 13px;background:var(--bg);border:1.5px solid var(--border);border-radius:9px;font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--ink);outline:none;transition:border-color .2s;margin-bottom:14px}
+input:focus{border-color:var(--blue)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:9px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--ink);color:#fff;width:100%}
+.btn-primary:hover{background:#2a2f42}
+.btn-sm{padding:7px 13px;font-size:12px;border-radius:7px;width:auto}
+.btn-approve{background:var(--green-light);color:var(--green);border:1.5px solid #a8d8bf;font-weight:600}
+.btn-approve:hover{background:var(--green);color:#fff}
+.btn-reject{background:var(--red-light);color:var(--red);border:1.5px solid #f5b5af}
+.btn-reject:hover{background:var(--red);color:#fff}
+.btn-ghost{background:transparent;border:1.5px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--blue);color:var(--blue)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.otp-row{display:flex;gap:8px;align-items:flex-end}
+.otp-row input{margin-bottom:0}
+.field{margin-bottom:14px}
+.field input{margin-bottom:0}
+
+/* KPI strip */
+.kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px 18px;border-left:4px solid var(--border)}
+.kpi.k1{border-left-color:var(--blue)}
+.kpi.k2{border-left-color:var(--amber)}
+.kpi.k3{border-left-color:var(--teal)}
+.kpi.k4{border-left-color:var(--green)}
+.kpi-lbl{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.kpi-val{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:600}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* section heading */
+.sec-hd{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+
+/* approval card */
+.ap-list{display:flex;flex-direction:column;gap:12px;margin-bottom:32px}
+.ap-card{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:20px;display:flex;gap:20px;justify-content:space-between;align-items:flex-start;box-shadow:0 1px 8px rgba(26,29,46,.05);animation:fadeIn .3s ease both}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.ap-card.match{border-color:#a8d8bf;background:#fbfffe}
+.ap-card.mismatch{border-color:#f5b5af;background:#fffbfb}
+.ap-card.resolved{opacity:.55;border-style:dashed}
+
+.ap-left{flex:1}
+.ap-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.ap-meta{font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px}
+
+/* code comparison */
+.code-compare{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.code-box{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 16px;min-width:110px}
+.code-box-lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.code-box-val{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;letter-spacing:3px}
+.code-box.buyer .code-box-val{color:var(--blue)}
+.code-box.agent .code-box-val{color:var(--amber)}
+.arrow{font-size:18px;color:var(--muted)}
+.match-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 13px;border-radius:99px;font-size:11px;font-weight:600;margin-top:12px}
+.pill-match{background:var(--green-light);color:var(--green)}
+.pill-mismatch{background:var(--red-light);color:var(--red)}
+
+.ap-actions{display:flex;flex-direction:column;gap:8px;flex-shrink:0;padding-top:2px}
+
+/* all-deliveries table */
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(26,29,46,.05)}
+.table-toolbar{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);gap:12px;flex-wrap:wrap}
+.search{padding:8px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;color:var(--ink);outline:none;width:200px}
+.search:focus{border-color:var(--blue)}
+.filter-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.ftab{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'IBM Plex Sans',sans-serif;transition:all .15s}
+.ftab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+table{width:100%;border-collapse:collapse}
+thead th{padding:10px 16px;text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--surface2);border-bottom:1px solid var(--border)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+tbody td{padding:11px 16px;font-size:13px;vertical-align:middle}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500}
+.chip-assigned{background:var(--blue-light);color:var(--blue)}
+.chip-picked{background:var(--amber-light);color:var(--amber)}
+.chip-way{background:var(--amber-light);color:var(--amber)}
+.chip-pending{background:#fff8db;color:#9a6a00;border:1px solid #f0d080}
+.chip-delivered{background:var(--green-light);color:var(--green)}
+.chip-cancelled{background:var(--red-light);color:var(--red)}
+
+/* misc */
+.spinner{width:26px;height:26px;border:2.5px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:60px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:60px 0;color:var(--muted)}
+.empty-icon{font-size:40px;margin-bottom:12px}
+.toast{position:fixed;bottom:20px;right:20px;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:500;z-index:999;opacity:0;transform:translateY(8px);transition:all .25s;max-width:300px}
+.toast.show{opacity:1;transform:translateY(0)}
+.ts{background:var(--ink);color:#fff}
+.te{background:var(--red);color:#fff}
+.signout-btn{background:none;border:none;color:#6a7490;font-family:'IBM Plex Sans',sans-serif;font-size:12px;cursor:pointer;margin-left:16px}
+.signout-btn:hover{color:#ff4757}
+
+/* contact chips on approval cards */
+.contact-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.contact-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:500;background:var(--surface2);border:1px solid var(--border);color:var(--ink)}
+.contact-chip a{color:inherit;text-decoration:none;font-weight:600}
+.contact-chip a:hover{color:var(--blue);text-decoration:underline}
+
+/* flagged reports */
+.flag-list{display:flex;flex-direction:column;gap:10px}
+.flag-card{background:var(--surface);border:1.5px solid #f5b5af;border-radius:12px;padding:18px 20px;animation:fadeIn .3s ease both}
+.flag-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.flag-meta{font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px}
+.flag-reason{display:inline-flex;align-items:center;gap:5px;background:var(--red-light);color:var(--red);font-size:11px;font-weight:600;padding:3px 10px;border-radius:6px;margin-bottom:8px}
+.flag-note{font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:9px 12px;line-height:1.6;margin-top:8px}
+.flag-head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.btn-resolve{background:var(--green-light);color:var(--green);border:1.5px solid #a8d8bf;font-size:11px;font-weight:600;padding:5px 13px;border-radius:7px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;transition:all .15s;flex-shrink:0}
+.btn-resolve:hover{background:var(--green);color:#fff}
+
+/* reject modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(26,29,46,.5);z-index:600;display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)}
+.modal-box{background:var(--surface);border-radius:14px;padding:28px;max-width:420px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);animation:fadeIn .2s ease}
+.modal-box h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.modal-box p{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.6}
+.modal-lbl{display:block;font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.modal-sel{width:100%;padding:10px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);outline:none;margin-bottom:12px}
+.modal-sel:focus{border-color:var(--blue)}
+.modal-ta{width:100%;padding:10px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);outline:none;resize:vertical;min-height:80px;margin-bottom:18px}
+.modal-ta:focus{border-color:var(--blue)}
+.modal-btns{display:flex;gap:10px;justify-content:flex-end}
+.btn-cancel-m{background:transparent;border:1.5px solid var(--border);color:var(--muted);padding:9px 18px;border-radius:8px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;cursor:pointer}
+.btn-reject-m{background:var(--red);color:#fff;padding:9px 20px;border-radius:8px;font-size:13px;font-weight:600;font-family:'IBM Plex Sans',sans-serif;cursor:pointer;border:none;transition:.15s}
+.btn-reject-m:hover{background:#a93226}
+.btn-reject-m:disabled{opacity:.45;cursor:not-allowed}
+
+/* auto-refresh pulse */
+.refresh-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;margin-left:8px;animation:pulse-dot 2s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.65)}}
+</style>
+</head>
+<body>
+
+<!-- AUTH GATE -->
+<div id="viewAuth" style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg)">
+  <div class="auth-card">
+    <h2>Admin Access</h2>
+    <p>Delivery verification and control center</p>
+    <div id="s1">
+      <div class="field"><label>Full Name</label><input id="lName" placeholder="Admin name"></div>
+      <div class="field"><label>Phone</label><input id="lPhone" type="tel" placeholder="09xxxxxxxx"></div>
+      <button class="btn btn-primary" onclick="sendOtp()">Request OTP →</button>
+    </div>
+    <div id="s2" style="display:none">
+      <div class="field"><label>OTP Code</label>
+        <div class="otp-row">
+          <input id="otp" maxlength="6" placeholder="------" style="letter-spacing:5px;text-align:center;font-size:18px">
+          <button class="btn btn-ghost btn-sm" onclick="sendOtp()" style="margin-bottom:0">Resend</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="margin-top:6px" onclick="verifyOtp()">Verify →</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="viewMain" style="display:none">
+  <header>
+    <div class="brand">Ethio<em>Market</em> <span style="color:#4a5568;font-size:12px;font-weight:400;margin-left:8px">Delivery Control</span></div>
+    <div style="display:flex;align-items:center">
+      <span id="adminNameEl" style="font-size:12px;color:#6a7490"></span>
+      <button class="signout-btn" onclick="logout()">↩ Sign out</button>
+      <div class="admin-badge" style="margin-left:14px">Admin</div>
+    </div>
+  </header>
+
+  <div class="tab-bar">
+    <button class="tab on" onclick="switchTab('approvals',this)">
+      🔔 Pending Approvals
+      <span class="tab-count" id="pendingCount">0</span>
+    </button>
+    <button class="tab" onclick="switchTab('all',this)">🚚 All Deliveries</button>
+    <button class="tab" onclick="switchTab('flagged',this)">
+      🚩 Agent Reports
+      <span class="tab-count" id="flagCount">0</span>
+    </button>
+  </div>
+
+  <!-- TAB: Approvals -->
+  <div id="tabApprovals" class="page">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px">
+      <div class="sec-hd" style="margin-bottom:0">Awaiting Verification</div>
+      <span class="refresh-dot" title="Auto-refreshing every 30s"></span>
+    </div>
+    <div class="kpi-strip" id="kpiStrip"><div style="grid-column:span 4"><div class="spinner"></div></div></div>
+    <div id="approvalsList"><div class="spinner"></div></div>
+  </div>
+
+  <!-- TAB: All -->
+  <div id="tabAll" class="page" style="display:none">
+    <div id="allWrap"><div class="spinner"></div></div>
+  </div>
+
+  <!-- TAB: Flagged Reports -->
+  <div id="tabFlagged" class="page" style="display:none">
+    <div class="sec-hd">Agent Problem Reports</div>
+    <div id="flaggedList"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<!-- Reject Modal -->
+<div class="modal-overlay" id="rejectModal" style="display:none" onclick="if(event.target===this)closeRejectModal()">
+  <div class="modal-box">
+    <h3>✗ Reject Submission</h3>
+    <p>The agent will be reset to <strong>On-the-Way</strong> and must collect the correct code from the buyer again.</p>
+    <label class="modal-lbl">Reason for Rejection</label>
+    <select class="modal-sel" id="rejectReason">
+      <option value="">— Select reason —</option>
+      <option value="code_mismatch">Code does not match buyer's code</option>
+      <option value="suspicious">Suspicious submission</option>
+      <option value="buyer_complaint">Buyer has raised a complaint</option>
+      <option value="other">Other</option>
+    </select>
+    <label class="modal-lbl">Additional Notes <span style="font-weight:400;text-transform:none">(optional)</span></label>
+    <textarea class="modal-ta" id="rejectNote" placeholder="Add context for the agent or your records…"></textarea>
+    <div class="modal-btns">
+      <button class="btn-cancel-m" onclick="closeRejectModal()">Cancel</button>
+      <button class="btn-reject-m" id="rejectSubmitBtn" onclick="confirmReject()">✗ Confirm Reject</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let token = localStorage.getItem('em_admin_token');
+let user  = JSON.parse(localStorage.getItem('em_admin_user') || 'null');
+let phone = '';
+let allDeliveries = [];
+let allFilter = 'all';
+let allSearch = '';
+let rejectItemId = null;
+let autoRefreshTimer = null;
+
+// In-memory flagged reports (populated from agent submissions)
+// Replace with real API fetch when backend endpoint exists
+let flaggedReports = JSON.parse(sessionStorage.getItem('em_flagged') || '[]');
+
+if (token && user && user.role === 'admin') showMain();
+
+function toast(msg, type='s') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show t${type}`;
+  setTimeout(() => t.className='toast', 3200);
+}
+
+async function sendOtp() {
+  const name = document.getElementById('lName').value.trim();
+  phone = document.getElementById('lPhone').value.trim();
+  if (!name||!phone) return toast('Fill in both fields','e');
+  const r = await fetch(`${API}/api/auth/send-otp`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone})});
+  const d = await r.json();
+  if (!r.ok) return toast(d.error,'e');
+  document.getElementById('s1').style.display='none';
+  document.getElementById('s2').style.display='block';
+  if (d.otp) toast(`[DEV] OTP: ${d.otp}`);
+}
+
+async function verifyOtp() {
+  const otp = document.getElementById('otp').value.trim();
+  const r = await fetch(`${API}/api/auth/verify`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,otp})});
+  const d = await r.json();
+  if (!r.ok) return toast(d.error,'e');
+  if (d.user.role !== 'admin') return toast('Not an admin account.','e');
+  token=d.token; user=d.user;
+  localStorage.setItem('em_admin_token',token);
+  localStorage.setItem('em_admin_user',JSON.stringify(user));
+  showMain();
+}
+
+function showMain() {
+  document.getElementById('viewAuth').style.display='none';
+  document.getElementById('viewMain').style.display='block';
+  document.getElementById('adminNameEl').textContent = user?.name||'';
+  loadApprovals();
+  // Auto-refresh approvals every 30 seconds
+  autoRefreshTimer = setInterval(() => {
+    const approvalsVisible = document.getElementById('tabApprovals').style.display !== 'none';
+    if (approvalsVisible) loadApprovals();
+  }, 30000);
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('tabApprovals').style.display = tab==='approvals' ? 'block':'none';
+  document.getElementById('tabAll').style.display       = tab==='all'       ? 'block':'none';
+  document.getElementById('tabFlagged').style.display   = tab==='flagged'   ? 'block':'none';
+  if (tab==='all') loadAll();
+  if (tab==='flagged') renderFlagged();
+}
+
+// ── APPROVALS TAB ──
+async function loadApprovals() {
+  const ra = await fetch(`${API}/api/admin/deliveries`,{headers:{Authorization:`Bearer ${token}`}});
+  const all = await ra.json();
+  renderKPIs(all);
+
+  const rp = await fetch(`${API}/api/admin/deliveries/pending`,{headers:{Authorization:`Bearer ${token}`}});
+  const pending = await rp.json();
+
+  const countEl = document.getElementById('pendingCount');
+  if (pending.length) { countEl.textContent=pending.length; countEl.classList.add('show'); }
+  else countEl.classList.remove('show');
+
+  const list = document.getElementById('approvalsList');
+  if (!pending.length) {
+    list.innerHTML='<div class="empty"><div class="empty-icon">✅</div><p>No pending approvals — all clear</p></div>';
+    return;
+  }
+  list.innerHTML='';
+  const wrap = document.createElement('div');
+  wrap.className='ap-list';
+  pending.forEach((p,i) => {
+    const card = buildApCard(p);
+    card.style.animationDelay = i*.06+'s';
+    wrap.appendChild(card);
+  });
+  list.appendChild(wrap);
+}
+
+function renderKPIs(all) {
+  const active    = all.filter(d=>!['delivered','cancelled'].includes(d.delivery_status)).length;
+  const pending   = all.filter(d=>d.delivery_status==='pending_approval').length;
+  const delivered = all.filter(d=>d.delivery_status==='delivered').length;
+  const fees      = all.filter(d=>d.delivery_status==='delivered').reduce((s,d)=>s+Number(d.delivery_fee||0),0);
+  document.getElementById('kpiStrip').innerHTML = `
+    <div class="kpi k1"><div class="kpi-lbl">Active</div><div class="kpi-val" style="color:var(--blue)">${active}</div><div class="kpi-sub">in progress</div></div>
+    <div class="kpi k2"><div class="kpi-lbl">Awaiting Approval</div><div class="kpi-val" style="color:var(--amber)">${pending}</div><div class="kpi-sub">need review</div></div>
+    <div class="kpi k3"><div class="kpi-lbl">Delivered</div><div class="kpi-val" style="color:var(--teal)">${delivered}</div><div class="kpi-sub">completed</div></div>
+    <div class="kpi k4"><div class="kpi-lbl">Fees Collected</div><div class="kpi-val" style="color:var(--green);font-size:18px">ETB ${fees.toLocaleString()}</div><div class="kpi-sub">from delivered</div></div>`;
+}
+
+function buildApCard(p) {
+  const isMatch = p.agent_submitted_code && p.secret_code &&
+    p.agent_submitted_code.toUpperCase() === p.secret_code.toUpperCase();
+  const card = document.createElement('div');
+  card.className = `ap-card ${isMatch?'match':'mismatch'}`;
+  card.id = `ap-${p.order_item_id}`;
+  card.innerHTML = `
+    <div class="ap-left">
+      <div class="ap-title">${p.product_name||'Item #'+p.order_item_id}</div>
+      <div class="ap-meta">
+        Order #${p.order_id} · Item #${p.order_item_id}
+      </div>
+      <div class="contact-row">
+        <span class="contact-chip">👤 Buyer: <a href="tel:${p.buyer_phone||''}">${p.buyer_name||'—'}${p.buyer_phone?' · '+p.buyer_phone:''}</a></span>
+        <span class="contact-chip">🚴 Agent: <a href="tel:${p.agent_phone||''}">${p.agent_name||'—'}${p.agent_phone?' · '+p.agent_phone:''}</a></span>
+      </div>
+      <div class="code-compare">
+        <div class="code-box buyer">
+          <div class="code-box-lbl">Buyer's Code</div>
+          <div class="code-box-val">${p.secret_code||'—'}</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="code-box agent">
+          <div class="code-box-lbl">Agent Submitted</div>
+          <div class="code-box-val">${p.agent_submitted_code||'—'}</div>
+        </div>
+      </div>
+      <div class="match-pill ${isMatch?'pill-match':'pill-mismatch'}">
+        ${isMatch ? '✓ Codes match — safe to approve' : '✗ Mismatch — do not approve'}
+      </div>
+    </div>
+    <div class="ap-actions">
+      <button class="btn btn-approve btn-sm" id="apBtn-${p.order_item_id}" onclick="approve(${p.order_item_id})" ${!isMatch?'disabled title="Codes do not match"':''}>✓ Approve</button>
+      <button class="btn btn-reject btn-sm" onclick="openRejectModal(${p.order_item_id})">✗ Reject</button>
+    </div>`;
+  return card;
+}
+
+async function approve(itemId) {
+  const btn = document.getElementById(`apBtn-${itemId}`);
+  btn.disabled=true; btn.textContent='Approving…';
+  const r = await fetch(`${API}/api/admin/deliveries/${itemId}/approve`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});
+  const d = await r.json();
+  if (!r.ok) { toast(d.error,'e'); btn.disabled=false; btn.textContent='✓ Approve'; return; }
+  toast('Delivery approved ✓ Order item marked as delivered');
+  const card = document.getElementById(`ap-${itemId}`);
+  if (card) {
+    card.classList.add('resolved');
+    card.querySelector('.ap-actions').innerHTML='<span style="color:var(--green);font-size:13px;font-weight:600">✓ Approved</span>';
+  }
+  setTimeout(() => loadApprovals(), 1800);
+}
+
+// Reject with modal
+function openRejectModal(itemId) {
+  rejectItemId = itemId;
+  document.getElementById('rejectReason').value = '';
+  document.getElementById('rejectNote').value = '';
+  document.getElementById('rejectModal').style.display = 'flex';
+}
+
+function closeRejectModal() {
+  document.getElementById('rejectModal').style.display = 'none';
+  rejectItemId = null;
+}
+
+async function confirmReject() {
+  const reason = document.getElementById('rejectReason').value;
+  if (!reason) return toast('Please select a reason','e');
+  const note = document.getElementById('rejectNote').value.trim();
+  const btn = document.getElementById('rejectSubmitBtn');
+  btn.disabled=true; btn.textContent='Rejecting…';
+  const r = await fetch(`${API}/api/admin/deliveries/${rejectItemId}/reject`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({reason,note})});
+  const d = await r.json();
+  btn.disabled=false; btn.textContent='✗ Confirm Reject';
+  if (!r.ok) return toast(d.error,'e');
+  toast('Rejected — agent reset to On-the-Way');
+  closeRejectModal();
+  const card = document.getElementById(`ap-${rejectItemId}`);
+  if (card) {
+    card.classList.add('resolved');
+    card.querySelector('.ap-actions').innerHTML='<span style="color:var(--red);font-size:13px;font-weight:600">✗ Rejected</span>';
+  }
+  setTimeout(() => loadApprovals(), 1800);
+}
+
+// ── FLAGGED REPORTS TAB ──
+// Reads from sessionStorage (written by agent page submitFlag).
+// Replace with a real API fetch when you add POST /api/deliveries/:id/report to server.js
+function renderFlagged() {
+  const list = document.getElementById('flaggedList');
+  const reports = JSON.parse(sessionStorage.getItem('em_flagged') || '[]');
+  const unresolved = reports.filter(r=>!r.resolved);
+
+  const flagCountEl = document.getElementById('flagCount');
+  if (unresolved.length) { flagCountEl.textContent=unresolved.length; flagCountEl.classList.add('show'); }
+  else flagCountEl.classList.remove('show');
+
+  if (!reports.length) {
+    list.innerHTML='<div class="empty"><div class="empty-icon">🚩</div><p>No agent reports yet</p></div>';
+    return;
+  }
+
+  const reasonLabels = {
+    buyer_not_responding:'Buyer not responding',
+    buyer_not_accepting:'Buyer refuses delivery',
+    wrong_address:'Wrong / unclear address',
+    buyer_not_home:'Buyer not home',
+    item_damaged:'Item appears damaged',
+    other:'Other'
+  };
+
+  list.innerHTML='';
+  const wrap = document.createElement('div');
+  wrap.className='flag-list';
+  [...reports].reverse().forEach((rep, idx) => {
+    const realIdx = reports.length - 1 - idx;
+    const card = document.createElement('div');
+    card.className='flag-card';
+    if (rep.resolved) card.style.opacity='.55';
+    card.innerHTML=`
+      <div class="flag-head-row">
+        <div>
+          <div class="flag-title">Item #${rep.itemId} — Agent Report</div>
+          <div class="flag-meta">${new Date(rep.ts).toLocaleString('en-ET',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+          <div class="flag-reason">🚩 ${reasonLabels[rep.reason]||rep.reason}</div>
+          ${rep.note?`<div class="flag-note">${rep.note}</div>`:''}
+        </div>
+        ${!rep.resolved
+          ?`<button class="btn-resolve" onclick="resolveFlag(${realIdx})">✓ Mark Resolved</button>`
+          :`<span style="color:var(--green);font-size:12px;font-weight:600">✓ Resolved</span>`}
+      </div>`;
+    wrap.appendChild(card);
+  });
+  list.appendChild(wrap);
+}
+
+function resolveFlag(idx) {
+  const reports = JSON.parse(sessionStorage.getItem('em_flagged') || '[]');
+  if (reports[idx]) { reports[idx].resolved=true; sessionStorage.setItem('em_flagged', JSON.stringify(reports)); }
+  renderFlagged();
+  toast('Report marked as resolved ✓');
+}
+
+// ── ALL DELIVERIES TAB ──
+async function loadAll() {
+  document.getElementById('allWrap').innerHTML='<div class="spinner"></div>';
+  const r = await fetch(`${API}/api/admin/deliveries`,{headers:{Authorization:`Bearer ${token}`}});
+  allDeliveries = await r.json();
+  renderTable();
+}
+
+function renderTable() {
+  const data = allDeliveries.filter(d => {
+    const mf = allFilter==='all' || d.delivery_status===allFilter;
+    const ms = !allSearch || [d.product_name,d.buyer_name,d.agent_name,String(d.order_id)].some(v=>(v||'').toLowerCase().includes(allSearch));
+    return mf && ms;
+  });
+  const wrap = document.getElementById('allWrap');
+
+  const chipMap = {
+    assigned:`<span class="chip chip-assigned">assigned</span>`,
+    picked_up:`<span class="chip chip-picked">picked up</span>`,
+    on_the_way:`<span class="chip chip-way">on the way</span>`,
+    pending_approval:`<span class="chip chip-pending">⏳ pending</span>`,
+    delivered:`<span class="chip chip-delivered">✓ delivered</span>`,
+    cancelled:`<span class="chip chip-cancelled">cancelled</span>`,
+  };
+
+  wrap.innerHTML = `
+    <div class="table-card">
+      <div class="table-toolbar">
+        <div class="filter-tabs">
+          ${['all','assigned','picked_up','on_the_way','pending_approval','delivered'].map(f=>
+            `<button class="ftab ${allFilter===f?'on':''}" onclick="setFilter('${f}',this)">${f==='all'?'All':f.replace(/_/g,' ')}</button>`
+          ).join('')}
+        </div>
+        <input class="search" placeholder="Search…" oninput="setSearch(this.value)" value="${allSearch}">
+      </div>
+      ${!data.length ? '<div class="empty"><div class="empty-icon">🔍</div><p>No results</p></div>' : `
+      <table>
+        <thead>
+          <tr>
+            <th>Item / Order</th><th>Product</th><th>Buyer</th><th>Agent</th>
+            <th>Location</th><th>Fee</th><th>Status</th><th>Approved</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.map(d=>`
+            <tr>
+              <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">#${d.order_item_id}<br><span style="color:var(--muted)">ord #${d.order_id}</span></td>
+              <td style="font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.product_name||'—'}</td>
+              <td>${d.buyer_name||'—'}${d.buyer_phone?`<br><a href="tel:${d.buyer_phone}" style="font-size:11px;color:var(--blue)">${d.buyer_phone}</a>`:''}</td>
+              <td>${d.agent_name||'<span style="color:var(--muted)">—</span>'}${d.agent_phone?`<br><a href="tel:${d.agent_phone}" style="font-size:11px;color:var(--blue)">${d.agent_phone}</a>`:''}</td>
+              <td style="font-size:12px">${d.city||''}${d.subcity_region?'<br><span style="color:var(--muted)">'+d.subcity_region+'</span>':''}</td>
+              <td style="font-family:'IBM Plex Mono',monospace;font-weight:600">ETB ${Number(d.delivery_fee||0).toLocaleString()}</td>
+              <td>${chipMap[d.delivery_status]||`<span class="chip">${d.delivery_status}</span>`}</td>
+              <td style="font-size:11px;color:var(--muted)">${d.approved_at?new Date(d.approved_at).toLocaleDateString('en-ET',{day:'numeric',month:'short'}):'—'}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`}
+    </div>`;
+}
+function setFilter(f, btn) {
+  allFilter = f;
+  document.querySelectorAll('.ftab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderTable();
+}
+function setSearch(v) { allSearch = v.toLowerCase(); renderTable(); }
+
+function logout() {
+  clearInterval(autoRefreshTimer);
+  localStorage.removeItem('em_admin_token');
+  localStorage.removeItem('em_admin_user');
+  location.reload();
+}
+
+</script>
+</body>
+</html>

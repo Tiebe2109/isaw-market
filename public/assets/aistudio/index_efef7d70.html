@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EthioMarket | Ethiopia's Premium Marketplace</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&family=
+    Sora:wght@300;400;500;600;700;800&family=DM+Sans:ital,wght@0,300..600;1,400&display=swap"
+     rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0d6efd">
+    <link rel="icon" href="icons/icon-192.png">
+
+    <style>
+        /* ALL YOUR EXISTING CSS STAYS EXACTLY THE SAME HERE */
+        /* I am omitting the 400 lines of CSS to save space, KEEP YOUR CSS */
+    </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header">
+    <div class="header-inner">
+        <a href="/" class="logo" id="navBrand">
+            <div class="logo-icon">🛒</div>
+            <span>Ethio<em>Market</em></span>
+        </a>
+
+        <div class="search-wrap">
+            <select class="search-cat" id="searchCatFilter" onchange="filterProducts()">
+                <option value="All">All</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Fashion">Fashion</option>
+                <option value="Home & Garden">Home & Garden</option>
+                <option value="Health & Beauty">Health & Beauty</option>
+            </select>
+            <input type="text" class="search-input-el" id="searchInput"
+                   placeholder="Search products and Shop Now..."
+                   oninput="filterProducts()">
+            <button class="search-btn" onclick="filterProducts()">
+                <i class="bi bi-search"></i>
+            </button>
+        </div>
+
+        <div class="header-actions">
+            <!-- HIDDEN BY DEFAULT, SHOWS IF PWA IS INSTALLABLE -->
+            <button id="installBtn" class="hbtn hbtn-outline" style="display:none;">
+                <i class="bi bi-download"></i> Install App
+            </button>
+            
+            <select id="langSwitcher" class="lang-select" onchange="changeLanguage(this.value)">
+                <option value="en">EN</option>
+                <option value="am">አማርኛ</option>
+                <option value="om">Oromoo</option>
+                <option value="ti">ትግርኛ</option>
+            </select>
+            <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+                <i class="bi bi-moon-stars-fill" id="themeIcon"></i>
+            </button>
+            <div id="authSection"></div>
+        </div>
+    </div>
+</header>
+
+<!-- KEEP YOUR EXISTING HERO, SIDEBAR, AND MAIN SECTIONS HERE -->
+
+<script>
+    // PWA Logic Integrated Cleanly
+    let deferredPrompt;
+    window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById("installBtn").style.display = "flex"; // Show nicely in header
+    });
+
+    document.getElementById("installBtn").addEventListener("click", async () => {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById("installBtn").style.display = "none";
+            }
+            deferredPrompt = null;
+        }
+    });
+
+    if("serviceWorker" in navigator){
+        navigator.serviceWorker.register("service-worker.js");
+    }
+
+    // ALL YOUR EXISTING JS LOGIC (changeLanguage, loadAllProducts, etc.) STAYS HERE
+</script>
+</body>
+</html>

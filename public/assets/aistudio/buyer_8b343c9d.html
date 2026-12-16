@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Orders — EthioMarket</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #ffffff;
+    --border: #e2ddd5;
+    --text: #1a1208;
+    --muted: #8a7d6b;
+    --accent: #c8622a;
+    --accent2: #2a7a4f;
+    --warn: #b8860b;
+    --track-line: #d4cfc7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* grain overlay */
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.5;
+  }
+
+  header {
+    background: var(--text); color: var(--bg); padding: 0 40px;
+    display: flex; align-items: center; justify-content: space-between; height: 64px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .header-role { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #a09080; }
+
+  .main { max-width: 860px; margin: 0 auto; padding: 48px 24px; }
+
+  h1 { font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800; letter-spacing: -1px; margin-bottom: 6px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 40px; }
+
+  /* Auth gate */
+  .auth-gate { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 40px; max-width: 420px; }
+  .auth-gate h2 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .auth-gate p { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+
+  label { display: block; font-size: 11px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  input { width: 100%; padding: 12px 14px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--text); outline: none; transition: border-color 0.2s; margin-bottom: 16px; }
+  input:focus { border-color: var(--accent); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 24px; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: white; width: 100%; }
+  .btn-primary:hover { background: #a8521f; transform: translateY(-1px); }
+  .btn-sm { padding: 8px 16px; font-size: 13px; border-radius: 8px; }
+  .btn-accept { background: var(--accent2); color: white; }
+  .btn-accept:hover { background: #1f6040; }
+  .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .otp-row { display: flex; gap: 10px; }
+  .otp-row input { margin-bottom: 0; }
+
+  /* Order cards */
+  .orders-list { display: flex; flex-direction: column; gap: 24px; }
+
+  .order-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+    animation: slideUp 0.4s ease both;
+  }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .order-header {
+    padding: 20px 24px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #faf8f4; cursor: pointer;
+  }
+  .order-id { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; }
+  .order-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .order-total { font-weight: 600; font-size: 16px; }
+
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .chip-pending { background: #fef3e2; color: #b8860b; }
+  .chip-processing { background: #e8f0fe; color: #2563eb; }
+  .chip-approved { background: #e6f9f0; color: #1a7a4f; }
+  .chip-completed { background: #e6f9f0; color: #1a7a4f; }
+  .chip-cancelled { background: #fde8e8; color: #c0392b; }
+
+  .order-items { padding: 0 24px 24px; }
+
+  .item-row {
+    padding: 20px 0; border-bottom: 1px solid var(--border);
+  }
+  .item-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .item-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .item-name { font-weight: 500; font-size: 15px; }
+  .item-price { font-size: 14px; color: var(--muted); }
+  .item-price strong { color: var(--text); }
+
+  .item-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .badge { padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+  .badge-platform { background: #e8f0fe; color: #2563eb; }
+  .badge-seller { background: #fef3e2; color: #b8860b; }
+  .badge-free { background: #e6f9f0; color: #1a7a4f; }
+  .badge-fee { background: #f5f0e8; color: var(--muted); }
+
+  /* Delivery track */
+  .delivery-track { margin: 14px 0; }
+  .track-steps { display: flex; align-items: flex-start; gap: 0; }
+  .track-step { flex: 1; display: flex; flex-direction: column; align-items: center; position: relative; }
+  .track-step::before {
+    content: ''; position: absolute; top: 10px; left: 50%; width: 100%; height: 2px;
+    background: var(--track-line); z-index: 0;
+  }
+  .track-step:last-child::before { display: none; }
+  .step-dot {
+    width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--track-line);
+    background: var(--bg); z-index: 1; position: relative; display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .step-dot.done { background: var(--accent2); border-color: var(--accent2); }
+  .step-dot.done::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
+  .step-dot.active { background: var(--accent); border-color: var(--accent); }
+  .step-dot.active::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
+  .step-dot.pending-ap { background: var(--warn); border-color: var(--warn); }
+  .step-dot.pending-ap::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
+  .step-label { font-size: 10px; color: var(--muted); margin-top: 6px; text-align: center; max-width: 60px; line-height: 1.3; }
+  .step-label.active-label { color: var(--accent); font-weight: 600; }
+  .step-label.done-label { color: var(--accent2); }
+
+  /* Agent info */
+  .agent-info { background: #faf8f4; border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-top: 14px; display: flex; align-items: center; gap: 12px; }
+  .agent-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+  .agent-name { font-weight: 500; font-size: 14px; }
+  .agent-phone { font-size: 12px; color: var(--muted); }
+
+  /* Acceptance panel */
+  .accept-panel { margin-top: 14px; padding: 20px; background: #f0faf5; border: 1.5px solid #a8d8bf; border-radius: 12px; }
+  .accept-panel p { font-size: 13px; color: #1a5c3a; margin-bottom: 14px; line-height: 1.5; }
+
+  .secret-reveal { background: var(--text); color: var(--bg); padding: 20px 24px; border-radius: 12px; text-align: center; margin-top: 14px; }
+  .secret-label { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: #a09080; margin-bottom: 8px; }
+  .secret-code { font-family: 'Syne', sans-serif; font-size: 42px; font-weight: 800; letter-spacing: 8px; color: #f5c842; }
+  .secret-note { font-size: 12px; color: #8a7d6b; margin-top: 8px; line-height: 1.5; }
+
+  /* Empty / loading */
+  .empty { text-align: center; padding: 80px 24px; color: var(--muted); }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 80px auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; padding: 14px 20px; border-radius: 12px;
+    font-size: 13px; font-weight: 500; z-index: 9998; transform: translateY(100px); opacity: 0;
+    transition: all 0.3s ease; max-width: 320px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-success { background: var(--text); color: var(--bg); }
+  .toast-error { background: #c0392b; color: white; }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  .section-title { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+
+  .receipt-btn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent); background: none; border: none; cursor: pointer; padding: 0; font-family: 'DM Sans', sans-serif; font-weight: 500; }
+  .receipt-btn:hover { text-decoration: underline; }
+
+  /* Expand chevron */
+  .chevron { transition: transform 0.3s; }
+  .chevron.open { transform: rotate(180deg); }
+
+  @media (max-width: 600px) {
+    .main { padding: 24px 16px; }
+    header { padding: 0 20px; }
+    .secret-code { font-size: 32px; letter-spacing: 5px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Ethio<span>Market</span></div>
+  <div id="headerRight">
+    <span class="header-role">Buyer Portal</span>
+  </div>
+</header>
+
+<div class="main">
+  <!-- AUTH GATE -->
+  <div id="authGate" class="auth-gate">
+    <h2>Sign In</h2>
+    <p>Enter your name and phone to receive an OTP</p>
+
+    <div id="step1">
+      <label>Full Name</label>
+      <input type="text" id="loginName" placeholder="e.g. Abebe Bekele">
+      <label>Phone Number</label>
+      <input type="tel" id="loginPhone" placeholder="09xxxxxxxx">
+      <button class="btn btn-primary" onclick="sendOtp()">Send OTP →</button>
+    </div>
+
+    <div id="step2" style="display:none">
+      <label>Enter OTP</label>
+      <div class="otp-row">
+        <input type="text" id="otpInput" placeholder="6-digit code" maxlength="6" style="letter-spacing:4px;text-align:center;font-size:20px;">
+        <button class="btn btn-outline btn-sm" onclick="resendOtp()" style="white-space:nowrap;margin-bottom:16px;">Resend</button>
+      </div>
+      <button class="btn btn-primary" onclick="verifyOtp()">Verify & Sign In →</button>
+    </div>
+  </div>
+
+  <!-- ORDERS VIEW -->
+  <div id="ordersView" style="display:none">
+    <h1>My Orders</h1>
+    <p class="subtitle" id="welcomeText"></p>
+
+    <div id="ordersContainer"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';  // same origin; change to 'http://localhost:3000' if needed
+let token = localStorage.getItem('em_token');
+let user  = JSON.parse(localStorage.getItem('em_user') || 'null');
+let loginPhone = '';
+
+// ── init ──
+if (token && user) showOrders();
+
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${type} show`;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+async function sendOtp() {
+  const name  = document.getElementById('loginName').value.trim();
+  const phone = document.getElementById('loginPhone').value.trim();
+  if (!name || !phone) return showToast('Enter name and phone', 'error');
+  loginPhone = phone;
+  try {
+    const r = await fetch(`${API}/api/auth/send-otp`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name, phone })
+    });
+    const d = await r.json();
+    if (!r.ok) return showToast(d.error, 'error');
+    document.getElementById('step1').style.display = 'none';
+    document.getElementById('step2').style.display = 'block';
+    if (d.otp) showToast(`[DEV] OTP: ${d.otp}`);
+    else showToast('OTP sent!');
+  } catch { showToast('Network error', 'error'); }
+}
+
+async function resendOtp() {
+  const name  = document.getElementById('loginName').value.trim();
+  await sendOtp();
+}
+
+async function verifyOtp() {
+  const otp = document.getElementById('otpInput').value.trim();
+  if (!otp) return showToast('Enter OTP', 'error');
+  try {
+    const r = await fetch(`${API}/api/auth/verify`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ phone: loginPhone, otp })
+    });
+    const d = await r.json();
+    if (!r.ok) return showToast(d.error, 'error');
+    token = d.token;
+    user  = d.user;
+    localStorage.setItem('em_token', token);
+    localStorage.setItem('em_user', JSON.stringify(user));
+    showOrders();
+  } catch { showToast('Network error', 'error'); }
+}
+
+function showOrders() {
+  document.getElementById('authGate').style.display = 'none';
+  document.getElementById('ordersView').style.display = 'block';
+  document.getElementById('welcomeText').textContent = `Welcome back, ${user?.name || ''}`;
+  loadOrders();
+}
+
+async function loadOrders() {
+  const container = document.getElementById('ordersContainer');
+  container.innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch(`${API}/api/user/orders`, { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 401 || r.status === 403) { logout(); return; }
+    const orders = await r.json();
+    if (!orders.length) {
+      container.innerHTML = '<div class="empty"><div class="empty-icon">📦</div><p>No orders yet</p></div>';
+      return;
+    }
+    container.innerHTML = '';
+    for (const o of orders) {
+      const card = await buildOrderCard(o);
+      container.appendChild(card);
+    }
+  } catch (e) {
+    container.innerHTML = `<div class="empty"><p>Failed to load orders: ${e.message}</p></div>`;
+  }
+}
+
+async function buildOrderCard(order) {
+  const card = document.createElement('div');
+  card.className = 'order-card';
+  card.style.animationDelay = '0.05s';
+
+  // fetch items
+  let items = [];
+  try {
+    const r = await fetch(`${API}/api/orders/${order.id}/items`, { headers: { Authorization: `Bearer ${token}` } });
+    items = await r.json();
+  } catch {}
+
+  const statusClass = {
+    Pending:'chip-pending', Processing:'chip-processing', Approved:'chip-approved',
+    completed:'chip-completed', Cancelled:'chip-cancelled'
+  }[order.status] || 'chip-pending';
+
+  const date = new Date(order.created_at).toLocaleDateString('en-ET', { day:'numeric', month:'short', year:'numeric' });
+
+  card.innerHTML = `
+    <div class="order-header" onclick="toggleItems(${order.id})">
+      <div>
+        <div class="order-id">Order #${order.id}</div>
+        <div class="order-meta">${date} · ${order.city || ''} · ${items.length} item${items.length !== 1 ? 's' : ''}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <span class="status-chip ${statusClass}">${order.status}</span>
+        <span style="font-weight:600;">ETB ${Number(order.total_amount).toLocaleString()}</span>
+        <svg class="chevron" id="chev-${order.id}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+    <div class="order-items" id="items-${order.id}" style="display:none">
+      ${items.map(item => buildItemHTML(item, order)).join('')}
+      ${order.status === 'completed' ? `<div style="padding-top:16px;border-top:1px solid var(--border);margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;color:var(--accent2);font-weight:600;">✓ Order Completed</span>
+        <button class="receipt-btn" onclick="printReceipt(${order.id})">🧾 View Receipt</button>
+      </div>` : ''}
+    </div>
+  `;
+  return card;
+}
+
+function buildItemHTML(item, order) {
+  const isPlatform = item.delivery_handler === 'platform';
+  const statusFlow = isPlatform
+    ? ['assigned','picked_up','on_the_way','pending_approval','delivered']
+    : ['waiting_seller_shipment','shipped'];
+  const currentStatus = item.item_status || 'assigned';
+  const currentIdx = statusFlow.indexOf(currentStatus);
+
+  const labelMap = {
+    assigned: 'Assigned', picked_up: 'Picked Up', on_the_way: 'On the Way',
+    pending_approval: 'Confirming', delivered: 'Delivered',
+    waiting_seller_shipment: 'Awaiting Seller', shipped: 'Shipped'
+  };
+
+  const trackHTML = statusFlow.map((s, i) => {
+    let dotClass = 'step-dot';
+    let labelClass = 'step-label';
+    if (i < currentIdx) { dotClass += ' done'; labelClass += ' done-label'; }
+    else if (i === currentIdx) {
+      dotClass += s === 'pending_approval' ? ' pending-ap' : ' active';
+      labelClass += ' active-label';
+    }
+    return `<div class="track-step"><div class="${dotClass}"></div><div class="${labelClass}">${labelMap[s]||s}</div></div>`;
+  }).join('');
+
+  const agentHTML = item.agent_name ? `
+    <div class="agent-info">
+      <div class="agent-avatar">${item.agent_name[0]}</div>
+      <div>
+        <div class="agent-name">${item.agent_name}</div>
+        <div class="agent-phone">${item.agent_phone || ''}</div>
+      </div>
+      <div style="margin-left:auto;font-size:11px;color:var(--muted);">Delivery Agent</div>
+    </div>` : '';
+
+  const canAccept = isPlatform && ['assigned','picked_up','on_the_way'].includes(currentStatus) && !item.buyer_accepted;
+  const alreadyAccepted = item.buyer_accepted;
+
+  const acceptHTML = canAccept ? `
+    <div class="accept-panel">
+      <p>Your delivery agent is on the way. Once you physically receive your package, tap the button below to generate your verification code.</p>
+      <button class="btn btn-accept btn-sm" onclick="acceptDelivery(${item.id})">✓ I Accept This Delivery</button>
+    </div>` : '';
+
+  // Secret code shown if accepted but not yet approved
+  const secretHTML = (alreadyAccepted && currentStatus !== 'delivered') ? `
+    <div class="secret-reveal">
+      <div class="secret-label">Verification Code — Share with Agent</div>
+      <div class="secret-code" id="code-${item.id}">${item.secret_code || '------'}</div>
+      <div class="secret-note">Give this code to your delivery agent. It will be verified by our team before your delivery is confirmed.</div>
+    </div>` : '';
+
+  return `
+    <div class="item-row" id="item-row-${item.id}">
+      <div class="item-top">
+        <div>
+          <div class="item-name">${item.product_name || 'Product #'+item.product_id}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">Qty: ${item.quantity}</div>
+        </div>
+        <div class="item-price">
+          <strong>ETB ${Number(item.price_at_purchase * item.quantity).toLocaleString()}</strong><br>
+          <span style="font-size:11px;">+ ETB ${Number(item.delivery_fee||0).toLocaleString()} delivery</span>
+        </div>
+      </div>
+      <div class="item-badges">
+        <span class="badge ${isPlatform ? 'badge-platform' : 'badge-seller'}">${isPlatform ? '🚚 Platform Delivery' : '🏪 Seller Ships'}</span>
+        ${Number(item.delivery_fee)===0 ? '<span class="badge badge-free">Free Delivery</span>' : `<span class="badge badge-fee">${item.delivery_region==='INSIDE_ADDIS'?'Inside Addis':'Outside Addis'}</span>`}
+      </div>
+      <div class="delivery-track">
+        <div class="section-title">Delivery Progress</div>
+        <div class="track-steps">${trackHTML}</div>
+      </div>
+      ${agentHTML}
+      ${acceptHTML}
+      ${secretHTML}
+    </div>`;
+}
+
+function toggleItems(orderId) {
+  const el = document.getElementById(`items-${orderId}`);
+  const chev = document.getElementById(`chev-${orderId}`);
+  const open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  chev.classList.toggle('open', !open);
+}
+
+async function acceptDelivery(itemId) {
+  try {
+    const r = await fetch(`${API}/api/order-items/${itemId}/accept`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` }
+    });
+    const d = await r.json();
+    if (!r.ok) return showToast(d.error, 'error');
+    showToast('Acceptance recorded! Share your code with the agent.');
+    // inject secret code directly
+    const codeEl = document.getElementById(`code-${itemId}`);
+    if (codeEl) { codeEl.textContent = d.secret_code; }
+    loadOrders(); // reload to refresh state
+  } catch { showToast('Network error', 'error'); }
+}
+
+function printReceipt(orderId) {
+  window.print();
+}
+
+function logout() {
+  localStorage.removeItem('em_token');
+  localStorage.removeItem('em_user');
+  location.reload();
+}
+</script>
+</body>
+</html>

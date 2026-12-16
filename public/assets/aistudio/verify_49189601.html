@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Verify OTP</title>
+</head>
+<body>
+
+<h2>Enter OTP</h2>
+
+<input type="text" id="otp" placeholder="OTP"><br><br>
+<button onclick="verify()">Verify</button>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const phone = params.get("phone");
+
+async function verify() {
+    const otp = document.getElementById("otp").value;
+
+    const res = await fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+        localStorage.setItem("token", data.token);
+        window.location.href = "home.html";
+    } else {
+        alert("Invalid OTP");
+    }
+}
+</script>
+
+</body>
+</html>

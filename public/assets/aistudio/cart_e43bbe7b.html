@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Cart | EthioMarket</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        .empty-cart { padding: 100px 0; text-align: center; }
+        .form-check-input { cursor: pointer; width: 1.5em; height: 1.5em; }
+        .summary-item { border-bottom: 1px dashed #dee2e6; padding-bottom: 8px; margin-bottom: 8px; }
+
+        /* summary item cards */
+        .sum-item {
+            display: flex; gap: 10px; align-items: flex-start;
+            padding: 10px 0; border-bottom: 1px dashed #e8e8e8;
+        }
+        .sum-item:last-child { border-bottom: none; }
+        .sum-thumb {
+            width: 52px; height: 52px; object-fit: cover;
+            border-radius: 8px; border: 1px solid #e0e0e0; flex-shrink: 0;
+        }
+        .sum-info { flex: 1; min-width: 0; }
+        .sum-name { font-size: 0.83rem; font-weight: 700; color: #111; margin-bottom: 2px; line-height: 1.3; }
+        .sum-desc {
+            font-size: 0.72rem; color: #777; margin-bottom: 4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .sum-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+        .sum-chip {
+            font-size: 0.65rem; font-weight: 700; padding: 1px 7px;
+            border-radius: 20px; background: #f0f4ff; color: #3355cc;
+            border: 1px solid #d0d9f5;
+        }
+        .sum-chip.green  { background: #e8f5e9; color: #1b5e20; border-color: #a5d6a7; }
+        .sum-chip.orange { background: #fff3e0; color: #e65100; border-color: #ffcc80; }
+        .sum-chip.grey   { background: #f5f5f5; color: #555;    border-color: #ddd; }
+        .sum-price-col { text-align: right; flex-shrink: 0; }
+        .sum-line-total { font-size: 0.88rem; font-weight: 800; color: #28a745; }
+        .sum-unit-price { font-size: 0.68rem; color: #999; white-space: nowrap; }
+
+        /* seller badges */
+        .seller-badge { font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; letter-spacing: 0.03em; display: inline-flex; align-items: center; gap: 4px; }
+        .badge-admin    { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+        .badge-customer { background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
+        .badge-third    { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+
+        /* cart row */
+        .cart-row { cursor: pointer; border-radius: 10px; transition: background 0.18s; }
+        .cart-row:hover { background: #f0f7ff; }
+        .cart-row.selected { background: #e8f5e9; border-left: 3px solid #28a745 !important; padding-left: 10px; }
+
+        /* small thumbnail */
+        .cart-item-img {
+            width: 80px; height: 80px; object-fit: cover; border-radius: 8px;
+            border: 1px solid #ddd; cursor: zoom-in; flex-shrink: 0;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .cart-item-img:hover { transform: scale(1.07); box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
+
+        /* detail panel */
+        #itemDetailPanel {
+            display: none;
+            background: #fff; border-radius: 14px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+            border: 1px solid #e0e0e0;
+            overflow: hidden; margin-bottom: 16px;
+            animation: panelSlide 0.25s ease-out;
+        }
+        @keyframes panelSlide {
+            from { opacity: 0; transform: translateY(-10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .dp-img-wrap {
+            position: relative; background: #f8f8f8;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px; border-bottom: 1px solid #f0f0f0; min-height: 180px;
+        }
+        .dp-main-img {
+            max-height: 220px; max-width: 100%;
+            object-fit: contain; border-radius: 10px;
+            cursor: zoom-in; transition: transform 0.25s;
+        }
+        .dp-main-img:hover { transform: scale(1.04); }
+        .dp-zoom-hint {
+            position: absolute; bottom: 10px; right: 14px;
+            font-size: 0.7rem; color: #aaa;
+            background: rgba(255,255,255,0.9); padding: 2px 9px; border-radius: 20px;
+            pointer-events: none;
+        }
+        .dp-close {
+            position: absolute; top: 10px; right: 12px;
+            background: #fff; border: 1px solid #e0e0e0; border-radius: 50%;
+            width: 28px; height: 28px; line-height: 1;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1rem; color: #888; cursor: pointer; z-index: 2;
+            transition: background 0.15s, color 0.15s;
+        }
+        .dp-close:hover { background: #fee2e2; color: #dc3545; }
+        .dp-body { padding: 18px 20px; }
+        .dp-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; color: #111; }
+        .dp-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+        .dp-chip {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-size: 0.75rem; font-weight: 600; padding: 3px 10px; border-radius: 20px;
+            background: #f0f4ff; color: #3355cc; border: 1px solid #d0d9f5;
+        }
+        .dp-chip.green  { background: #e8f5e9; color: #1b5e20; border-color: #a5d6a7; }
+        .dp-chip.orange { background: #fff3e0; color: #e65100; border-color: #ffcc80; }
+        .dp-chip.grey   { background: #f5f5f5; color: #555;    border-color: #ddd; }
+        .dp-price-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+        .dp-price      { font-size: 1.3rem; font-weight: 800; color: #28a745; }
+        .dp-unit       { font-size: 0.82rem; color: #888; }
+        .dp-desc       { font-size: 0.82rem; color: #666; line-height: 1.65; margin-bottom: 6px; }
+        .dp-divider    { border: none; border-top: 1px dashed #e8e8e8; margin: 12px 0; }
+        .dp-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; color: #555; margin-bottom: 5px; }
+        .dp-row strong { color: #222; }
+
+        /* lightbox */
+        #lbOverlay {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.88); backdrop-filter: blur(4px);
+            align-items: center; justify-content: center; cursor: zoom-out;
+        }
+        #lbOverlay.open { display: flex; animation: lbFade 0.2s ease-out; }
+        @keyframes lbFade { from { opacity: 0; } to { opacity: 1; } }
+        #lbImg {
+            max-width: 90vw; max-height: 88vh; object-fit: contain;
+            border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            cursor: default; animation: lbZoom 0.26s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        @keyframes lbZoom {
+            from { transform: scale(0.72); opacity: 0; }
+            to   { transform: scale(1);    opacity: 1; }
+        }
+        #lbClose {
+            position: fixed; top: 18px; right: 22px;
+            background: rgba(255,255,255,0.15); backdrop-filter: blur(4px);
+            color: #fff; border: none; border-radius: 50%;
+            width: 42px; height: 42px; font-size: 1.15rem;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 10000; transition: background 0.15s;
+        }
+        #lbClose:hover { background: rgba(255,255,255,0.3); }
+        #lbCaption {
+            position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+            color: rgba(255,255,255,0.82); font-size: 0.85rem;
+            background: rgba(0,0,0,0.45); padding: 6px 18px; border-radius: 20px;
+            backdrop-filter: blur(4px); max-width: 80vw;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="index.html">&#128722; EthioMarket</a>
+        <a href="index.html" class="btn btn-outline-light btn-sm">Continue Shopping</a>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <h2 class="fw-bold mb-4">Shopping Cart</h2>
+    <div class="row g-4">
+
+        <!-- Cart list -->
+        <div class="col-md-7">
+            <div class="card shadow-sm border-0 p-3" id="cartContainer">
+                <div class="d-flex align-items-center mb-3 ps-2 pb-2 border-bottom">
+                    <input type="checkbox" class="form-check-input me-2" id="selectAll" onchange="toggleAll(this)">
+                    <label for="selectAll" class="fw-bold">Select All Items</label>
+                </div>
+
+                <!-- Item detail panel (appears on row click) -->
+                <div id="itemDetailPanel"></div>
+
+                <div id="cartItemsList">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="mt-2 text-muted">Loading your cart...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0 p-4 mb-3">
+                <h5 class="fw-bold mb-3">Delivery Address</h5>
+                <select id="addressSelector" class="form-select mb-2" onchange="showAddressDetail()">
+                    <option value="">Loading addresses...</option>
+                </select>
+                <!-- Address detail summary shown after selection -->
+                <div id="addressDetailBox" style="display:none;" class="mt-2 p-2 rounded border small">
+                    <div id="addressDetailContent"></div>
+                </div>
+                <div id="addrLink" class="small mt-1"></div>
+            </div>
+
+            <div class="card shadow-sm border-0 p-4">
+                <h5 class="fw-bold mb-3">Order Summary</h5>
+
+                <!-- Per-item breakdown -->
+                <div id="selectedItemsSummary">
+                    <p class="text-muted small fst-italic mb-0">No items selected yet.</p>
+                </div>
+
+                <!-- Subtotal + Delivery + Total -->
+                <div id="summaryTotals" style="display:none;">
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small fw-semibold">Items Subtotal</span>
+                        <span class="fw-bold" id="subtotal">0 ETB</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <span class="text-muted small fw-semibold">Delivery Fee</span>
+                        <div class="text-end">
+                            <span class="fw-bold text-success small" id="deliveryFeeDisplay">Calculated on Checkout</span>
+                            <div class="text-muted" style="font-size:0.7rem;" id="deliveryFeeNote">Based on your selected address</div>
+                        </div>
+                    </div>
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <span class="fw-bold fs-5">Total to Pay</span>
+                        <span class="fw-bold text-primary fs-5" id="grandTotal">0 ETB</span>
+                    </div>
+                </div>
+
+                <button id="checkoutBtn" class="btn btn-success w-100 py-2 fw-bold"
+                        onclick="openCheckoutModal()" disabled>
+                    Proceed to Checkout
+                </button>
+                <p id="selectionWarning" class="text-danger small mt-2 text-center mb-0">
+                    Please select at least one item.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Checkout modal -->
+<div class="modal fade" id="checkoutModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title fw-bold">Complete Your Order</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Delivery fee summary (populated by openCheckoutModal) -->
+                <div id="checkoutDeliverySummary"></div>
+
+                <div id="thirdPartyNotice" class="alert alert-warning d-none mb-3 small">
+                    <strong>&#128737; Warranty &amp; Escrow Notice:</strong> Your cart contains items from
+                    Third-Party sellers. Payment will be securely held by EthioMarket until you
+                    verify the item. <strong>(COD Disabled)</strong>
+                </div>
+                <div id="outsideAddisNotice" class="alert alert-info d-none mb-3 small">
+                    <strong>&#128666; Out of Addis Ababa Delivery:</strong> Prepayment is required for
+                    deliveries outside Addis Ababa. <strong>(COD Disabled)</strong>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Select Payment Method</label>
+                    <select id="paymentMethodSelect" class="form-select border-primary shadow-sm"></select>
+                </div>
+                <div class="form-check" id="agreementContainer" style="display:none;">
+                    <input class="form-check-input" type="checkbox" id="termsAgreement">
+                    <label class="form-check-label text-muted small fw-bold" for="termsAgreement">
+                        I agree to the warranty notice and prepayment policy.
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success px-4" id="finalCheckoutBtn"
+                        onclick="submitFinalOrder()">Place Final Order</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lightbox -->
+<div id="lbOverlay" onclick="closeLightbox()">
+    <button id="lbClose" onclick="event.stopPropagation(); closeLightbox()">
+        <i class="bi bi-x-lg"></i>
+    </button>
+    <img id="lbImg" src="" alt="" onclick="event.stopPropagation()">
+    <div id="lbCaption"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+var token = localStorage.getItem('token');
+var currentItems  = [];
+var userAddresses = [];
+var checkoutModalInstance = null;
+
+if (!token) window.location.href = 'login.html';
+
+window.onload = function () {
+    loadCart();
+    loadAddresses();
+    checkoutModalInstance = new bootstrap.Modal(document.getElementById('checkoutModal'));
+};
+
+/* ── helpers ──────────────────────────────────────────── */
+function getRole(item) {
+    return String(item.role || item.Role || item.user_role || item.seller_role || '').toLowerCase().trim();
+}
+function isItemAdmin(item) { return getRole(item) === 'admin'; }
+
+function getSellerBadge(item) {
+    var r = getRole(item);
+    if (r === 'admin')
+        return '<span class="seller-badge badge-admin"><i class="bi bi-shield-fill-check"></i> EthioMarket Official</span>';
+    if (r === 'seller' || r === 'customer')
+        return '<span class="seller-badge badge-customer"><i class="bi bi-person-check-fill"></i> Verified Seller</span>';
+    return '<span class="seller-badge badge-third"><i class="bi bi-person-fill-exclamation"></i> Third-Party Seller</span>';
+}
+
+function resolveImg(raw, fallback) {
+    if (!raw) return fallback;
+    try { var p = JSON.parse(raw); return Array.isArray(p) ? p[0] : p; } catch (e) { return raw; }
+}
+
+function esc(str) {
+    return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+}
+
+/* ── load cart ────────────────────────────────────────── */
+async function loadCart() {
+    try {
+        var res = await fetch('/api/cart', { headers: { Authorization: 'Bearer ' + token } });
+        if (!res.ok) throw new Error('Failed');
+        currentItems = await res.json();
+
+        var list = document.getElementById('cartItemsList');
+        if (!currentItems || currentItems.length === 0) {
+            document.getElementById('cartContainer').innerHTML =
+                '<div class="empty-cart">' +
+                '<h5 class="text-muted mb-3">Your cart is empty</h5>' +
+                '<a href="index.html" class="btn btn-primary px-4 py-2">Start Shopping</a>' +
+                '</div>';
+            updateSummary();
+            return;
+        }
+
+        list.innerHTML = currentItems.map(function (item) {
+            var stock        = item.stock_qty != null ? item.stock_qty : 0;
+            var limitReached = item.quantity >= stock;
+            var img          = resolveImg(item.main_image, 'https://via.placeholder.com/80');
+
+            return (
+                '<div class="d-flex align-items-center border-bottom py-3 cart-row"' +
+                    ' id="cart-row-' + item.cart_id + '"' +
+                    ' onclick="onRowClick(event,' + item.cart_id + ')">' +
+
+                    '<div class="me-3">' +
+                        '<input type="checkbox" class="form-check-input item-checkbox"' +
+                            ' data-id="' + item.cart_id + '" onchange="updateSummary()">' +
+                    '</div>' +
+
+                    '<img src="' + esc(img) + '"' +
+                        ' class="cart-item-img me-3"' +
+                        ' title="Click to zoom"' +
+                        ' onerror="this.src=\'https://via.placeholder.com/80\'"' +
+                        ' onclick="event.stopPropagation();openLightbox(\'' + esc(img) + '\',\'' + esc(item.name_en || 'Product') + '\')">' +
+
+                    '<div class="flex-grow-1">' +
+                        '<h6 class="fw-bold mb-1">' + (item.name_en || 'Product') + '</h6>' +
+                        '<div class="mb-1">' + getSellerBadge(item) + '</div>' +
+                        '<div class="text-primary small fw-bold">' +
+                            item.base_price + ' ETB &times; ' + item.quantity +
+                        '</div>' +
+                        '<button class="btn btn-link text-danger p-0 mt-2 text-decoration-none small fw-bold"' +
+                                ' onclick="removeFromCart(' + item.cart_id + ')">' +
+                            '<i class="bi bi-trash"></i> Remove' +
+                        '</button>' +
+                    '</div>' +
+
+                    '<div class="d-flex flex-column align-items-center ms-2">' +
+                        '<div class="d-flex align-items-center bg-light border rounded px-2 py-1">' +
+                            '<button class="btn btn-sm text-secondary border-0 fw-bold fs-5"' +
+                                    ' onclick="updateQty(' + item.cart_id + ',' + (item.quantity - 1) + ')">-</button>' +
+                            '<span class="mx-3 fw-bold">' + item.quantity + '</span>' +
+                            '<button class="btn btn-sm text-secondary border-0 fw-bold fs-5"' +
+                                    ' onclick="updateQty(' + item.cart_id + ',' + (item.quantity + 1) + ')"' +
+                                    (limitReached ? ' disabled' : '') + '>+</button>' +
+                        '</div>' +
+                        (limitReached
+                            ? '<small class="text-danger fw-bold mt-1" style="font-size:.7rem">' +
+                              '<i class="bi bi-exclamation-circle"></i> No more stock</small>'
+                            : '<small class="text-muted mt-1" style="font-size:.7rem">' + stock + ' available</small>') +
+                    '</div>' +
+
+                    '<div class="ms-4 text-end" style="min-width:90px">' +
+                        '<div class="fw-bold text-success fs-6">' + (item.base_price * item.quantity) + ' ETB</div>' +
+                    '</div>' +
+                '</div>'
+            );
+        }).join('');
+
+        updateSummary();
+    } catch (err) { console.error(err); }
+}
+
+/* ── qty / remove ─────────────────────────────────────── */
+async function updateQty(cartId, newQty) {
+    if (newQty < 1) return;
+    var item = currentItems.find(function (i) { return i.cart_id === cartId; });
+    if (item && newQty > (item.stock_qty || 0)) {
+        alert('This item is finished! No more stock available.');
+        return;
+    }
+    await fetch('/api/cart/update', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ cart_item_id: cartId, new_quantity: newQty })
+    });
+    loadCart();
+}
+
+function toggleAll(master) {
+    document.querySelectorAll('.item-checkbox').forEach(function (cb) { cb.checked = master.checked; });
+    updateSummary();
+}
+
+async function removeFromCart(id) {
+    if (!confirm('Remove item?')) return;
+    await fetch('/api/cart/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    hideItemDetail();
+    loadCart();
+}
+
+/* ── summary ──────────────────────────────────────────── */
+function updateSummary() {
+    var total    = 0;
+    var itemHtml = '';
+    var checked  = document.querySelectorAll('.item-checkbox:checked');
+
+    checked.forEach(function (cb) {
+        var item = currentItems.find(function (i) { return i.cart_id == cb.getAttribute('data-id'); });
+        if (!item) return;
+
+        var lineTotal = item.base_price * item.quantity;
+        total += lineTotal;
+
+        var thumb = resolveImg(item.main_image, 'https://via.placeholder.com/52?text=?');
+
+        /* condition chip */
+        var condColor = item.condition === 'New' ? 'green'
+                      : item.condition === 'Used' ? 'grey' : 'orange';
+        var condChip  = item.condition
+            ? '<span class="sum-chip ' + condColor + '">' + item.condition + '</span>'
+            : '';
+
+        /* seller chip */
+        var role = getRole(item);
+        var sellerLabel = role === 'admin' ? 'Official'
+                        : role === 'seller' ? 'Verified' : 'Third-Party';
+        var sellerColor = role === 'admin' ? 'green' : role === 'seller' ? '' : 'orange';
+        var sellerChip  = '<span class="sum-chip ' + sellerColor + '">' + sellerLabel + '</span>';
+
+        /* description — trimmed to ~60 chars */
+        var desc = (item.description_en || item.description_am || '').trim();
+        if (desc.length > 60) desc = desc.substring(0, 58) + '…';
+        var descHtml = desc ? '<div class="sum-desc">' + desc + '</div>' : '';
+
+        itemHtml +=
+            '<div class="sum-item">' +
+                '<img class="sum-thumb" src="' + esc(thumb) + '"' +
+                    ' onerror="this.src=\'https://via.placeholder.com/52?text=?\'"' +
+                    ' alt="' + esc(item.name_en || '') + '">' +
+                '<div class="sum-info">' +
+                    '<div class="sum-name">' + (item.name_en || 'Product') + '</div>' +
+                    descHtml +
+                    '<div class="sum-chips">' + condChip + sellerChip + '</div>' +
+                    '<div class="sum-unit-price">' +
+                        item.base_price.toLocaleString() + ' ETB &times; ' + item.quantity +
+                    '</div>' +
+                '</div>' +
+                '<div class="sum-price-col">' +
+                    '<div class="sum-line-total">' + lineTotal.toLocaleString() + ' ETB</div>' +
+                '</div>' +
+            '</div>';
+    });
+
+    var any = checked.length > 0;
+
+    document.getElementById('selectedItemsSummary').innerHTML =
+        any ? itemHtml : '<p class="text-muted small fst-italic mb-0">No items selected yet.</p>';
+
+    document.getElementById('summaryTotals').style.display = any ? 'block' : 'none';
+
+    if (any) {
+        document.getElementById('subtotal').innerText   = total.toLocaleString() + ' ETB';
+        document.getElementById('grandTotal').innerText = total.toLocaleString() + ' ETB';
+
+        /* ── Real delivery fee from API ────────────────────────────── */
+        var addrId = document.getElementById('addressSelector').value;
+        if (addrId) {
+            fetchDeliveryEstimate(addrId, selectedIds, total);
+        } else {
+            document.getElementById('deliveryFeeDisplay').textContent = 'Select an address';
+            document.getElementById('deliveryFeeDisplay').className   = 'fw-bold text-muted small';
+            document.getElementById('deliveryFeeNote').textContent    = 'Delivery fee will appear here';
+        }
+    }
+
+    document.getElementById('checkoutBtn').disabled = !any;
+    document.getElementById('selectionWarning').style.display = any ? 'none' : 'block';
+}
+
+/* Fetch real delivery estimate from server */
+var _lastEstimateController = null;
+async function fetchDeliveryEstimate(addrId, cartIds, itemsTotal) {
+    if (_lastEstimateController) _lastEstimateController.abort();
+    _lastEstimateController = new AbortController();
+
+    document.getElementById('deliveryFeeDisplay').textContent = '...';
+    document.getElementById('deliveryFeeDisplay').className   = 'fw-bold text-muted small';
+    document.getElementById('deliveryFeeNote').textContent    = 'Calculating...';
+
+    try {
+        var idsParam = cartIds.join(',');
+        var res = await fetch(
+            '/api/cart/delivery-estimate?address_id=' + addrId + '&cart_ids=' + idsParam,
+            { headers: { Authorization: 'Bearer ' + token }, signal: _lastEstimateController.signal }
+        );
+        if (!res.ok) throw new Error('estimate failed');
+        var data = await res.json();
+
+        var feeEl  = document.getElementById('deliveryFeeDisplay');
+        var noteEl = document.getElementById('deliveryFeeNote');
+        var grandEl = document.getElementById('grandTotal');
+
+        if (data.total_delivery === 0) {
+            feeEl.textContent = 'FREE';
+            feeEl.className   = 'fw-bold text-success small';
+            noteEl.textContent = 'All selected items have free delivery!';
+        } else {
+            feeEl.textContent = '+ ' + data.total_delivery.toLocaleString() + ' ETB';
+            feeEl.className   = 'fw-bold text-dark small';
+            noteEl.textContent = data.is_addis
+                ? 'Within Addis Ababa — COD available'
+                : 'Outside Addis — prepayment required';
+        }
+
+        grandEl.textContent = data.grand_total.toLocaleString() + ' ETB';
+
+        // Store for checkout
+        window._lastDeliveryEstimate = data;
+
+    } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('deliveryFeeDisplay').textContent = 'Calculated at checkout';
+        document.getElementById('deliveryFeeDisplay').className   = 'fw-bold text-muted small';
+        document.getElementById('deliveryFeeNote').textContent    = '';
+    }
+}
+
+/* also refresh summary when address changes */
+
+document.addEventListener('DOMContentLoaded', function () {
+    var addrSel = document.getElementById('addressSelector');
+    if (addrSel) addrSel.addEventListener('change', updateSummary);
+});
+
+/* ── addresses ────────────────────────────────────────── */
+function showAddressDetail() {
+    var sel  = document.getElementById('addressSelector');
+    var box  = document.getElementById('addressDetailBox');
+    var cont = document.getElementById('addressDetailContent');
+    if (!sel.value || !userAddresses) { box.style.display = 'none'; return; }
+    var a = userAddresses.find(function(addr){ return addr.id == sel.value; });
+    if (!a) { box.style.display = 'none'; return; }
+
+    var isAddis  = a.destination_type !== 'outside_addis';
+    var badgeBg  = isAddis ? '#dbeafe' : '#dcfce7';
+    var badgeClr = isAddis ? '#1d4ed8' : '#166534';
+    var badgeTxt = isAddis ? '🏙️ In Addis Ababa' : '🚚 Outside Addis Ababa';
+
+    var lines = isAddis
+        ? '<div><strong>Subcity:</strong> ' + (a.subcity_region || '—') + '</div>' +
+          '<div><strong>Woreda:</strong> '  + (a.woreda         || '—') + '</div>' +
+          '<div><strong>Address:</strong> ' + (a.specific_address || '—') + '</div>'
+        : '<div><strong>Region:</strong> '  + (a.subcity_region || '—') + '</div>' +
+          '<div><strong>City:</strong> '    + (a.city           || '—') + '</div>' +
+          '<div><strong>Address:</strong> ' + (a.specific_address || '—') + '</div>';
+
+    cont.innerHTML =
+        '<div style="margin-bottom:6px;">' +
+            '<span style="background:' + badgeBg + ';color:' + badgeClr + ';padding:2px 10px;border-radius:20px;font-weight:700;font-size:0.8rem;">' + badgeTxt + '</span>' +
+        '</div>' +
+        '<div class="text-muted" style="font-size:0.82rem;">' +
+            '<div><strong>' + (a.full_name || '') + '</strong> &nbsp; ' + (a.phone_number || '') + '</div>' +
+            lines +
+        '</div>';
+
+    box.style.display = 'block';
+    box.style.background = isAddis ? '#f0f5ff' : '#f0fdf4';
+    box.style.borderColor = isAddis ? '#93c5fd' : '#86efac';
+
+    // Re-fetch delivery estimate for new address
+    var selectedIds = Array.from(document.querySelectorAll('.item-checkbox:checked'))
+                          .map(function (cb) { return parseInt(cb.getAttribute('data-id')); });
+    if (selectedIds.length && sel.value) {
+        var itemTotal = currentItems
+            .filter(function(i){ return selectedIds.includes(i.cart_id); })
+            .reduce(function(s,i){ return s + i.base_price * i.quantity; }, 0);
+        fetchDeliveryEstimate(sel.value, selectedIds, itemTotal);
+    }
+}
+
+async function loadAddresses() {
+    var res = await fetch('/api/user/addresses', { headers: { Authorization: 'Bearer ' + token } });
+    userAddresses = await res.json();
+    var sel = document.getElementById('addressSelector');
+    if (userAddresses.length === 0) {
+        sel.innerHTML = '<option value="">No addresses found</option>';
+        document.getElementById('addrLink').innerHTML =
+            '<a href="account.html" class="text-danger fw-bold">+ Add Address</a>';
+    } else {
+        sel.innerHTML = userAddresses.map(function (a) {
+            var destLabel = a.destination_type === 'outside_addis' ? '🚚 Outside AA' : '🏙️ Addis';
+            var place     = a.destination_type === 'outside_addis' ? (a.city || a.subcity_region || '') : (a.subcity_region || 'Addis Ababa');
+            return '<option value="' + a.id + '">' + (a.label || 'Address') + ' — ' + place + ' (' + destLabel + ')</option>';
+        }).join('');
+        // Auto-show detail for default or first address
+        var def = userAddresses.find(function(a){ return a.is_default; }) || userAddresses[0];
+        if (def) { sel.value = def.id; showAddressDetail(); updateSummary(); }
+    }
+}
+
+/* ── checkout modal ───────────────────────────────────── */
+function openCheckoutModal() {
+    var addrId      = document.getElementById('addressSelector').value;
+    var selectedIds = Array.from(document.querySelectorAll('.item-checkbox:checked'))
+                          .map(function (cb) { return cb.getAttribute('data-id'); });
+    if (!addrId || selectedIds.length === 0) { alert('Select address and items.'); return; }
+
+    var selectedItems = currentItems.filter(function (i) { return selectedIds.includes(i.cart_id.toString()); });
+    var addr          = userAddresses.find(function (a) { return a.id == addrId; });
+    var isAddis       = addr && addr.destination_type !== 'outside_addis';
+    var hasTP         = selectedItems.some(function (i) { return !isItemAdmin(i); });
+
+    // Check if ALL selected items are COD-only — then COD is forced
+    var allCodOnly  = selectedItems.every(function (i) { return i.delivery_type === 'cod_only'; });
+    // COD is disabled if: has third-party items, or outside Addis, or any item blocks COD
+    var codDisabled = hasTP || !isAddis;
+
+    document.getElementById('thirdPartyNotice').classList.toggle('d-none', !hasTP);
+    document.getElementById('outsideAddisNotice').classList.toggle('d-none', isAddis);
+    document.getElementById('agreementContainer').style.display = (hasTP || !isAddis) ? 'block' : 'none';
+
+    // Build payment options
+    var opts = '';
+    if (!codDisabled) {
+        opts += '<option value="COD"' + (allCodOnly ? ' selected' : '') + '>💵 Cash on Delivery (COD)</option>';
+    }
+    if (!allCodOnly) {
+        opts += '<option value="Bank"' + (!codDisabled && !allCodOnly ? '' : ' selected') + '>🏦 Bank Transfer</option>';
+        opts += '<option value="Telebirr">📱 Telebirr</option>';
+    }
+    if (!opts) opts = '<option value="Bank">🏦 Bank Transfer</option><option value="Telebirr">📱 Telebirr</option>';
+    document.getElementById('paymentMethodSelect').innerHTML = opts;
+
+    // Show delivery fee summary in modal
+    var est = window._lastDeliveryEstimate;
+    var summaryHtml = '';
+    if (est) {
+        summaryHtml =
+            '<div class="alert alert-light border small mb-3 py-2 px-3">' +
+            '<div class="d-flex justify-content-between mb-1"><span class="text-muted">Items</span><span class="fw-bold">' + est.total_items.toLocaleString() + ' ETB</span></div>' +
+            '<div class="d-flex justify-content-between mb-1"><span class="text-muted">Delivery</span><span class="fw-bold text-' + (est.total_delivery === 0 ? 'success' : 'dark') + '">' + (est.total_delivery === 0 ? 'FREE' : '+ ' + est.total_delivery.toLocaleString() + ' ETB') + '</span></div>' +
+            '<hr class="my-1">' +
+            '<div class="d-flex justify-content-between"><span class="fw-bold">Total</span><span class="fw-bold text-primary">' + est.grand_total.toLocaleString() + ' ETB</span></div>' +
+            '</div>';
+    }
+    var summaryEl = document.getElementById('checkoutDeliverySummary');
+    if (summaryEl) summaryEl.innerHTML = summaryHtml;
+
+    checkoutModalInstance.show();
+}
+
+async function submitFinalOrder() {
+    var isReq = document.getElementById('agreementContainer').style.display === 'block';
+    if (isReq && !document.getElementById('termsAgreement').checked) { alert('Accept terms first.'); return; }
+
+    var payload = {
+        address_id:        document.getElementById('addressSelector').value,
+        selected_cart_ids: Array.from(document.querySelectorAll('.item-checkbox:checked'))
+                               .map(function (cb) { return cb.getAttribute('data-id'); }),
+        payment_method:    document.getElementById('paymentMethodSelect').value
+    };
+
+    var btn = document.getElementById('finalCheckoutBtn');
+    btn.disabled = true;
+    var res = await fetch('/api/orders/place', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body:    JSON.stringify(payload)
+    });
+    var result = await res.json();
+    if (result.success) {
+        window.location.href = payload.payment_method === 'COD'
+            ? 'account.html?status=ordered'
+            : 'account.html?status=awaiting_proof';
+    } else {
+        alert(result.message || result.error || 'Order failed.');
+        btn.disabled = false;
+    }
+}
+
+/* ── item detail panel ────────────────────────────────── */
+function onRowClick(event, cartId) {
+    if (event.target.closest('input,button,a')) return;
+    showItemDetail(cartId);
+}
+
+function showItemDetail(cartId) {
+    var item = currentItems.find(function (i) { return i.cart_id === cartId; });
+    if (!item) return;
+
+    /* highlight row */
+    document.querySelectorAll('.cart-row').forEach(function (r) { r.classList.remove('selected'); });
+    var row = document.getElementById('cart-row-' + cartId);
+    if (row) row.classList.add('selected');
+
+    var img   = resolveImg(item.main_image, 'https://via.placeholder.com/400x300?text=No+Image');
+    var stock = item.stock_qty != null ? item.stock_qty : 0;
+    var total = item.base_price * item.quantity;
+    var role  = getRole(item);
+
+    var sellerLabel = role === 'admin' ? 'EthioMarket Official product'
+                    : role === 'seller' ? 'Verified Seller'
+                    : 'Third-Party Seller';
+    var sellerColor = role === 'admin' ? 'green' : role === 'seller' ? '' : 'orange';
+    var condColor   = item.condition === 'New' ? 'green'
+                    : item.condition === 'Used' ? 'grey' : 'orange';
+
+    var stockChip = stock > 0
+        ? '<span class="dp-chip ' + (stock <= 5 ? 'orange' : 'green') + '"><i class="bi bi-box-seam"></i> ' + stock + ' in stock</span>'
+        : '<span class="dp-chip orange"><i class="bi bi-exclamation-circle"></i> Out of stock</span>';
+
+    var condChip = item.condition
+        ? '<span class="dp-chip ' + condColor + '"><i class="bi bi-tag-fill"></i> ' + item.condition + '</span>'
+        : '';
+
+    var catChip = item.category
+        ? '<span class="dp-chip"><i class="bi bi-grid-3x3-gap"></i> ' + item.category + '</span>'
+        : '';
+
+    var descHtml = (item.description_en || item.description_am)
+        ? '<h5 class="dp-desc"><strong>' + (item.description_en || item.description_am) + '</strong></h5>'
+        : '';
+
+    var extras = '';
+    if (item.name_am)
+        extras += '<div class="dp-row"><span>Amharic Name</span><strong>' + item.name_am + '</strong></div>';
+    if (item.seller_name || item.User_name)
+        extras += '<div class="dp-row"><span>Seller</span><strong>' + (item.seller_name || item.User_name) + '</strong></div>';
+    if (item.city || item.location)
+        extras += '<div class="dp-row"><span><i class="bi bi-geo-alt-fill text-danger"></i> Location</span>' +
+                  '<strong>' + (item.city || item.location) + '</strong></div>';
+
+    document.getElementById('itemDetailPanel').innerHTML =
+        '<div class="dp-img-wrap">' +
+            '<img class="dp-main-img"' +
+                ' src="' + esc(img) + '"' +
+                ' alt="' + esc(item.name_en || 'Product') + '"' +
+                ' onerror="this.src=\'https://via.placeholder.com/400x300?text=No+Image\'"' +
+                ' onclick="openLightbox(\'' + esc(img) + '\',\'' + esc(item.name_en || 'Product') + '\')">' +
+            '<strong><div class="dp-zoom-hint"><i class="bi bi-zoom-in"></i> Click to zoom</div></strong>' +
+            '<button class="dp-close" onclick="hideItemDetail()" title="Close">&times;</button>' +
+        '</div>' +
+        '<div class="dp-body">' +
+            '<div class="dp-title">' + (item.name_en || item.name_am || 'Product') + '</div>' +
+            '<div class="dp-chips">' +
+                condChip + catChip +
+                '<span class="dp-chip ' + sellerColor + '"><i class="bi bi-shop"></i> ' + sellerLabel + '</span>' +
+                stockChip +
+            '</div>' +
+            '<div class="dp-price-row">' +
+                '<span class="dp-price">' + total.toLocaleString() + ' ETB</span>' +
+                '<span class="dp-unit">' + item.base_price + ' ETB &times; ' +
+                    item.quantity + ' unit' + (item.quantity > 1 ? 's' : '') + '</span>' +
+            '</div>' +
+            descHtml +
+            '<hr class="dp-divider">' +
+            extras +
+        '</div>';
+
+    document.getElementById('itemDetailPanel').style.display = 'block';
+    document.getElementById('itemDetailPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function hideItemDetail() {
+    document.getElementById('itemDetailPanel').style.display = 'none';
+    document.querySelectorAll('.cart-row').forEach(function (r) { r.classList.remove('selected'); });
+}
+
+/* ── lightbox ─────────────────────────────────────────── */
+function openLightbox(src, caption) {
+    document.getElementById('lbImg').src             = src;
+    document.getElementById('lbCaption').textContent = caption || '';
+    document.getElementById('lbOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+    document.getElementById('lbOverlay').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
+</script>
+</body>
+</html>

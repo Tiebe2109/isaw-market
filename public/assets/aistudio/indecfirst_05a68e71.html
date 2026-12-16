@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EthioMarket | Home</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        :root { --ethio-green: #28a745; }
+        .product-card { border: none; border-radius: 15px; transition: 0.3s; background: white; height: 100%; position: relative; }
+        .product-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .product-img { height: 200px; object-fit: cover; border-radius: 15px 15px 0 0; }
+        .btn-edit { background-color: #ffc107; color: #000; border: none; }
+        .btn-edit:hover { background-color: #e0a800; }
+        /* Style for the whitelist heart button on the card */
+        .whitelist-btn { 
+            position: absolute; top: 10px; right: 10px; 
+            background: white; border-radius: 50%; width: 35px; height: 35px; 
+            display: flex; align-items: center; justify-content: center; 
+            border: none; box-shadow: 0 2px 5px rgba(0,0,0,0.2); color: #dc3545; transition: 0.2s;
+        }
+        .whitelist-btn:hover { background: #dc3545; color: white; }
+    </style>
+</head>
+<body class="bg-light">
+    
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">🛒 EthioMarket</a>
+            <div class="d-flex align-items-center" id="authSection"></div>
+        </div>
+    </nav>
+
+    <div id="hero" class="text-white text-center py-5 mb-5" style="background-color: #ffc107; color: #212529 !important;">
+        <div class="container">
+            <h1 class="display-4 fw-bold">Ethiopia's Trusted Market</h1>
+            <p class="lead">Buy quality goods or start your business in minutes.</p>
+            <div class="mt-4">
+                <a href="#productGrid" class="btn btn-dark btn-lg px-4 me-2">Start Buying</a>
+                <a href="register.html?role=seller" class="btn btn-outline-dark btn-lg px-4">Start Selling</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mb-5">
+        <h3 class="fw-bold mb-4">Featured Products</h3>
+        <div class="row g-4" id="productGrid"></div>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        const token = localStorage.getItem('token'); // Defined globally for all functions
+
+        async function updateUI() {
+            const container = document.getElementById('authSection');
+            if (user && token) {
+                let cartCount = 0;
+                try {
+                    const countRes = await fetch('/api/cart/count', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    const countData = await countRes.json();
+                    cartCount = countData.count || 0;
+                } catch (e) { console.log("Count fetch failed"); }
+
+                container.innerHTML = `
+                    <a href="cart.html" class="btn btn-outline-light btn-sm me-3 position-relative">
+                        🛒 Cart
+                        ${cartCount > 0 ? `<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">${cartCount}</span>` : ''}
+                    </a>
+                    <a href="sellbuy.html" class="btn btn-success btn-sm me-2">Sell</a>
+                    <a href="account.html" class="text-white me-3 text-decoration-none" title="View Account">
+                        <i class="bi bi-person-circle fs-5"></i>
+                        <span class="ms-1 d-none d-lg-inline small"></span>
+                    </a>
+                    <button onclick="logout()" class="btn btn-outline-danger btn-sm">Logout</button>
+                `;
+                <!--${user.name}-->
+                if(document.getElementById('hero')) document.getElementById('hero').style.display = 'none';
+            } else {
+                container.innerHTML = `
+                    <a href="login.html" class="btn btn-outline-light btn-sm me-2">Login</a>
+                    <a href="register.html?role=customer" class="btn btn-primary btn-sm">Register</a>
+                `;
+            }
+        }
+
+        async function loadAllProducts() {
+            try {
+                const res = await fetch('/api/products'); 
+                const products = await res.json();
+                const grid = document.getElementById('productGrid');
+                const currentUserId = user ? user.id : null;
+
+                if (!products || products.length === 0) {
+                    grid.innerHTML = '<div class="col-12 text-center text-muted">No products found.</div>';
+                    return;
+                }
+
+                grid.innerHTML = products.map(p => {
+                    let imageList = [];
+                    try {
+                        imageList = typeof p.main_image === 'string' ? JSON.parse(p.main_image) : p.main_image;
+                    } catch(e) { imageList = []; }
+
+                    const thumbnail = (imageList && imageList.length > 0) ? imageList[0] : 'https://via.placeholder.com/200';
+                    const isOwner = currentUserId && p.seller_id == currentUserId;
+
+                    return `
+                        <div class="col-md-3">
+                            <div class="card product-card shadow-sm">
+                                ${!isOwner ? `<button class="whitelist-btn" onclick="addToWhitelist(${p.id})" title="Add to Whitelist">
+                                    <i class="bi bi-heart-fill"></i>
+                                </button>` : ''}
+                                
+                                <img src="${thumbnail}" class="card-img-top product-img" alt="${p.name_en}" 
+                                     onerror="this.src='https://via.placeholder.com/200'">
+                                <div class="card-body d-flex flex-column">
+                                    <h5 class="card-title fw-bold mb-1">${p.name_en}</h5>
+                                    <p class="text-muted small mb-3">${p.name_am || ''}</p>
+                                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                                        <span class="text-success fw-bold">${p.base_price} ETB</span>
+                                        ${isOwner ? 
+                                            `<a href="seller.html" class="btn btn-sm btn-edit fw-bold">Edit My Item</a>` : 
+                                            `<button onclick="addToCart(${p.id})" class="btn btn-sm btn-primary">Add to Cart</button>`
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error("Failed to load products", err);
+                document.getElementById('productGrid').innerHTML = '<p class="text-danger">Error loading products.</p>';
+            }
+        }
+
+        async function addToWhitelist(productId) {
+            if (!token) {
+                alert("Please login to save items.");
+                window.location.href = 'login.html';
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/wishlist/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ product_id: productId })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert("Added to whitelisted items! ❤️");
+                } else {
+                    alert(data.error || "Already in whitelist");
+                }
+            } catch (err) {
+                alert("Connection error");
+            }
+        }
+
+        async function addToCart(productId) {
+            if (!token) {
+                alert("Please login to add items to your cart.");
+                window.location.href = 'login.html';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/cart/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ product_id: productId, quantity: 1 })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    window.location.href = 'cart.html'; 
+                } else {
+                    alert(result.error || "Failed to add item");
+                }
+            } catch (error) {
+                alert("Server error. Please try again.");
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.reload();
+        }
+
+        window.onload = () => {
+            updateUI();
+            loadAllProducts();
+        };
+    </script>
+</body>
+</html>

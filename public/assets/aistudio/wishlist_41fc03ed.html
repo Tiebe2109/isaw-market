@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Wishlist | EthioMarket</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .wish-img { width: 100px; height: 100px; object-fit: cover; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="index.html">🛒 EthioMarket</a>
+            <a href="index.html" class="btn btn-outline-light btn-sm">Back to Shop</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h2 class="fw-bold mb-4">Your Wishlist ❤️</h2>
+        <div class="card shadow-sm border-0 p-3">
+            <div id="wishlistItems">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = 'login.html';
+
+        async function loadWishlist() {
+            const res = await fetch('/api/wishlist', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const items = await res.json();
+            const container = document.getElementById('wishlistItems');
+
+            if (items.length === 0) {
+                container.innerHTML = `<div class="text-center py-5"><h5>Your wishlist is empty</h5></div>`;
+                return;
+            }
+
+            container.innerHTML = items.map(item => `
+                <div class="d-flex align-items-center border-bottom py-3">
+                    <img src="${item.main_image ? JSON.parse(item.main_image)[0] : ''}" class="wish-img me-3">
+                    <div class="flex-grow-1">
+                        <h6 class="fw-bold mb-1">${item.name_en}</h6>
+                        <div class="text-success">${item.base_price} ETB</div>
+                    </div>
+                    <div>
+                        <button class="btn btn-primary btn-sm me-2" onclick="moveToCart(${item.product_id}, ${item.wishlist_id})">Move to Cart</button>
+                        <button class="btn btn-outline-danger btn-sm" onclick="removeFromWishlist(${item.wishlist_id})">Remove</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function moveToCart(productId, wishId) {
+            // 1. Add to cart
+            const cartRes = await fetch('/api/cart/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ product_id: productId, quantity: 1 })
+            });
+
+            // 2. If successful, remove from wishlist
+            if ((await cartRes.json()).success) {
+                await removeFromWishlist(wishId, false);
+                alert("Moved to cart!");
+                window.location.href = 'cart.html';
+            }
+        }
+
+        async function removeFromWishlist(id, reload = true) {
+            await fetch(\`/api/wishlist/\${id}\`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if(reload) loadWishlist();
+        }
+
+        window.onload = loadWishlist;
+    </script>
+</body>
+</html>

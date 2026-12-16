@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delivery Control | EthioMarket Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&family=Sora:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<style>
+:root{--pr:#0a6640;--prl:#0d8050;--prx:#e6f4ee;--prg:rgba(10,102,64,.14);--ac:#f0b429;--acl:#fff8e6;--bg:#f5f6f8;--card:#fff;--bd:#e4e7ec;--t1:#0d1117;--t2:#5a6478;--tm:#9199a8;--blue:#1a56c4;--blx:#e8f0fe;--red:#dc3545;--redx:#fde8e6}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans','Noto Sans Ethiopic',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh}
+a{text-decoration:none;color:inherit}button{font-family:inherit;cursor:pointer;border:none;background:none}
+
+/* auth full page */
+#vAuth{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg)}
+.auth-wrap{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:40px;width:400px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+.auth-wrap h2{font-family:'Sora',sans-serif;font-size:1.5rem;font-weight:800;margin-bottom:5px}
+.auth-wrap p{color:var(--t2);font-size:.86rem;margin-bottom:26px}
+.lbl{display:block;font-size:.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--t2);margin-bottom:6px}
+.inp{width:100%;padding:11px 14px;background:var(--bg);border:1.5px solid var(--bd);border-radius:10px;font-size:.93rem;color:var(--t1);outline:none;transition:border-color .2s;font-family:inherit}
+.inp:focus{border-color:var(--pr);box-shadow:0 0 0 3px var(--prg)}
+.fld{margin-bottom:14px}
+.btn-pr{background:var(--pr);color:#fff;padding:12px 22px;border-radius:10px;font-size:.9rem;font-weight:600;width:100%;border:none;cursor:pointer;font-family:inherit;transition:.15s}
+.btn-pr:hover{background:var(--prl)}
+.btn-ghost{background:none;border:1.5px solid var(--bd);color:var(--t2);padding:10px 15px;border-radius:9px;font-size:.82rem;cursor:pointer;font-family:inherit;transition:.2s}
+.btn-ghost:hover{border-color:var(--pr);color:var(--pr)}
+.divider{height:1px;background:var(--bd);margin:18px 0}
+
+/* layout */
+.topnav{background:var(--t1);height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Sora',sans-serif;font-size:1.15rem;font-weight:800;color:#fff}
+.logo-sq{width:33px;height:33px;background:var(--pr);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+.admin-chip{background:rgba(255,255,255,.08);color:#c0c8dc;font-size:.7rem;font-weight:700;letter-spacing:2px;padding:4px 12px;border-radius:4px;text-transform:uppercase;border:1px solid rgba(255,255,255,.12)}
+.sout{font-size:.8rem;color:#8892a4;padding:6px 12px;border:1px solid rgba(255,255,255,.12);border-radius:7px;font-family:inherit;cursor:pointer;transition:.2s}
+.sout:hover{color:#fff;border-color:rgba(255,255,255,.3)}
+
+.tab-bar{background:var(--card);border-bottom:2px solid var(--bd);padding:0 28px;display:flex;gap:0}
+.tab{padding:14px 20px;font-size:.85rem;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--tm);font-family:inherit;border-bottom:2.5px solid transparent;margin-bottom:-2px;transition:.2s;display:flex;align-items:center;gap:7px}
+.tab.on{color:var(--t1);border-bottom-color:var(--pr)}
+.tab:hover{color:var(--t1)}
+.tab-cnt{background:var(--red);color:#fff;font-size:.68rem;font-weight:700;padding:1px 6px;border-radius:99px;display:none}
+.tab-cnt.show{display:inline}
+
+.page{max-width:1020px;margin:0 auto;padding:28px 22px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;border-left:4px solid var(--bd)}
+.kpi.k1{border-left-color:var(--blue)}
+.kpi.k2{border-left-color:var(--ac)}
+.kpi.k3{border-left-color:var(--pr)}
+.kpi.k4{border-left-color:#7c3aed}
+.kpi-lbl{font-size:.68rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--tm);margin-bottom:6px}
+.kpi-val{font-family:'Sora',sans-serif;font-size:1.8rem;font-weight:800}
+.kpi-sub{font-size:.74rem;color:var(--tm);margin-top:2px}
+
+/* sec heading */
+.sec-h{font-size:.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--tm);margin-bottom:16px}
+
+/* approval card */
+.ap-card{background:var(--card);border:1.5px solid var(--bd);border-radius:14px;padding:20px;margin-bottom:12px;animation:up .3s ease both;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.ap-card.match{border-color:rgba(10,102,64,.35);background:#fdfffe}
+.ap-card.mismatch{border-color:rgba(220,53,69,.3);background:#fffafa}
+.ap-card.resolved{opacity:.55;border-style:dashed}
+.ap-title{font-family:'Sora',sans-serif;font-size:.95rem;font-weight:700;margin-bottom:4px}
+.ap-meta{font-size:.78rem;color:var(--t2);line-height:1.75;margin-bottom:14px}
+
+/* code compare */
+.code-cmp{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.code-box{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px 16px;min-width:110px}
+.code-box-lbl{font-size:.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--tm);margin-bottom:5px}
+.code-box-val{font-family:'Sora',sans-serif;font-size:1.5rem;font-weight:800;letter-spacing:4px}
+.code-box.buyer .code-box-val{color:var(--blue)}
+.code-box.agent .code-box-val{color:var(--ac)}
+.match-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:99px;font-size:.75rem;font-weight:700;margin-top:12px}
+.pill-m{background:var(--prx);color:var(--pr)}
+.pill-mm{background:var(--redx);color:var(--red)}
+
+.ap-actions{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.btn-approve{background:var(--prx);color:var(--pr);border:1.5px solid rgba(10,102,64,.3);padding:9px 16px;border-radius:9px;font-size:.83rem;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;white-space:nowrap}
+.btn-approve:hover{background:var(--pr);color:#fff}
+.btn-approve:disabled{opacity:.4;cursor:not-allowed}
+.btn-reject{background:var(--redx);color:var(--red);border:1.5px solid rgba(220,53,69,.25);padding:9px 16px;border-radius:9px;font-size:.83rem;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;white-space:nowrap}
+.btn-reject:hover{background:var(--red);color:#fff}
+
+/* table card */
+.tbl-card{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.tbl-toolbar{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--bd);gap:12px;flex-wrap:wrap}
+.srch{padding:8px 12px;background:var(--bg);border:1.5px solid var(--bd);border-radius:9px;font-family:inherit;font-size:.83rem;color:var(--t1);outline:none;width:210px}
+.srch:focus{border-color:var(--pr)}
+.ftabs{display:flex;gap:4px;flex-wrap:wrap}
+.ftab{padding:5px 12px;border-radius:7px;font-size:.75rem;font-weight:600;cursor:pointer;border:1.5px solid var(--bd);background:transparent;color:var(--tm);font-family:inherit;transition:.15s}
+.ftab.on{background:var(--t1);color:#fff;border-color:var(--t1)}
+
+table{width:100%;border-collapse:collapse}
+thead th{padding:10px 16px;text-align:left;font-size:.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--tm);font-weight:600;background:var(--bg);border-bottom:1px solid var(--bd)}
+tbody tr{border-bottom:1px solid var(--bd);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--bg)}
+tbody td{padding:10px 16px;font-size:.83rem;vertical-align:middle}
+
+/* status chips */
+.sc{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:5px;font-size:.72rem;font-weight:700}
+.sc-as{background:var(--blx);color:var(--blue)}
+.sc-pk{background:var(--acl);color:#9a6a00}
+.sc-ot{background:var(--acl);color:#9a6a00}
+.sc-pa{background:#fff8db;color:#9a6a00;border:1px solid #f0d080}
+.sc-dv{background:var(--prx);color:var(--pr)}
+.sc-cn{background:var(--redx);color:var(--red)}
+
+.spin{width:28px;height:28px;border:2.5px solid var(--bd);border-top-color:var(--pr);border-radius:50%;animation:sp .8s linear infinite;margin:56px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty-st{text-align:center;padding:60px 0;color:var(--tm)}
+.tst{position:fixed;bottom:20px;right:20px;padding:12px 18px;border-radius:10px;font-size:.83rem;font-weight:500;z-index:9999;opacity:0;transform:translateY(8px);transition:all .25s}
+.tst.show{opacity:1;transform:translateY(0)}
+.ts-ok{background:var(--pr);color:#fff}
+.ts-er{background:#dc3545;color:#fff}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="vAuth">
+  <div class="auth-wrap">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px">
+      <div style="width:38px;height:38px;background:var(--pr);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem"><i class="bi bi-shield-check"></i></div>
+      <div>
+        <div style="font-family:'Sora',sans-serif;font-size:1.1rem;font-weight:800">EthioMarket</div>
+        <div style="font-size:.73rem;color:var(--tm);letter-spacing:1px;text-transform:uppercase">Admin Panel</div>
+      </div>
+    </div>
+    <h2>Delivery Control</h2>
+    <p>Sign in to verify deliveries and manage agents</p>
+    <div id="s1">
+      <div class="fld"><label class="lbl">Full Name</label><input class="inp" id="lName" placeholder="Admin name"></div>
+      <div class="fld"><label class="lbl">Phone</label><input class="inp" id="lPhone" type="tel" placeholder="09xxxxxxxx"></div>
+      <button class="btn-pr" onclick="sendOtp()">Request OTP &nbsp;<i class="bi bi-arrow-right"></i></button>
+    </div>
+    <div id="s2" style="display:none">
+      <div class="divider"></div>
+      <div class="fld"><label class="lbl">OTP Code</label>
+        <div style="display:flex;gap:9px">
+          <input class="inp" id="otpV" maxlength="6" placeholder="Auto-filled" style="letter-spacing:5px;text-align:center;font-size:1.2rem;font-family:'Sora',sans-serif" readonly>
+          <button class="btn-ghost" onclick="sendOtp()">Resend</button>
+        </div>
+      </div>
+      <button class="btn-pr" style="margin-top:4px" onclick="verifyOtp()"><i class="bi bi-check-lg"></i>&nbsp; Verify</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="vMain" style="display:none">
+  <nav class="topnav">
+    <div class="logo"><div class="logo-sq"><i class="bi bi-bag"></i></div>EthioMarket</div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span id="adminName" style="font-size:.8rem;color:#8892a4"></span>
+      <div class="admin-chip">Admin</div>
+      <button class="sout" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Sign out</button>
+    </div>
+  </nav>
+
+  <div class="tab-bar">
+    <button class="tab on" onclick="switchTab('ap',this)">
+      <i class="bi bi-bell"></i> Pending Approvals
+      <span class="tab-cnt" id="pendingCnt">0</span>
+    </button>
+    <button class="tab" onclick="switchTab('all',this)">
+      <i class="bi bi-truck"></i> All Deliveries
+    </button>
+  </div>
+
+  <div id="tabAp" class="page">
+    <div class="kpis" id="kpiWrap"><div style="grid-column:span 4"><div class="spin"></div></div></div>
+    <div class="sec-h">Pending Code Verifications</div>
+    <div id="apList"><div class="spin"></div></div>
+  </div>
+
+  <div id="tabAll" class="page" style="display:none">
+    <div id="allWrap"><div class="spin"></div></div>
+  </div>
+</div>
+
+<div class="tst" id="tst"></div>
+
+<script>
+const API='';
+let token=localStorage.getItem('token');
+let user=JSON.parse(localStorage.getItem('user')||'null');
+let phone='',allData=[],allFilter='all',allSearch='';
+
+if(token&&user&&user.role==='admin')showMain();
+
+function toast(m,t='ok'){const el=document.getElementById('tst');el.textContent=m;el.className=`tst show ts-${t}`;setTimeout(()=>el.className='tst',3200)}
+
+async function sendOtp(){
+  const name=document.getElementById('lName').value.trim();
+  phone=document.getElementById('lPhone').value.trim();
+  if(!name||!phone)return toast('Fill in both fields','er');
+  const r=await fetch(`${API}/api/auth/send-otp`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone})});
+  const d=await r.json();
+  if(!d.success)return toast(d.error||'Failed','er');
+  document.getElementById('otpV').value=d.otp;
+  document.getElementById('s1').style.display='none';
+  document.getElementById('s2').style.display='block';
+  toast('OTP sent!');
+}
+
+async function verifyOtp(){
+  const otp=document.getElementById('otpV').value.trim();
+  const r=await fetch(`${API}/api/auth/verify`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,otp})});
+  const d=await r.json();
+  if(!d.success)return toast(d.error||'Invalid OTP','er');
+  if(d.user.role!=='admin')return toast('Not an admin account','er');
+  token=d.token;user=d.user;
+  localStorage.setItem('token',token);localStorage.setItem('user',JSON.stringify(user));
+  showMain();
+}
+
+function showMain(){
+  document.getElementById('vAuth').style.display='none';
+  document.getElementById('vMain').style.display='block';
+  document.getElementById('adminName').textContent=user?.name||'';
+  loadApprovals();
+}
+
+function switchTab(tab,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('tabAp').style.display=tab==='ap'?'block':'none';
+  document.getElementById('tabAll').style.display=tab==='all'?'block':'none';
+  if(tab==='all')loadAll();
+}
+
+async function loadApprovals(){
+  const ra=await fetch(`${API}/api/admin/deliveries`,{headers:{Authorization:`Bearer ${token}`}});
+  const all=await ra.json();
+  renderKPIs(all);
+  const rp=await fetch(`${API}/api/admin/deliveries/pending`,{headers:{Authorization:`Bearer ${token}`}});
+  const pending=await rp.json();
+  const cnt=document.getElementById('pendingCnt');
+  if(pending.length){cnt.textContent=pending.length;cnt.classList.add('show');}else cnt.classList.remove('show');
+  const list=document.getElementById('apList');
+  if(!pending.length){list.innerHTML='<div class="empty-st"><i class="bi bi-check-circle" style="font-size:2.5rem;color:var(--pr)"></i><p class="mt-3" style="font-weight:600">No pending approvals — all clear!</p></div>';return;}
+  list.innerHTML='';
+  pending.forEach((p,i)=>{const c=buildApCard(p);c.style.animationDelay=i*.06+'s';list.appendChild(c);});
+}
+
+function renderKPIs(all){
+  const active=all.filter(d=>!['delivered','cancelled'].includes(d.delivery_status)).length;
+  const pend=all.filter(d=>d.delivery_status==='pending_approval').length;
+  const delivered=all.filter(d=>d.delivery_status==='delivered').length;
+  const fees=all.filter(d=>d.delivery_status==='delivered').reduce((s,d)=>s+Number(d.delivery_fee||0),0);
+  document.getElementById('kpiWrap').innerHTML=`
+    <div class="kpi k1"><div class="kpi-lbl">Active</div><div class="kpi-val" style="color:var(--blue)">${active}</div><div class="kpi-sub">in progress</div></div>
+    <div class="kpi k2"><div class="kpi-lbl">Awaiting Approval</div><div class="kpi-val" style="color:var(--ac)">${pend}</div><div class="kpi-sub">need review</div></div>
+    <div class="kpi k3"><div class="kpi-lbl">Delivered</div><div class="kpi-val" style="color:var(--pr)">${delivered}</div><div class="kpi-sub">completed</div></div>
+    <div class="kpi k4"><div class="kpi-lbl">Fees Collected</div><div class="kpi-val" style="font-size:1.35rem;color:#7c3aed">ETB ${fees.toLocaleString()}</div><div class="kpi-sub">from delivered</div></div>`;
+}
+
+function buildApCard(p){
+  const isMatch=p.agent_submitted_code&&p.secret_code&&
+    p.agent_submitted_code.toUpperCase()===p.secret_code.toUpperCase();
+  const c=document.createElement('div');
+  c.className=`ap-card ${isMatch?'match':'mismatch'}`;c.id=`ap-${p.order_item_id}`;
+  c.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+      <div style="flex:1">
+        <div class="ap-title">${p.product_name||'Item #'+p.order_item_id}</div>
+        <div class="ap-meta">Order #${p.order_id} · Item #${p.order_item_id}<br>Buyer: <strong>${p.buyer_name||'—'}</strong> (${p.buyer_phone||'—'}) &nbsp;·&nbsp; Agent: <strong>${p.agent_name||'—'}</strong></div>
+        <div class="code-cmp">
+          <div class="code-box buyer"><div class="code-box-lbl">Buyer's Code</div><div class="code-box-val">${p.secret_code||'—'}</div></div>
+          <i class="bi bi-arrow-right" style="color:var(--tm);font-size:1.2rem"></i>
+          <div class="code-box agent"><div class="code-box-lbl">Agent Submitted</div><div class="code-box-val">${p.agent_submitted_code||'—'}</div></div>
+        </div>
+        <div class="match-pill ${isMatch?'pill-m':'pill-mm'}">
+          <i class="bi bi-${isMatch?'check-circle-fill':'x-circle-fill'}"></i>
+          ${isMatch?'Codes match — safe to approve':'Mismatch — do not approve'}
+        </div>
+      </div>
+      <div class="ap-actions">
+        <button class="btn-approve" id="apB-${p.order_item_id}" onclick="approve(${p.order_item_id})" ${!isMatch?'disabled title="Codes do not match"':''}>
+          <i class="bi bi-check-lg"></i> Approve
+        </button>
+        <button class="btn-reject" onclick="reject(${p.order_item_id})">
+          <i class="bi bi-x-lg"></i> Reject
+        </button>
+      </div>
+    </div>`;
+  return c;
+}
+
+async function approve(itemId){
+  const btn=document.getElementById(`apB-${itemId}`);
+  btn.disabled=true;btn.innerHTML='<span class="spinner-border spinner-border-sm"></span> Approving…';
+  const r=await fetch(`${API}/api/admin/deliveries/${itemId}/approve`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});
+  const d=await r.json();
+  if(!d.success){toast(d.error,'er');btn.disabled=false;btn.innerHTML='<i class="bi bi-check-lg"></i> Approve';return;}
+  toast('Delivery approved and marked as delivered ✓');
+  const c=document.getElementById(`ap-${itemId}`);
+  if(c){c.classList.add('resolved');c.querySelector('.ap-actions').innerHTML='<span style="color:var(--pr);font-size:.85rem;font-weight:700"><i class="bi bi-check-circle-fill"></i> Approved</span>';}
+  setTimeout(()=>loadApprovals(),1800);
+}
+
+async function reject(itemId){
+  if(!confirm('Reject this code submission? The agent will need to re-enter the code.'))return;
+  const r=await fetch(`${API}/api/admin/deliveries/${itemId}/reject`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});
+  const d=await r.json();
+  if(!d.success)return toast(d.error,'er');
+  toast('Rejected — delivery reset to on_the_way');
+  const c=document.getElementById(`ap-${itemId}`);
+  if(c){c.classList.add('resolved');c.querySelector('.ap-actions').innerHTML='<span style="color:var(--red);font-size:.85rem;font-weight:700"><i class="bi bi-x-circle-fill"></i> Rejected</span>';}
+  setTimeout(()=>loadApprovals(),1800);
+}
+
+async function loadAll(){
+  document.getElementById('allWrap').innerHTML='<div class="spin"></div>';
+  const r=await fetch(`${API}/api/admin/deliveries`,{headers:{Authorization:`Bearer ${token}`}});
+  allData=await r.json();
+  renderTable();
+}
+
+const chipMap={
+  assigned:'<span class="sc sc-as">assigned</span>',
+  picked_up:'<span class="sc sc-pk">picked_up</span>',
+  on_the_way:'<span class="sc sc-ot">on_the_way</span>',
+  pending_approval:'<span class="sc sc-pa"><i class="bi bi-hourglass-split"></i> pending</span>',
+  delivered:'<span class="sc sc-dv"><i class="bi bi-check-circle"></i> delivered</span>',
+  cancelled:'<span class="sc sc-cn">cancelled</span>',
+};
+
+function renderTable(){
+  const data=allData.filter(d=>{
+    const mf=allFilter==='all'||d.delivery_status===allFilter;
+    const ms=!allSearch||[d.product_name,d.buyer_name,d.agent_name,String(d.order_id)].some(v=>(v||'').toLowerCase().includes(allSearch));
+    return mf&&ms;
+  });
+  document.getElementById('allWrap').innerHTML=`
+    <div class="tbl-card">
+      <div class="tbl-toolbar">
+        <div class="ftabs">
+          ${['all','assigned','picked_up','on_the_way','pending_approval','delivered'].map(f=>
+            `<button class="ftab ${allFilter===f?'on':''}" onclick="setF('${f}',this)">${f==='all'?'All':f.replace(/_/g,' ')}</button>`
+          ).join('')}
+        </div>
+        <input class="srch" placeholder="Search order, buyer, agent…" oninput="setS(this.value)" value="${allSearch}">
+      </div>
+      ${!data.length?'<div class="empty-st" style="padding:50px 0"><i class="bi bi-search" style="font-size:2rem"></i><p class="mt-3">No results</p></div>':`
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>Item / Order</th><th>Product</th><th>Buyer</th><th>Agent</th>
+          <th>Location</th><th>Fee</th><th>Status</th><th>Approved</th>
+        </tr></thead>
+        <tbody>${data.map(d=>`<tr>
+          <td style="font-family:'Sora',sans-serif;font-size:.78rem;font-weight:700">#${d.order_item_id}<br><span style="color:var(--tm);font-weight:400">ord #${d.order_id}</span></td>
+          <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500">${d.product_name||'—'}</td>
+          <td>${d.buyer_name||'—'}</td>
+          <td>${d.agent_name||'<span style="color:var(--tm)">—</span>'}</td>
+          <td style="font-size:.78rem">${d.city||''}${d.subcity_region?'<br><span style="color:var(--tm)">'+d.subcity_region+'</span>':''}</td>
+          <td style="font-family:'Sora',sans-serif;font-weight:700">ETB ${Number(d.delivery_fee||0).toLocaleString()}</td>
+          <td>${chipMap[d.delivery_status]||`<span class="sc">${d.delivery_status}</span>`}</td>
+          <td style="font-size:.76rem;color:var(--tm)">${d.approved_at?new Date(d.approved_at).toLocaleDateString('en-ET',{day:'numeric',month:'short'}):'—'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>`}
+    </div>`;
+}
+
+function setF(f,btn){allFilter=f;document.querySelectorAll('.ftab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');renderTable();}
+function setS(v){allSearch=v.toLowerCase();renderTable();}
+function logout(){localStorage.removeItem('token');localStorage.removeItem('user');location.reload();}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

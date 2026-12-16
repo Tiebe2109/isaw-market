@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recently Finished | EthioMarket</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        const token = localStorage.getItem('token');
+        if (!token || !user || user.role !== 'admin') window.location.href = 'login.html';
+    </script>
+    <style>
+        /* ── Sidebar ── */
+        .sidebar { min-height:100vh; background:#212529; color:white; width:220px; position:fixed; top:0; left:0; padding:20px 16px; z-index:100; }
+        .sidebar h4 { font-size:1.1rem; text-align:center; margin-bottom:28px; letter-spacing:0.03em; }
+        .sidebar .nav-link { color:#adb5bd; border-radius:8px; padding:9px 14px; margin-bottom:4px; font-size:0.9rem; display:flex; align-items:center; gap:9px; transition:0.18s; }
+        .sidebar .nav-link:hover { color:white; background:rgba(255,255,255,0.08); }
+        .sidebar .nav-link.active { color:white; background:#198754; }
+        .sidebar .nav-section { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:#6c757d; padding:14px 14px 6px; }
+        .sidebar .nav-divider { border-color:rgba(255,255,255,0.1); margin:10px 0; }
+
+        /* ── Main ── */
+        main { margin-left:220px; padding:28px; }
+        .page-header { margin-bottom:28px; }
+        .page-header h2 { font-weight:700; margin:0; }
+        .table-card { background:white; border-radius:12px; padding:24px; box-shadow:0 4px 12px rgba(0,0,0,0.06); }
+
+        /* ── Filter panel ── */
+        .filter-panel { background:#f4fff7; border:1.5px solid #d4edda; border-radius:12px; padding:16px 20px; margin-bottom:20px; }
+        .filter-title { font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#198754; margin-bottom:12px; display:block; }
+        .filter-label { font-size:0.75rem; font-weight:600; color:#495057; margin-bottom:4px; }
+        .filter-panel .form-control { font-size:0.85rem; border-radius:8px; border-color:#c3e6cb; }
+        .filter-panel .form-control:focus { border-color:#198754; box-shadow:0 0 0 3px rgba(25,135,84,0.1); }
+        .btn-clear-filter { font-size:0.78rem; color:#6c757d; background:none; border:none; cursor:pointer; padding:2px 6px; border-radius:5px; transition:0.15s; }
+        .btn-clear-filter:hover { background:#e9ecef; color:#333; }
+
+        /* ── Status badge extras ── */
+        .status-paid { background:#d1fae5; color:#065f46; border-radius:6px; padding:3px 10px; font-size:0.8rem; font-weight:600; }
+        .status-rejected { background:#fee2e2; color:#991b1b; border-radius:6px; padding:3px 10px; font-size:0.8rem; font-weight:600; }
+
+        /* ── Bulk bar ── */
+        .bulk-bar { display:none; align-items:center; justify-content:space-between; background:linear-gradient(135deg,#fff0f0,#ffe4e4); border:1.5px solid #f5c6cb; border-radius:10px; padding:10px 16px; margin-bottom:16px; animation:slideDown 0.25s ease-out; }
+        .bulk-bar.active { display:flex; }
+        @keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+        .bulk-count { font-weight:700; color:#dc3545; }
+        .btn-bulk-delete { background:linear-gradient(135deg,#dc3545,#a71d2a); color:white; border:none; border-radius:8px; padding:7px 18px; font-size:0.85rem; font-weight:700; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:6px; box-shadow:0 3px 10px rgba(220,53,69,0.3); }
+        .btn-bulk-delete:hover { background:linear-gradient(135deg,#a71d2a,#7b1220); transform:translateY(-1px); }
+        .btn-bulk-delete:disabled { opacity:0.5; pointer-events:none; }
+
+        /* ── Table extras ── */
+        .btn-delete-row { background:none; border:none; color:#dc3545; font-size:1.1rem; padding:4px 7px; border-radius:6px; cursor:pointer; transition:all 0.18s; line-height:1; }
+        .btn-delete-row:hover { background:#fff0f0; color:#a71d2a; transform:scale(1.15); }
+        tr.filter-match { background:#fffbe6 !important; }
+        tr.filter-match td { border-left:3px solid #ffc107; }
+        @keyframes rowFadeOut { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(30px)} }
+        .row-deleting { animation:rowFadeOut 0.32s ease-out forwards; pointer-events:none; }
+
+        /* ── Delete modal ── */
+        #deleteModal .modal-content { border-radius:14px; border:none; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.3); }
+        #deleteModal .modal-header { background:#fff3f3; border-bottom:1px solid #fdd; }
+
+        /* ── Toast ── */
+        .admin-toast { position:fixed; bottom:24px; right:24px; z-index:9999; min-width:280px; border-radius:12px; display:flex; align-items:center; gap:10px; padding:13px 18px; color:white; font-size:0.875rem; font-weight:500; box-shadow:0 8px 25px rgba(0,0,0,0.2); animation:slideUp 0.3s ease-out; }
+        @keyframes slideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    </style>
+</head>
+<body class="bg-light">
+
+<!-- ── Sidebar ── -->
+<nav class="sidebar">
+    <h4><i class="bi bi-shop me-1"></i>EthioMarket</h4>
+    <span class="nav-section">Orders</span>
+    <ul class="nav flex-column">
+        <li><a class="nav-link" href="admin.html"><i class="bi bi-clock-history"></i> Pending Verifications</a></li>
+        <li><a class="nav-link active" href="finished.html"><i class="bi bi-check-circle"></i> Recently Finished</a></li>
+    </ul>
+    <hr class="nav-divider">
+    <span class="nav-section">Management</span>
+    <ul class="nav flex-column">
+        <li><a class="nav-link" id="link-users" onclick="showSection('usersSection')"><i class="bi bi-people-fill"></i> User Management</a></li>
+    </ul>
+    <hr class="nav-divider">
+    <span class="nav-section">Store</span>
+    <ul class="nav flex-column">
+        <li><a class="nav-link" href="index.html"><i class="bi bi-box-seam"></i> Products</a></li>
+        <li><a class="nav-link" href="sellbuy.html"><i class="bi bi-people"></i> Sellers</a></li>
+    </ul>
+    <div class="position-absolute bottom-0 start-0 w-100 p-3">
+        <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i> Logout</a>
+    </div>
+</nav>
+
+<!-- ── Main ── -->
+<main>
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+            <h2><i class="bi bi-check-circle text-success me-2"></i>Recently Finished</h2>
+            <p class="text-muted mb-0 mt-1">Paid and rejected orders history</p>
+        </div>
+        <span class="badge bg-success fs-6 px-3 py-2" id="adminNameDisplay">Admin: Loading...</span>
+    </div>
+
+    <div class="table-card">
+        <!-- Search + status filter -->
+        <div class="row mb-3 g-3">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                    <input type="text" id="finishedSearch" class="form-control"
+                           placeholder="Search by Order ID, Name, or Reference..."
+                           oninput="applyFilters()">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="statusFilter" class="form-select" onchange="applyFilters()">
+                    <option value="">All statuses</option>
+                    <option value="Paid">Paid only</option>
+                    <option value="Rejected">Rejected only</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Filter panel -->
+        <div class="filter-panel">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="filter-title"><i class="bi bi-funnel-fill me-1"></i>Filter &amp; Bulk Delete</span>
+                <button class="btn-clear-filter" onclick="clearFilters()"><i class="bi bi-x-circle me-1"></i>Clear filters</button>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="filter-label">Date From</div>
+                    <input type="date" id="f_dateFrom" class="form-control" oninput="applyFilters()">
+                </div>
+                <div class="col-md-3">
+                    <div class="filter-label">Date To</div>
+                    <input type="date" id="f_dateTo" class="form-control" oninput="applyFilters()">
+                </div>
+                <div class="col-md-3">
+                    <div class="filter-label">Order ID From</div>
+                    <input type="number" id="f_idFrom" class="form-control" placeholder="e.g. 1" min="1" oninput="applyFilters()">
+                </div>
+                <div class="col-md-3">
+                    <div class="filter-label">Order ID To</div>
+                    <input type="number" id="f_idTo" class="form-control" placeholder="e.g. 999" min="1" oninput="applyFilters()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Bulk bar -->
+        <div class="bulk-bar" id="bulkBar">
+            <span>
+                <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>
+                <span class="bulk-count" id="matchCount">0</span> orders match the filter
+            </span>
+            <button class="btn-bulk-delete" onclick="askBulkDelete()">
+                <i class="bi bi-trash3-fill"></i> Delete All Matching
+            </button>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Reference</th>
+                        <th>Date</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="orderTable"></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<!-- Delete Confirm Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-trash3-fill text-danger fs-5"></i>
+                    <h6 class="modal-title fw-bold mb-0 text-danger" id="deleteModalTitle">Delete</h6>
+                </div>
+            </div>
+            <div class="modal-body text-center py-4">
+                <p class="mb-1 text-dark" id="deleteModalBody">Are you sure?</p>
+                <p class="text-muted small mb-0">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer justify-content-center gap-2 py-3">
+                <button class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal" onclick="cancelDelete()">Cancel</button>
+                <button class="btn btn-danger btn-sm px-4 fw-bold" id="confirmDeleteBtn" onclick="confirmDelete()">
+                    <i class="bi bi-trash3 me-1"></i><span id="confirmDeleteLabel">Delete</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!--user mgt-->
+
+<script>
+document.getElementById('adminNameDisplay').innerText = `Admin: ${user.name}`;
+
+let allOrders        = [];
+let matchedIds       = [];
+let pendingDeleteAction = null;
+let deleteModalInstance = null;
+
+function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+}
+function parseLocalDate(str) {
+    if (!str) return null;
+    const [y,m,d] = str.split('-').map(Number);
+    return new Date(y, m-1, d);
+}
+
+async function fetchOrders() {
+    try {
+        const res = await fetch('/api/admin/orders', { headers:{'Authorization':`Bearer ${token}`} });
+        const data = await res.json();
+        allOrders = data.filter(o => o.payment_status === 'Paid' || o.payment_status === 'Rejected');
+        applyFilters();
+    } catch(e) {
+        showToast('<i class="bi bi-x-circle-fill fs-5"></i> Failed to load orders', '#dc3545');
+    }
+}
+
+function applyFilters() {
+    const search     = document.getElementById('finishedSearch').value.toLowerCase();
+    const statusSel  = document.getElementById('statusFilter').value;
+    const dateFrom   = parseLocalDate(document.getElementById('f_dateFrom').value);
+    const dateTo     = parseLocalDate(document.getElementById('f_dateTo').value);
+    const idFrom     = parseInt(document.getElementById('f_idFrom').value) || null;
+    const idTo       = parseInt(document.getElementById('f_idTo').value)   || null;
+    const hasInterval = dateFrom || dateTo || idFrom !== null || idTo !== null;
+
+    let pool = allOrders;
+    if (statusSel) pool = pool.filter(o => o.payment_status === statusSel);
+    if (search) {
+        pool = pool.filter(o =>
+            String(o.id).includes(search) ||
+            o.User_name.toLowerCase().includes(search) ||
+            (o.payment_reference && o.payment_reference.toLowerCase().includes(search))
+        );
+    }
+
+    renderTable(pool);
+
+    matchedIds = [];
+    if (hasInterval) {
+        document.getElementById('orderTable').querySelectorAll('tr[data-id]').forEach(row => {
+            const id = parseInt(row.dataset.id);
+            const rawDate = row.dataset.date;
+            let rowDate = null;
+            if (rawDate) { const d=new Date(rawDate); rowDate=new Date(d.getFullYear(),d.getMonth(),d.getDate()); }
+            let ok = true;
+            if (dateFrom && (!rowDate || rowDate < dateFrom)) ok = false;
+            if (dateTo   && (!rowDate || rowDate > dateTo))   ok = false;
+            if (idFrom !== null && id < idFrom) ok = false;
+            if (idTo   !== null && id > idTo)   ok = false;
+            if (ok) { row.classList.add('filter-match'); matchedIds.push(id); }
+            else      row.classList.remove('filter-match');
+        });
+    }
+
+    document.getElementById('matchCount').textContent = matchedIds.length;
+    const bar = document.getElementById('bulkBar');
+    (hasInterval && matchedIds.length > 0) ? bar.classList.add('active') : bar.classList.remove('active');
+}
+
+function renderTable(data) {
+    document.getElementById('orderTable').innerHTML = data.map(o => `
+        <tr id="row-${o.id}" data-id="${o.id}" data-date="${o.created_at||''}">
+            <td><strong>#${o.id}</strong></td>
+            <td>${o.User_name}</td>
+            <td>${o.total_amount} ETB</td>
+            <td>
+                <span class="${o.payment_status==='Paid'?'status-paid':'status-rejected'}">
+                    <i class="bi bi-${o.payment_status==='Paid'?'check-circle':'x-circle'} me-1"></i>${o.payment_status}
+                </span>
+            </td>
+            <td><small class="text-muted">${o.payment_reference||'N/A'}</small></td>
+            <td><small class="text-muted">${fmtDate(o.created_at)}</small></td>
+            <td>
+                <button class="btn-delete-row" onclick="askSingleDelete(${o.id})" title="Delete">
+                    <i class="bi bi-trash3-fill"></i>
+                </button>
+            </td>
+        </tr>`).join('') ||
+        '<tr><td colspan="7" class="text-center text-muted py-4"><i class="bi bi-inbox fs-3 d-block mb-2"></i>No finished orders</td></tr>';
+}
+
+function clearFilters() {
+    ['f_dateFrom','f_dateTo','f_idFrom','f_idTo'].forEach(id => document.getElementById(id).value='');
+    document.getElementById('finishedSearch').value = '';
+    document.getElementById('statusFilter').value = '';
+    applyFilters();
+}
+
+function askSingleDelete(id) {
+    pendingDeleteAction = { ids:[id] };
+    document.getElementById('deleteModalTitle').textContent = 'Delete Order';
+    document.getElementById('deleteModalBody').innerHTML = `Are you sure you want to delete <strong>Order #${id}</strong>?`;
+    document.getElementById('confirmDeleteLabel').textContent = 'Delete';
+    openDeleteModal();
+}
+
+function askBulkDelete() {
+    if (!matchedIds.length) { showToast('<i class="bi bi-info-circle-fill fs-5"></i> No matching orders', '#6c757d'); return; }
+    pendingDeleteAction = { ids:[...matchedIds] };
+    document.getElementById('deleteModalTitle').textContent = 'Bulk Delete';
+    document.getElementById('deleteModalBody').innerHTML =
+        `Permanently delete <strong>${matchedIds.length} order${matchedIds.length>1?'s':''}</strong>?<br>
+         <small class="text-muted">IDs: #${matchedIds.slice(0,8).join(', #')}${matchedIds.length>8?` +${matchedIds.length-8} more`:''}</small>`;
+    document.getElementById('confirmDeleteLabel').textContent = `Delete ${matchedIds.length} Order${matchedIds.length>1?'s':''}`;
+    openDeleteModal();
+}
+
+function openDeleteModal() {
+    document.getElementById('confirmDeleteBtn').disabled = false;
+    deleteModalInstance = new bootstrap.Modal(document.getElementById('deleteModal'));
+    deleteModalInstance.show();
+}
+function cancelDelete() { pendingDeleteAction = null; }
+
+async function confirmDelete() {
+    if (!pendingDeleteAction?.ids?.length) return;
+    const { ids } = pendingDeleteAction;
+    const btn = document.getElementById('confirmDeleteBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting...';
+    try {
+        let deleted = 0;
+        if (ids.length === 1) {
+            const r = await fetch(`/api/admin/orders/${ids[0]}`, { method:'DELETE', headers:{'Authorization':`Bearer ${token}`} });
+            const j = await r.json();
+            if (j.success) deleted=1; else throw new Error(j.error);
+        } else {
+            const r = await fetch('/api/admin/orders/bulk-delete', {
+                method:'POST',
+                headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
+                body: JSON.stringify({ ids })
+            });
+            const j = await r.json();
+            if (j.success) deleted=j.deleted; else throw new Error(j.error);
+        }
+        ids.forEach(id => {
+            const row = document.getElementById(`row-${id}`);
+            if (row) { row.classList.add('row-deleting'); setTimeout(()=>row.remove(),340); }
+        });
+        allOrders = allOrders.filter(o => !ids.includes(o.id));
+        matchedIds = matchedIds.filter(id => !ids.includes(id));
+        deleteModalInstance.hide();
+        pendingDeleteAction = null;
+        showToast(`<i class="bi bi-check-circle-fill fs-5"></i> ${deleted} order${deleted>1?'s':''} deleted`, '#198754');
+        setTimeout(()=>applyFilters(), 380);
+    } catch(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3 me-1"></i><span id="confirmDeleteLabel">Retry</span>';
+        showToast(`<i class="bi bi-x-circle-fill fs-5"></i> ${err.message}`, '#dc3545');
+    }
+}
+
+function showToast(html, bg) {
+    const t = document.createElement('div');
+    t.className='admin-toast'; t.style.background=bg; t.innerHTML=html;
+    document.body.appendChild(t);
+    setTimeout(()=>{ t.style.transition='opacity 0.4s'; t.style.opacity='0'; setTimeout(()=>t.remove(),400); },3800);
+}
+function logout() { localStorage.clear(); window.location.href='login.html'; }
+fetchOrders();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Directory | Seller Hub</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        .sidebar { min-height: 100vh; background: #212529; color: white; position: fixed; width: 16.6%; }
+        .nav-link { color: #adb5bd; }
+        .nav-link.active { color: white; background: #198754; } /* Green for Seller */
+        .table-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+
+        /* Glassmorphism Info Card */
+        .info-overlay {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 1050; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 20px; padding: 25px;
+            width: 350px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); animation: fadeInScale 0.3s ease-out;
+        }
+
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: translate(-50%, -45%) scale(0.9); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        #overlayBackdrop {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); z-index: 1040;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container-fluid">
+    <div class="row">
+        <nav class="col-md-2 d-none d-md-block sidebar p-3">
+            <h4 class="text-center mb-4">EthioMarket</h4>
+            <ul class="nav flex-column">
+                <li class="nav-item"><a class="nav-link" href="seller.html"><i class="bi bi-box-seam"></i> My Orders</a></li>
+                <li class="nav-item"><a class="nav-link active" href="customer.html"><i class="bi bi-people"></i> My Customers</a></li>
+                <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-shop"></i> View Store</a></li>
+                <li class="nav-item"><hr class="bg-secondary mx-3"></li>
+                <li class="nav-item"><a class="nav-link text-danger" href="#" onclick="logout()">🚪 Logout</a></li>
+            </ul>
+        </nav>
+
+        <main class="col-md-10 ms-sm-auto p-4" style="margin-left: 16.6%;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>Customer Directory</h2>
+                <div><span class="badge bg-success" id="sellerNameDisplay">Seller: Loading...</span></div>
+            </div>
+
+            <div class="table-card mb-5">
+                <h4 class="mb-4 text-success"><i class="bi bi-people-fill"></i> Your Customers</h4>
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="text" id="customerSearch" class="form-control" 
+                                   placeholder="Search by Name or Phone..." 
+                                   onkeyup="filterCustomers()">
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Customer Name</th>
+                                <th>Phone Number</th>
+                                <th>Total Orders From You</th>
+                                <th>Total Revenue</th>
+                                <th>Last Order</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customerTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div id="overlayBackdrop" onclick="closeInfo()"></div>
+<div id="customerInfoCard" class="info-overlay">
+    <div class="info-overlay-header d-flex justify-content-between text-dark border-bottom mb-3 pb-2">
+        <h5 class="fw-bold mb-0">Customer Details</h5>
+        <button type="button" class="btn-close" onclick="closeInfo()"></button>
+    </div>
+    <div id="infoContent" class="text-dark"></div>
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user'));
+    let allCustomers = [];
+
+    // Set Seller Name on Load
+    if (user) {
+        document.getElementById('sellerNameDisplay').innerText = `Seller: ${user.name || user.User_name}`;
+    }
+
+    async function fetchCustomers() {
+        try {
+            // This route should return a list of unique customers who bought from this seller
+            const res = await fetch('/api/seller/customers', { 
+                headers: { 'Authorization': `Bearer ${token}` } 
+            });
+            allCustomers = await res.json();
+            renderCustomerTable(allCustomers);
+        } catch (err) {
+            console.error("Failed to fetch customers", err);
+        }
+    }
+
+    function renderCustomerTable(data) {
+        document.getElementById('customerTableBody').innerHTML = data.map(c => `
+            <tr>
+                <td><span class="fw-bold text-dark">${c.User_name}</span></td>
+                <td>${c.phone_number || 'N/A'}</td>
+                <td><span class="badge bg-secondary">${c.total_orders} Orders</span></td>
+                <td><strong class="text-success">${c.total_spent} ETB</strong></td>
+                <td>${new Date(c.last_order_date).toLocaleDateString()}</td>
+            </tr>
+        `).join('') || '<tr><td colspan="5" class="text-center text-muted">No customers found</td></tr>';
+    }
+
+    function filterCustomers() {
+        const term = document.getElementById('customerSearch').value.toLowerCase();
+        const filtered = allCustomers.filter(c => 
+            c.User_name.toLowerCase().includes(term) || 
+            (c.phone_number && c.phone_number.includes(term))
+        );
+        renderCustomerTable(filtered);
+    }
+
+    function logout() {
+        localStorage.clear();
+        window.location.href = 'index.html';
+    }
+
+    // Load data
+    fetchCustomers();
+</script>
+</body>
+</html>

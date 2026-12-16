@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seller Dashboard | EthioMarket</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        :root { --ethio-green: #28a745; --ethio-gold: #ffc107; }
+        body, html { height: 100%; overflow-x: hidden; }
+        .wrapper { display: flex; min-height: 100vh; }
+        .sidebar { min-width: 250px; max-width: 250px; background: #212529; color: white; padding-top: 20px; flex-shrink: 0; min-height: 100vh;}
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; min-width: 0; background-color: #f8f9fa; }
+        .nav-link { color: #ccc; transition: 0.3s; padding: 12px 20px; cursor: pointer; }
+        .nav-link:hover, .nav-link.active { color: white; background: rgba(255,255,255,0.1); border-left: 4px solid var(--ethio-gold); }
+        .table-card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px;}
+        .content-section { display: none; }
+        .content-section.active-section { display: block; animation: fadeIn 0.3s ease-in-out;}
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .info-overlay {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 25px; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 1050; width: 500px; max-width: 90%;
+        }
+        .desc-overlay {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 0; border-radius: 14px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.25); z-index: 1060; width: 480px; max-width: 92%;
+            overflow: hidden;
+        }
+        .desc-overlay .desc-header {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white; padding: 16px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .desc-overlay .desc-body { padding: 20px; max-height: 60vh; overflow-y: auto; }
+        .item-desc-card {
+            border: 1px solid #e9ecef; border-radius: 10px;
+            padding: 14px 16px; margin-bottom: 12px;
+            background: #fafbfc; transition: box-shadow 0.2s;
+        }
+        .item-desc-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .item-desc-card .item-name { font-weight: 700; font-size: 1rem; color: #212529; margin-bottom: 4px; }
+        .item-desc-card .item-meta { font-size: 0.8rem; color: #6c757d; }
+        .item-desc-card .item-desc-text { font-size: 0.9rem; color: #495057; margin-top: 8px; line-height: 1.6; border-top: 1px solid #eee; padding-top: 8px; }
+        .desc-trigger { cursor: pointer; color: #0d6efd; text-decoration: underline dotted; transition: color 0.2s; }
+        .desc-trigger:hover { color: #0a58ca; }
+        .desc-trigger i { margin-right: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <nav class="sidebar shadow">
+        <div class="position-sticky">
+            <h4 class="text-center fw-bold mb-4">🛒 EthioMarket</h4>
+            <div class="text-center mb-3 text-warning fw-bold" id="sellerNameDisplay"></div>
+            <ul class="nav flex-column" id="sidebarNav">
+                <li class="nav-item">
+                    <a class="nav-link active" onclick="switchTab('section-dashboard', this)"><i class="bi bi-box-seam me-2"></i> Products & Listings</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="switchTab('section-pending', this)">
+                        <i class="bi bi-hourglass-split text-warning me-2"></i> Pending Orders
+                        <span class="badge bg-warning text-dark float-end" id="sidePendingCount">0</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="switchTab('section-approved', this)">
+                        <i class="bi bi-check-circle-fill text-success me-2"></i> Approved Orders
+                        <span class="badge bg-success float-end" id="sideApprovedCount">0</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="switchTab('section-cancelled', this)">
+                        <i class="bi bi-x-circle-fill text-danger me-2"></i> Cancelled Orders
+                        <span class="badge bg-danger float-end" id="sideCancelledCount">0</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="switchTab('section-customers', this)">
+                        <i class="bi bi-people-fill text-info me-2"></i> All Customers
+                        <span class="badge bg-info text-dark float-end" id="sideCustomerCount">0</span>
+                    </a>
+                </li>
+                <li class="nav-item"><hr class="bg-secondary mx-3"></li>
+                <li class="nav-item"><a class="nav-link" href="/">🏠 View Storefront</a></li>
+                <li class="nav-item"><a class="nav-link text-danger" href="#" onclick="logout()">🚪 Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <main class="px-md-4 pt-4">
+
+            <!-- DASHBOARD / INVENTORY SECTION -->
+            <div id="section-dashboard" class="content-section active-section">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-3 border-bottom">
+                    <h1 class="h2">My Inventory</h1>
+                    <button class="btn btn-success" onclick="openAddModal()">+ Add New Product</button>
+                </div>
+                <div class="alert alert-danger d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <div>
+                        <strong>Strict Policy:</strong> Any attempt to contact buyers outside the system or request direct payment will result in <strong>Permanent Account Removal</strong>.
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="card shadow-sm border-0 p-3 border-start border-primary border-4">
+                            <h6 class="text-muted small text-uppercase">Total Products Listed</h6>
+                            <h3 id="statTotal" class="fw-bold m-0 text-primary">0</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Your Listings</h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Image</th><th>Name</th><th>Category</th>
+                                        <th>Price</th><th>Stock</th><th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sellerProductGrid"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PENDING SECTION -->
+            <div id="section-pending" class="content-section">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-3 border-bottom">
+                    <h1 class="h2 text-warning">Pending Admin Approval</h1>
+                </div>
+                <div class="table-card border-start border-warning border-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order ID</th><th>Customer</th><th>Products</th>
+                                    <th>Date</th><th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pendingOrdersTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- APPROVED SECTION -->
+            <div id="section-approved" class="content-section">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-3 border-bottom">
+                    <h1 class="h2 text-success">Approved - Ready to Ship</h1>
+                </div>
+                <div class="table-card border-start border-success border-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order ID</th><th>Customer</th><th>Products</th>
+                                    <th>City</th><th>Revenue</th><th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="approvedOrdersTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CANCELLED SECTION -->
+            <div id="section-cancelled" class="content-section">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-3 border-bottom">
+                    <h1 class="h2 text-danger">Rejected / Cancelled Orders</h1>
+                </div>
+                <div class="table-card border-start border-danger border-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order ID</th><th>Customer</th><th>Products</th>
+                                    <th>Date</th><th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rejectedOrdersTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CUSTOMERS SECTION -->
+            <div id="section-customers" class="content-section">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-3 border-bottom">
+                    <h1 class="h2 text-info">Your Customers</h1>
+                </div>
+                <div class="table-card border-start border-info border-4">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="input-group shadow-sm">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="text" id="customerSearch" class="form-control border-start-0"
+                                       placeholder="Search by Name or Phone..."
+                                       onkeyup="filterCustomers()">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Customer Name</th><th>Phone Number</th>
+                                    <th>Total Orders</th><th>Total Revenue</th><th>Last Order</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customerTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Details Modal Overlay -->
+        <div id="overlayBackdrop" onclick="closeInfo()" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1040;"></div>
+        <div id="customerInfoCard" class="info-overlay" style="display:none;">
+            <div class="d-flex justify-content-between border-bottom pb-2 mb-3">
+                <h5 class="fw-bold"><i class="bi bi-person-lines-fill text-info"></i> Delivery Info</h5>
+                <button type="button" class="btn-close" onclick="closeInfo()"></button>
+            </div>
+            <div id="infoContent"></div>
+            <div class="mt-3 d-flex justify-content-between border-top pt-3">
+                <button id="printReceiptBtn" class="btn btn-success fw-bold">
+                    <i class="bi bi-printer"></i> Print Receipt
+                </button>
+                <button class="btn btn-secondary fw-bold" onclick="closeInfo()">Close</button>
+            </div>
+        </div>
+
+
+        <!-- Item Description Overlay -->
+        <div id="descOverlayBackdrop" onclick="closeDescOverlay()" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.55); z-index:1055;"></div>
+        <div id="itemDescCard" class="desc-overlay" style="display:none;">
+            <div class="desc-header">
+                <span><i class="bi bi-box-seam me-2"></i><strong>Order Items &amp; Descriptions</strong></span>
+                <button type="button" class="btn-close btn-close-white" onclick="closeDescOverlay()"></button>
+            </div>
+            <div class="desc-body" id="descContent"></div>
+            <div class="px-4 pb-4 pt-2 text-end">
+                <button class="btn btn-dark px-4" onclick="closeDescOverlay()">Close</button>
+            </div>
+        </div>
+
+        <footer class="py-3 px-4 mt-auto">
+            <div class="d-flex justify-content-between align-items-center small text-muted border-top pt-2">
+                <span>&copy; 2026 EthioMarket Seller Portal</span>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title" id="modalTitle">List New Item</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="productForm" enctype="multipart/form-data">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Product Name (English)</label>
+                            <input type="text" name="name_en" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Product Name (Amharic)</label>
+                            <input type="text" name="name_am" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Description (English)</label>
+                            <textarea name="description_en" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Description (Amharic)</label>
+                            <textarea name="description_am" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Price (ETB)</label>
+                            <input type="number" name="base_price" class="form-control" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Quantity in Stock</label>
+                            <input type="number" name="stock_qty" class="form-control" value="1" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Condition</label>
+                            <select name="condition" class="form-select" required>
+                                <option value="New">New</option>
+                                <option value="Used">Used</option>
+                                <option value="Refurbished">Refurbished</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Category</label>
+                            <select name="category" id="productCategory" class="form-select" required>
+                                <option value="">Select Category</option>
+                                <option value="Electronics">Electronics</option>
+                                <option value="Fashion">Fashion</option>
+                                <option value="Home & Garden">Home & Garden</option>
+                                <option value="Health & Beauty">Health & Beauty</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_active" id="isActive" value="1" checked>
+                                <label class="form-check-label" for="isActive">Product is Active</label>
+                            </div>
+                        </div>
+
+                        <!-- ── DELIVERY SETTINGS ─────────────────────────────── -->
+                        <div class="col-12 mt-2">
+                            <div class="card border-primary shadow-sm">
+                                <div class="card-header bg-primary text-white fw-bold small py-2">
+                                    <i class="bi bi-truck"></i> Delivery Settings
+                                </div>
+                                <div class="card-body pb-2">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-bold">Delivery Handled By</label>
+                                            <select name="delivery_method" id="deliveryMethod" class="form-select" required>
+                                                <option value="seller_agent">My Own Delivery</option>
+                                                <option value="admin_handled">Admin Handles It</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-bold">Delivery Fee Type</label>
+                                            <select name="delivery_fee_type" id="deliveryFeeType"
+                                                    class="form-select" required
+                                                    onchange="toggleDeliveryFee()">
+                                                <option value="free">🎁 Free Delivery</option>
+                                                <option value="fixed">💰 Fixed Fee (ETB)</option>
+                                                <option value="offline_agreement">🤝 Offline Agreement</option>
+                                            </select>
+                                        </div>
+                                        <!-- Only visible when Fixed Fee is selected -->
+                                        <div class="col-md-6" id="deliveryFeeAmountRow" style="display:none;">
+                                            <label class="form-label fw-bold">
+                                                Fee Amount <span class="text-danger">*</span>
+                                            </label>
+                                            <div class="input-group">
+                                                <input type="number" name="delivery_fee"
+                                                       id="deliveryFeeInput"
+                                                       class="form-control" min="1" step="1"
+                                                       placeholder="e.g. 50">
+                                                <span class="input-group-text">ETB</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 pt-0">
+                                            <div id="deliveryHint" class="alert alert-info py-2 small mb-1"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- ── END DELIVERY SETTINGS ──────────────────────────── -->
+
+                        <div class="col-12 mt-3">
+                            <label class="form-label fw-bold">Wholesale / Bulk Discounts</label>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered">
+                                    <thead class="bg-light">
+                                        <tr class="small">
+                                            <th>Min Qty</th><th>Max Qty</th><th>Discount (%)</th><th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bulkDiscountBody"></tbody>
+                                </table>
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addDiscountRow()">+ Add Discount Tier</button>
+                            </div>
+                        </div>
+                        <div class="col-12" id="imageInputSection">
+                            <label class="form-label">Product Images (Sort Order: First is Main)</label>
+                            <input type="file" id="imageInput" name="images" class="form-control" multiple accept="image/*" required>
+                            <div id="imagePreview" class="d-flex flex-wrap mt-2"></div>
+                        </div>
+                        <div class="col-12 mt-4">
+                            <div class="card border-danger shadow-sm">
+                                <div class="card-header bg-danger text-white fw-bold">
+                                    <i class="bi bi-shield-lock-fill"></i> Seller Agreement – 1% Commission Policy
+                                </div>
+                                <div class="card-body small">
+                                    <p>By clicking <strong>"Publish Product"</strong>, you legally agree that:</p>
+                                    <ul>
+                                        <li>EthioMarket will charge a <strong>1% commission</strong> on every successful sale.</li>
+                                        <li>The 1% commission will be automatically deducted from your total revenue.</li>
+                                        <li>You agree not to bypass the platform for direct payment.</li>
+                                        <li>Violation may result in permanent account suspension.</li>
+                                    </ul>
+                                    <div class="form-check mt-3">
+                                        <input class="form-check-input" type="checkbox" id="commissionAgreement" required>
+                                        <label class="form-check-label fw-bold text-danger" for="commissionAgreement">
+                                            I have read and agree to the 1% commission policy and platform rules.
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="submitBtn" class="btn btn-success px-4 fw-bold">Publish Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js">
+    // ================= HARD RESET (Seller Account Purge) =================
+    /**
+     * Permanently deletes the seller's account and ALL associated records.
+     * Called by admin. Deletes in FK-safe order on the backend via transaction.
+     */
+    async function hardResetSeller(userId, userName) {
+        const firstConfirm = confirm(`⚠️ WARNING: You are about to perform a HARD RESET on "${userName}".\n\nThis will permanently delete the account and ALL associated records (products, order items, orders, wishlist, cart). This CANNOT be undone!`);
+        if (!firstConfirm) return;
+
+        const finalConfirm = confirm(`FINAL CHECK: Are you absolutely sure you want to permanently PURGE "${userName}"?\n\nThis action is irreversible.`);
+        if (!finalConfirm) return;
+
+        const headers = {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+        };
+
+        try {
+            const res = await fetch(`/api/admin/users/${userId}?cascade=true`, {
+                method: 'DELETE',
+                headers
+            });
+            const result = await res.json().catch(() => ({}));
+
+            if (res.ok && result.success) {
+                alert(`SUCCESS: Account "${userName}" has been completely and permanently removed.`);
+                location.reload();
+            } else {
+                alert("Hard reset failed: " + (result.error || result.message || res.status));
+            }
+        } catch (err) {
+            console.error("Hard Reset Error:", err);
+            alert("Connection error. Hard reset could not be completed.");
+        }
+    }
+
+</script>
+<script>
+    const user = JSON.parse(localStorage.getItem('user'));
+    const token = localStorage.getItem('token');
+    let editMode = false;
+    let currentEditId = null;
+    let allOrdersData = [];
+    let allCustomersData = [];
+
+    if (!user || !token) {
+        window.location.href = '/login.html';
+    }
+
+    window.onload = () => {
+        if (user) document.getElementById('sellerNameDisplay').innerText = `Welcome, ${user.name || user.User_name}`;
+        loadMyProducts();
+        fetchOrders();
+        fetchCustomers();
+    };
+
+    // ================= NAVIGATION =================
+    function switchTab(tabId, element) {
+        document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active-section'));
+        document.getElementById(tabId).classList.add('active-section');
+        document.querySelectorAll('.nav-link').forEach(nav => nav.classList.remove('active'));
+        if (element) element.classList.add('active');
+    }
+
+    function logout() {
+        localStorage.clear();
+        window.location.href = 'login.html';
+    }
+
+    // ── DELIVERY FORM LOGIC ──────────────────────────────────
+    function toggleDeliveryFee() {
+        const type     = document.getElementById('deliveryFeeType').value;
+        const feeRow   = document.getElementById('deliveryFeeAmountRow');
+        const hint     = document.getElementById('deliveryHint');
+        const feeInput = document.getElementById('deliveryFeeInput');
+
+        // Show ETB input only for fixed fee
+        feeRow.style.display = (type === 'fixed') ? 'block' : 'none';
+
+        // Clear fee amount when switching away from fixed
+        if (type !== 'fixed') feeInput.value = '';
+
+        // Contextual hint for the seller
+        const hints = {
+            free:              '🎁 Delivery is free — buyer will see "FREE" at checkout.',
+            fixed:             '💰 Enter the exact fee the buyer pays at checkout.',
+            offline_agreement: '🤝 You and the buyer agree on delivery cost privately — no fee shown at checkout.'
+        };
+        hint.innerHTML = hints[type] || '';
+        hint.style.display = hints[type] ? 'block' : 'none';
+    }
+
+    // Run on page load so the default selection shows a hint immediately
+    document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('deliveryFeeType')) toggleDeliveryFee();
+    });
+    // ────────────────────────────────────────────────────────
+
+    // ================= PRODUCT MANAGEMENT =================
+    function openAddModal() {
+        editMode = false;
+        document.getElementById('productForm').reset();
+        document.getElementById('bulkDiscountBody').innerHTML = '';
+        document.getElementById('submitBtn').innerText = "Publish Product";
+        document.getElementById('imageInput').required = true;
+        document.getElementById('modalTitle').innerText = "List New Item";
+        new bootstrap.Modal(document.getElementById('addProductModal')).show();
+    }
+
+    async function loadMyProducts() {
+        try {
+            const res = await fetch(`/api/products/seller/${user.id}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            const grid = document.getElementById('sellerProductGrid');
+            if (!data.products) return;
+            document.getElementById('statTotal').innerText = data.products.length;
+            grid.innerHTML = data.products.map(p => {
+                let thumb = p.main_image ? p.main_image : 'https://via.placeholder.com/50';
+                return `
+                    <tr>
+                        <td><img src="${thumb}" style="width:50px; height:50px; object-fit:cover; border-radius:5px;"></td>
+                        <td><div class="fw-bold">${p.name_en}</div></td>
+                        <td>${p.category}</td>
+                        <td><span class="text-success fw-bold">${p.base_price} ETB</span></td>
+                        <td>${p.stock_qty}</td>
+                        <td>
+                            <button onclick="editProduct(${p.id})" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></button>
+                            <button onclick="deleteProduct(${p.id})" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('') || '<tr><td colspan="6" class="text-center py-4 text-muted">No products found.</td></tr>';
+        } catch (err) { console.error("Load Error:", err); }
+    }
+
+    async function editProduct(id) {
+        try {
+            const res = await fetch(`/api/products/seller/${user.id}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            const p = data.products.find(item => item.id === id);
+            if (!p) return alert("Product not found");
+
+            editMode = true;
+            currentEditId = id;
+            const form = document.getElementById('productForm');
+            form.name_en.value = p.name_en;
+            form.name_am.value = p.name_am || '';
+            form.base_price.value = p.base_price;
+            form.stock_qty.value = p.stock_qty;
+            form.category.value = p.category;
+            form.description_en.value = p.description_en || '';
+            if (form.condition) form.condition.value = p.condition || 'New';
+
+            document.getElementById('bulkDiscountBody').innerHTML = '';
+            if (p.discounts && p.discounts.length > 0) p.discounts.forEach(d => addDiscountRow(d));
+
+            // Pre-fill delivery fields
+            document.getElementById('deliveryMethod').value  = p.delivery_method   || 'seller_agent';
+            document.getElementById('deliveryFeeType').value = p.delivery_fee_type || 'free';
+            toggleDeliveryFee(); // update show/hide + hint based on loaded value
+            if (p.delivery_fee_type === 'fixed') {
+                document.getElementById('deliveryFeeInput').value = p.delivery_fee || '';
+            }
+
+            document.getElementById('submitBtn').innerText = "Update Product";
+            document.getElementById('modalTitle').innerText = "Edit Product";
+            document.getElementById('imageInput').required = false;
+            new bootstrap.Modal(document.getElementById('addProductModal')).show();
+        } catch (err) { console.error("Edit Error:", err); }
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm("Are you sure you want to delete this product?")) return;
+        try {
+            const res = await fetch(`/api/products/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const result = await res.json();
+            if (result.success) { alert("Product deleted successfully."); loadMyProducts(); }
+            else { alert(result.error || "Failed to delete."); }
+        } catch (err) { alert("Server Error"); }
+    }
+
+    function addDiscountRow(data = null) {
+        const tbody = document.getElementById('bulkDiscountBody');
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td><input type="number" class="form-control form-control-sm min-qty" value="${data ? data.min_qty : ''}" required></td>
+            <td><input type="number" class="form-control form-control-sm max-qty" value="${data ? (data.max_qty || '') : ''}"></td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <input type="number" class="form-control discount-percent" value="${data ? data.discount_percent : ''}" step="0.1" required>
+                    <span class="input-group-text">%</span>
+                </div>
+            </td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="this.closest('tr').remove()"><i class="bi bi-trash"></i></button></td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    // Single, clean product form submit handler
+    document.getElementById('productForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+
+        const formData = new FormData(e.target);
+
+        // Gather bulk discounts from table rows
+        const bulkDiscounts = [];
+        document.querySelectorAll('#bulkDiscountBody tr').forEach(row => {
+            bulkDiscounts.push({
+                min_qty: row.querySelector('.min-qty').value,
+                max_qty: row.querySelector('.max-qty').value,
+                discount_percent: row.querySelector('.discount-percent').value
+            });
+        });
+
+        try {
+            let res;
+            if (editMode) {
+                const updateData = Object.fromEntries(formData);
+                updateData.category = document.getElementById('productCategory').value;
+                updateData.bulk_discounts = bulkDiscounts;
+                res = await fetch(`/api/products/${currentEditId}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updateData)
+                });
+            } else {
+                formData.set('bulk_discounts', JSON.stringify(bulkDiscounts));
+                res = await fetch('/api/products/upload', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+            }
+            const result = await res.json();
+            if (result.success) { alert("Success!"); location.reload(); }
+            else { alert(result.error || "Operation failed"); }
+        } catch (err) { alert("Network Error"); }
+        finally { btn.disabled = false; }
+    };
+
+    // ================= ORDERS MANAGEMENT (single, clean version) =================
+    async function fetchOrders() {
+        try {
+            const res = await fetch('/api/seller/orders', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+
+            allOrdersData = await res.json();
+
+            // FIX: Use o.status consistently (single source of truth)
+            const pending   = allOrdersData.filter(o => ['Pending', 'Awaiting Proof', 'Processing'].includes(o.status));
+            const approved  = allOrdersData.filter(o => ['Approved', 'Ready', 'Paid', 'Shipped'].includes(o.status));
+            const cancelled = allOrdersData.filter(o => ['Cancelled', 'Rejected'].includes(o.status));
+
+            renderPendingTable(pending);
+            renderApprovedTable(approved);
+            renderCancelledTable(cancelled);
+
+        } catch (err) { console.error("Error fetching orders:", err); }
+    }
+
+    function renderPendingTable(data) {
+        document.getElementById('sidePendingCount').innerText = data.length;
+        const tbody = document.getElementById('pendingOrdersTable');
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No pending orders.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(o => `
+            <tr>
+                <td class="fw-bold text-primary">#${o.order_id || o.id}</td>
+                <td><strong>${o.User_name || o.customer_name || 'N/A'}</strong></td>
+                <td>
+                    <span class="desc-trigger" onclick="showItemDescription(${o.order_id || o.id})">
+                        <i class="bi bi-card-list"></i>&nbsp;<span style="font-size:0.85em;">${(o.products_list || o.items_summary || 'View Items').substring(0,30)}${(o.products_list||'').length>30?'...':''}</span>
+                    </span>
+                </td>
+                <td>${new Date(o.created_at || Date.now()).toLocaleDateString()}</td>
+                <td><span class="badge bg-warning text-dark">${(o.status || 'PENDING').toUpperCase()}</span></td>
+            </tr>
+        `).join('');
+    }
+
+    function renderApprovedTable(data) {
+        document.getElementById('sideApprovedCount').innerText = data.length;
+        const tbody = document.getElementById('approvedOrdersTable');
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No approved orders ready for shipment.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(o => `
+            <tr>
+                <td class="fw-bold text-primary">
+                    #${o.order_id || o.id}
+                    <span class="badge bg-success ms-2" style="font-size:0.7em;">${(o.status || 'APPROVED').toUpperCase()}</span>
+                </td>
+                <td><strong>${o.User_name || o.customer_name || 'N/A'}</strong></td>
+                <td>
+                    <span class="desc-trigger" onclick="showItemDescription(${o.order_id || o.id})">
+                        <i class="bi bi-card-list"></i>&nbsp;<span style="font-size:0.85em;">${(o.products_list || o.items_summary || 'View Items').substring(0,30)}${(o.products_list||'').length>30?'...':''}</span>
+                    </span>
+                </td>
+                <td><small>${o.city || 'N/A'}</small></td>
+                <td><span class="text-success fw-bold">${o.total_amount || o.revenue || 0} ETB</span></td>
+                <td>
+                    <button class="btn btn-sm btn-outline-info fw-bold" onclick="showDetails(${o.order_id || o.id})">
+                        <i class="bi bi-info-circle"></i> Info
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function renderCancelledTable(data) {
+        document.getElementById('sideCancelledCount').innerText = data.length;
+        const tbody = document.getElementById('rejectedOrdersTable');
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No cancelled orders.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(o => `
+            <tr>
+                <td class="fw-bold text-primary">#${o.order_id || o.id}</td>
+                <td><strong>${o.User_name || o.customer_name || 'N/A'}</strong></td>
+                <td>
+                    <span class="desc-trigger" onclick="showItemDescription(${o.order_id || o.id})">
+                        <i class="bi bi-card-list"></i>&nbsp;<span style="font-size:0.85em;">${(o.products_list || o.items_summary || 'View Items').substring(0,30)}${(o.products_list||'').length>30?'...':''}</span>
+                    </span>
+                </td>
+                <td>${new Date(o.created_at || Date.now()).toLocaleDateString()}</td>
+                <td><span class="badge bg-danger">${(o.status || 'CANCELLED').toUpperCase()}</span></td>
+            </tr>
+        `).join('');
+    }
+
+    // ================= ORDER DETAILS & RECEIPT =================
+    function showDetails(orderId) {
+        const order = allOrdersData.find(o => (o.order_id || o.id) == orderId);
+        if (!order) return;
+
+        document.getElementById('infoContent').innerHTML = `
+            <ul class="list-group mb-3 shadow-sm">
+                <li class="list-group-item d-flex justify-content-between lh-sm">
+                    <div>
+                        <h6 class="my-0">Customer Name</h6>
+                        <small class="text-muted">${order.User_name || order.customer_name || 'N/A'}</small>
+                    </div>
+                </li>
+                <li class="list-group-item d-flex justify-content-between lh-sm">
+                    <div>
+                        <h6 class="my-0">Phone Number</h6>
+                        <small class="text-primary fw-bold">${order.phone_number || order.phone || 'N/A'}</small>
+                    </div>
+                    <a href="tel:${order.phone_number || order.phone}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-telephone"></i> Call
+                    </a>
+                </li>
+                <li class="list-group-item bg-light border-info border-start border-4">
+                    <h6 class="my-0 text-dark mb-2"><i class="bi bi-geo-alt-fill text-danger"></i> Delivery Address</h6>
+                    <small class="text-muted d-block">
+                        <strong>City:</strong> ${order.city || 'Not Provided'}<br>
+                        <strong>Region/State:</strong> ${order.region || 'Not Provided'}<br>
+                        <strong>Street Address:</strong> ${order.street_address || 'Not Provided'}
+                    </small>
+                </li>
+                <li class="list-group-item d-flex justify-content-between text-success">
+                    <span>Total Paid (ETB)</span>
+                    <strong>${order.total_amount || order.revenue || 0} Birr</strong>
+                </li>
+            </ul>
+        `;
+
+        document.getElementById('printReceiptBtn').onclick = () => printReceipt(orderId);
+        document.getElementById('customerInfoCard').style.display = 'block';
+        document.getElementById('overlayBackdrop').style.display = 'block';
+    }
+
+    function showItemDescription(orderId) {
+        const order = allOrdersData.find(o => (o.order_id || o.id) == orderId);
+        if (!order) return;
+
+        let itemsHtml = '';
+        try {
+            let items = typeof order.products_list === 'string' ? JSON.parse(order.products_list) : order.products_list;
+            if (Array.isArray(items) && items.length > 0) {
+                itemsHtml = items.map((item, idx) => {
+                    const name  = item.name || item.product_name || item.title || ('Item ' + (idx + 1));
+                    const qty   = item.qty  || item.quantity || 1;
+                    const price = item.price ? item.price + ' ETB' : null;
+                    const desc  = item.description || item.description_en || item.desc || '';
+                    return '<div class="item-desc-card">' +
+                        '<div class="item-name"><i class="bi bi-bag-fill text-success me-2"></i>' + name + '</div>' +
+                        '<div class="item-meta">Qty: <strong>' + qty + '</strong>' + (price ? ' &nbsp;|&nbsp; Price: <strong>' + price + '</strong>' : '') + '</div>' +
+                        (desc ? '<div class="item-desc-text">' + desc + '</div>' : '<div class="item-meta mt-2 fst-italic">No additional description provided.</div>') +
+                        '</div>';
+                }).join('');
+            } else throw new Error("not array");
+        } catch (e) {
+            const raw = order.products_list || order.items_summary || '';
+            if (raw && !raw.startsWith('{') && !raw.startsWith('[')) {
+                itemsHtml = raw.split(',').map(function(item) {
+                    return '<div class="item-desc-card"><div class="item-name"><i class="bi bi-bag-fill text-success me-2"></i>' + item.trim() + '</div><div class="item-meta fst-italic">No additional description available.</div></div>';
+                }).join('');
+            } else {
+                itemsHtml = '<div class="text-muted text-center py-4"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No item details found.</div>';
+            }
+        }
+
+        document.getElementById('descContent').innerHTML =
+            '<p class="text-muted small mb-3">Order <strong>#' + (order.order_id || order.id) + '</strong> — ' + (order.User_name || order.customer_name || 'Customer') + '</p>' +
+            itemsHtml;
+        document.getElementById('itemDescCard').style.display = 'block';
+        document.getElementById('descOverlayBackdrop').style.display = 'block';
+    }
+
+    function closeDescOverlay() {
+        document.getElementById('itemDescCard').style.display = 'none';
+        document.getElementById('descOverlayBackdrop').style.display = 'none';
+    }
+
+    // Single closeInfo function
+    function closeInfo() {
+        document.getElementById('customerInfoCard').style.display = 'none';
+        document.getElementById('overlayBackdrop').style.display = 'none';
+    }
+
+    function printReceipt(orderId) {
+        const order = allOrdersData.find(o => (o.order_id || o.id) == orderId);
+        if (!order) return;
+
+        let productsListRows = '';
+        try {
+            let items = typeof order.products_list === 'string' ? JSON.parse(order.products_list) : order.products_list;
+            if (Array.isArray(items)) {
+                productsListRows = items.map(item => `
+                    <tr>
+                        <td>${item.name || item.product_name || item.title || 'Product Item'}</td>
+                        <td>${item.qty || item.quantity || 1}</td>
+                        <td>${item.price ? item.price + ' ETB' : '---'}</td>
+                    </tr>
+                `).join('');
+            } else throw new Error("Not an array");
+        } catch (e) {
+            const listString = order.products_list || order.items_summary || '';
+            productsListRows = listString ? listString.split(',').map(item => `
+                <tr><td>${item.trim()}</td><td>-</td><td>-</td></tr>
+            `).join('') : `<tr><td colspan="3">N/A</td></tr>`;
+        }
+
+        const printWindow = window.open('', '_blank', 'width=800,height=600');
+        printWindow.document.write(`
+            <!DOCTYPE html><html lang="en"><head>
+            <meta charset="UTF-8"><title>Receipt - Order #${order.order_id || order.id}</title>
+            <style>
+                body { font-family: 'Segoe UI', sans-serif; padding: 40px; color: #333; max-width: 800px; margin: auto; }
+                .header { text-align: center; border-bottom: 2px solid #28a745; padding-bottom: 20px; margin-bottom: 30px; }
+                .header h2 { margin: 0; color: #28a745; font-size: 28px; }
+                .row { display: flex; justify-content: space-between; margin-bottom: 30px; }
+                .details h4 { margin-top: 0; margin-bottom: 10px; color: #444; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+                .details p { margin: 5px 0; font-size: 15px; line-height: 1.6; }
+                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+                th { background-color: #f8f9fa; font-weight: bold; }
+                .total { text-align: right; font-size: 20px; font-weight: bold; margin-top: 20px; color: #28a745; }
+                .footer { text-align: center; margin-top: 50px; font-size: 14px; color: #777; border-top: 1px solid #ddd; padding-top: 20px; }
+            </style></head><body>
+            <div class="header"><h2>🛒 EthioMarket</h2><p>Official Order Receipt</p></div>
+            <div class="row details">
+                <div style="width:45%">
+                    <h4>Order Information</h4>
+                    <p><strong>Order ID:</strong> #${order.order_id || order.id}</p>
+                    <p><strong>Order Date:</strong> ${new Date(order.created_at || Date.now()).toLocaleDateString()}</p>
+                    <p><strong>Status:</strong> ${(order.status || 'PAID').toUpperCase()}</p>
+                </div>
+                <div style="width:45%">
+                    <h4>Customer Details</h4>
+                    <p><strong>Name:</strong> ${order.User_name || order.customer_name || 'N/A'}</p>
+                    <p><strong>Phone:</strong> ${order.phone_number || order.phone || 'N/A'}</p>
+                    <p><strong>Address:</strong><br>${order.city || ''}, ${order.region || ''}<br>${order.street_address || ''}</p>
+                </div>
+            </div>
+            <table>
+                <thead><tr><th style="width:50%">Product</th><th style="width:20%">Qty</th><th style="width:30%">Price</th></tr></thead>
+                <tbody>${productsListRows}</tbody>
+            </table>
+            <div class="total">Grand Total: ${order.total_amount || order.revenue || 0} ETB</div>
+            <div class="footer">
+                <p>Thank you for doing business with EthioMarket!</p>
+                <p><small>System-generated receipt for seller records and packing validation.</small></p>
+            </div>
+            </body></html>
+        `);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.onafterprint = () => printWindow.close();
+        setTimeout(() => { printWindow.print(); }, 500);
+    }
+
+    // ================= CUSTOMERS MANAGEMENT (single, clean version) =================
+    async function fetchCustomers() {
+        try {
+            const res = await fetch('/api/seller/customers', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+            allCustomersData = await res.json();
+            renderCustomersTable(allCustomersData);
+        } catch (err) { console.error("Error fetching customers:", err); }
+    }
+
+    function renderCustomersTable(data) {
+        document.getElementById('sideCustomerCount').innerText = data.length;
+        const tbody = document.getElementById('customerTableBody');
+        if (!data || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No customers found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(c => `
+            <tr>
+                <td><strong><i class="bi bi-person-circle text-secondary me-2"></i>${c.User_name || c.customer_name || c.name || 'Unknown'}</strong></td>
+                <td>${c.phone_number || c.phone || 'N/A'}</td>
+                <td><span class="badge bg-secondary">${c.total_orders || 1} Orders</span></td>
+                <td class="text-success fw-bold">${c.total_spent || c.total_revenue || 0} ETB</td>
+                <td class="text-muted small">${new Date(c.last_order_date || Date.now()).toLocaleDateString()}</td>
+            </tr>
+        `).join('');
+    }
+
+    function filterCustomers() {
+        const query = document.getElementById('customerSearch').value.toLowerCase();
+        const filtered = allCustomersData.filter(c =>
+            (c.User_name && c.User_name.toLowerCase().includes(query)) ||
+            (c.customer_name && c.customer_name.toLowerCase().includes(query)) ||
+            (c.name && c.name.toLowerCase().includes(query)) ||
+            (c.phone && c.phone.includes(query)) ||
+            (c.phone_number && c.phone_number.includes(query))
+        );
+        renderCustomersTable(filtered);
+    }
+    async function editProduct(id) {
+    try {
+        const res = await fetch(`/api/products/seller/${user.id}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        const p = data.products.find(item => item.id === id);
+        if (!p) return alert("Product not found");
+
+        editMode = true;
+        currentEditId = id;
+
+        document.getElementById('submitBtn').innerText = "Update Product";
+        document.getElementById('modalTitle').innerText = "Edit Product";
+        document.getElementById('imageInput').required = false;
+        document.getElementById('bulkDiscountBody').innerHTML = '';
+
+        // ✅ Show modal FIRST, then populate fields
+        const modal = new bootstrap.Modal(document.getElementById('addProductModal'));
+        modal.show();
+
+        // ✅ Wait for modal to be visible before setting select values
+        document.getElementById('addProductModal').addEventListener('shown.bs.modal', function onShown() {
+            document.getElementById('addProductModal').removeEventListener('shown.bs.modal', onShown);
+            const form = document.getElementById('productForm');
+            form.name_en.value = p.name_en;
+            form.name_am.value = p.name_am || '';
+            form.base_price.value = p.base_price;
+            form.stock_qty.value = p.stock_qty;
+            form.description_en.value = p.description_en || '';
+            form.condition.value = p.condition || 'New';
+
+            // ✅ This now works because the select is rendered
+            document.getElementById('productCategory').value = p.category;
+
+            if (p.discounts && p.discounts.length > 0) p.discounts.forEach(d => addDiscountRow(d));
+        }, { once: true });
+
+    } catch (err) { console.error("Edit Error:", err); }
+}
+</script>
+</body>
+</html>

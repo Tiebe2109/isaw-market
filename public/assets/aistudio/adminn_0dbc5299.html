@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Delivery Control — EthioMarket</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f8f9fa; --surface: #ffffff; --surface2: #f1f3f5;
+    --border: #dee2e6; --border2: #ced4da;
+    --text: #212529; --muted: #868e96; --muted2: #adb5bd;
+    --accent: #e03131; --green: #2f9e44; --blue: #1971c2;
+    --warn: #e67700; --purple: #7048e8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* Sidebar layout */
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px; background: var(--text); color: #f8f9fa; flex-shrink: 0;
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+  }
+  .sidebar-logo { padding: 24px 20px 20px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; border-bottom: 1px solid #333; }
+  .sidebar-logo span { color: var(--accent); }
+  .sidebar-role { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #666; margin-top: 3px; }
+  .sidebar-nav { padding: 16px 0; flex: 1; }
+  .nav-item { padding: 10px 20px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 10px; color: #999; transition: all 0.15s; border-left: 3px solid transparent; }
+  .nav-item:hover { background: rgba(255,255,255,0.05); color: #f8f9fa; }
+  .nav-item.active { background: rgba(255,255,255,0.08); color: #f8f9fa; border-left-color: var(--accent); }
+  .nav-item .nav-icon { font-size: 15px; width: 20px; text-align: center; }
+  .sidebar-footer { padding: 16px 20px; border-top: 1px solid #333; }
+  .sidebar-footer button { background: none; border: none; color: #666; font-size: 12px; cursor: pointer; font-family: 'IBM Plex Sans', sans-serif; }
+  .sidebar-footer button:hover { color: #f8f9fa; }
+
+  .content { flex: 1; overflow-y: auto; }
+
+  .topbar {
+    padding: 16px 32px; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-size: 18px; font-weight: 600; }
+  .topbar-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .badge-alert { background: var(--accent); color: white; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; margin-left: 6px; }
+
+  .page { padding: 28px 32px; }
+
+  /* Auth */
+  .auth-gate { max-width: 400px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 36px; }
+  .auth-gate h2 { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .auth-gate p { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+  label { display: block; font-size: 11px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+  input { width: 100%; padding: 10px 13px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 8px; font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; color: var(--text); outline: none; transition: border-color 0.2s; margin-bottom: 14px; }
+  input:focus { border-color: var(--blue); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 8px; font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--text); color: white; width: 100%; }
+  .btn-primary:hover { background: #333; }
+  .btn-approve { background: var(--green); color: white; }
+  .btn-approve:hover { background: #267a38; }
+  .btn-reject { background: transparent; border: 1px solid var(--border); color: var(--accent); }
+  .btn-reject:hover { background: #fff5f5; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .otp-row { display: flex; gap: 8px; }
+  .otp-row input { margin-bottom: 0; }
+  .btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--muted); font-size: 12px; }
+  .btn-outline:hover { border-color: var(--blue); color: var(--blue); }
+
+  /* KPI row */
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 28px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .kpi-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .kpi-value { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 600; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* Pending approvals */
+  .section-heading { font-size: 13px; font-weight: 600; letter-spacing: 0.5px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+  .approval-cards { display: flex; flex-direction: column; gap: 12px; margin-bottom: 36px; }
+  .approval-card { background: var(--surface); border: 1.5px solid #ffe3e3; border-radius: 10px; padding: 18px 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .approval-card.approved { border-color: #d3f9d8; background: #f8fff9; }
+  .approval-card.rejected { border-color: var(--border); opacity: 0.5; }
+
+  .ap-meta { flex: 1; }
+  .ap-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .ap-detail { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.6; }
+  .code-compare { display: flex; gap: 12px; flex-wrap: wrap; }
+  .code-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; text-align: center; }
+  .code-box-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .code-box-val { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; letter-spacing: 3px; }
+  .code-box.buyer-code .code-box-val { color: var(--blue); }
+  .code-box.agent-code .code-box-val { color: var(--warn); }
+  .code-match { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 600; margin-top: 10px; }
+  .code-match.match { background: #d3f9d8; color: var(--green); }
+  .code-match.mismatch { background: #ffe3e3; color: var(--accent); }
+
+  .ap-actions { display: flex; gap: 8px; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+
+  /* Full deliveries table */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .table-toolbar { padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+  .search-input { padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: var(--text); outline: none; width: 220px; }
+  .search-input:focus { border-color: var(--blue); }
+  .filter-tabs { display: flex; gap: 4px; }
+  .ftab { padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--muted); font-family: 'IBM Plex Sans', sans-serif; transition: all 0.15s; }
+  .ftab.active { background: var(--text); color: white; }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 10px 16px; text-align: left; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--surface2); border-bottom: 1px solid var(--border); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 12px 16px; font-size: 13px; }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 4px; font-size: 11px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.3px; }
+  .chip-assigned { background: #e7f5ff; color: var(--blue); }
+  .chip-picked { background: #fff9db; color: var(--warn); }
+  .chip-way { background: #fff9db; color: var(--warn); }
+  .chip-pending { background: #fff3bf; color: var(--warn); border: 1px solid #ffe066; }
+  .chip-delivered { background: #d3f9d8; color: var(--green); }
+  .chip-cancelled { background: #ffe3e3; color: var(--accent); }
+
+  .empty { text-align: center; padding: 60px 24px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .spinner { width: 28px; height: 28px; border: 2.5px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 60px auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; z-index: 9999; transform: translateY(100px); opacity: 0; transition: all 0.3s; max-width: 320px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-success { background: var(--text); color: white; }
+  .toast-error { background: var(--accent); color: white; }
+
+  .refresh-btn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; color: var(--muted); font-family: 'IBM Plex Sans', sans-serif; transition: all 0.15s; }
+  .refresh-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+    .page { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Auth gate (shown before layout) -->
+<div id="authGate" style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg);">
+  <div class="auth-gate">
+    <h2>Admin Access</h2>
+    <p>Delivery control center — admin only</p>
+    <div id="step1">
+      <label>Full Name</label>
+      <input id="loginName" type="text" placeholder="Admin name">
+      <label>Phone</label>
+      <input id="loginPhone" type="tel" placeholder="09xxxxxxxx">
+      <button class="btn btn-primary" onclick="sendOtp()">Request OTP →</button>
+    </div>
+    <div id="step2" style="display:none">
+      <label>OTP Code</label>
+      <div class="otp-row">
+        <input id="otpInput" type="text" maxlength="6" placeholder="6 digits" style="letter-spacing:4px;text-align:center;font-size:18px;">
+        <button class="btn btn-outline btn-sm" onclick="sendOtp()" style="white-space:nowrap;margin-bottom:14px;">Resend</button>
+      </div>
+      <button class="btn btn-primary" onclick="verifyOtp()">Verify →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main layout -->
+<div id="mainLayout" class="layout" style="display:none">
+  <aside class="sidebar">
+    <div class="sidebar-logo">Ethio<span>Market</span><div class="sidebar-role">Admin Panel</div></div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="switchPage('pending')"><span class="nav-icon">🔔</span> Approvals <span id="pendingBadge" class="badge-alert" style="display:none">0</span></div>
+      <div class="nav-item" onclick="switchPage('all')"><span class="nav-icon">🚚</span> All Deliveries</div>
+      <div class="nav-item" onclick="switchPage('orders')"><span class="nav-icon">📦</span> Orders</div>
+      <div class="nav-item" onclick="switchPage('users')"><span class="nav-icon">👥</span> Users</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="font-size:11px;color:#666;margin-bottom:8px;" id="adminName"></div>
+      <button onclick="logout()">↩ Sign Out</button>
+    </div>
+  </aside>
+
+  <div class="content">
+    <!-- Pending Approvals Page -->
+    <div id="pagePending">
+      <div class="topbar">
+        <div><div class="topbar-title">Delivery Approvals</div><div class="topbar-sub">Review code matches and approve completed deliveries</div></div>
+        <button class="refresh-btn" onclick="loadPending()">↻ Refresh</button>
+      </div>
+      <div class="page">
+        <div class="kpi-row" id="kpiRow"><div class="spinner"></div></div>
+        <div class="section-heading">⚠️ Pending Approvals <span id="pendingCount" style="color:var(--muted);font-weight:400;"></span></div>
+        <div id="pendingContainer"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- All Deliveries Page -->
+    <div id="pageAll" style="display:none">
+      <div class="topbar">
+        <div><div class="topbar-title">All Deliveries</div><div class="topbar-sub">Full delivery history and live tracking</div></div>
+        <button class="refresh-btn" onclick="loadAll()">↻ Refresh</button>
+      </div>
+      <div class="page">
+        <div id="allContainer"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Orders Page -->
+    <div id="pageOrders" style="display:none">
+      <div class="topbar"><div><div class="topbar-title">Orders</div><div class="topbar-sub">All customer orders</div></div></div>
+      <div class="page"><div id="ordersContainer"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- Users Page -->
+    <div id="pageUsers" style="display:none">
+      <div class="topbar"><div><div class="topbar-title">Users</div><div class="topbar-sub">Manage customers and sellers</div></div></div>
+      <div class="page"><div id="usersContainer"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let token = localStorage.getItem('em_token');
+let user  = JSON.parse(localStorage.getItem('em_user') || 'null');
+let loginPhone = '';
+let currentPage = 'pending';
+let allDeliveries = [];
+let allFilter = 'all';
+let allSearch = '';
+
+if (token && user && user.role === 'admin') showAdmin();
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${type} show`;
+  setTimeout(() => t.className='toast', 3500);
+}
+
+async function sendOtp() {
+  const name  = document.getElementById('loginName').value.trim();
+  const phone = document.getElementById('loginPhone').value.trim();
+  if (!name||!phone) return showToast('Fill in both fields','error');
+  loginPhone = phone;
+  const r = await fetch(`${API}/api/auth/send-otp`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone})});
+  const d = await r.json();
+  if (!r.ok) return showToast(d.error,'error');
+  document.getElementById('step1').style.display='none';
+  document.getElementById('step2').style.display='block';
+  if (d.otp) showToast(`[DEV] OTP: ${d.otp}`);
+}
+
+async function verifyOtp() {
+  const otp = document.getElementById('otpInput').value.trim();
+  const r = await fetch(`${API}/api/auth/verify`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:loginPhone,otp})});
+  const d = await r.json();
+  if (!r.ok) return showToast(d.error,'error');
+  if (d.user.role !== 'admin') return showToast('Not an admin account.','error');
+  token=d.token; user=d.user;
+  localStorage.setItem('em_token',token);
+  localStorage.setItem('em_user',JSON.stringify(user));
+  showAdmin();
+}
+
+function showAdmin() {
+  document.getElementById('authGate').style.display='none';
+  document.getElementById('mainLayout').style.display='flex';
+  document.getElementById('adminName').textContent = user?.name||'Admin';
+  loadPending();
+}
+
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  ['pagePending','pageAll','pageOrders','pageUsers'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  const pageMap = {pending:'pagePending',all:'pageAll',orders:'pageOrders',users:'pageUsers'};
+  document.getElementById(pageMap[page]).style.display = 'block';
+  if (page === 'all') loadAll();
+  if (page === 'orders') loadAdminOrders();
+  if (page === 'users') loadUsers();
+}
+
+// ── PENDING APPROVALS ──
+async function loadPending() {
+  document.getElementById('pendingContainer').innerHTML = '<div class="spinner"></div>';
+  try {
+    // Load KPIs from all deliveries
+    const ra = await fetch(`${API}/api/admin/deliveries`, {headers:{Authorization:`Bearer ${token}`}});
+    const all = await ra.json();
+    renderKPIs(all);
+
+    // Load pending
+    const rp = await fetch(`${API}/api/admin/deliveries/pending`, {headers:{Authorization:`Bearer ${token}`}});
+    const pending = await rp.json();
+
+    const badge = document.getElementById('pendingBadge');
+    if (pending.length > 0) { badge.style.display='inline-flex'; badge.textContent=pending.length; }
+    else badge.style.display='none';
+    document.getElementById('pendingCount').textContent = `(${pending.length})`;
+
+    if (!pending.length) {
+      document.getElementById('pendingContainer').innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No pending approvals</p></div>';
+      return;
+    }
+    document.getElementById('pendingContainer').innerHTML = '';
+    const container = document.getElementById('pendingContainer');
+    const div = document.createElement('div');
+    div.className = 'approval-cards';
+    pending.forEach(p => div.appendChild(buildApprovalCard(p)));
+    container.appendChild(div);
+  } catch(e) {
+    document.getElementById('pendingContainer').innerHTML = `<div class="empty"><p>Error: ${e.message}</p></div>`;
+  }
+}
+
+function renderKPIs(all) {
+  const total = all.length;
+  const active = all.filter(d=>!['delivered','cancelled'].includes(d.delivery_status)).length;
+  const pending = all.filter(d=>d.delivery_status==='pending_approval').length;
+  const delivered = all.filter(d=>d.delivery_status==='delivered').length;
+  const fees = all.filter(d=>d.delivery_status==='delivered').reduce((s,d)=>s+Number(d.delivery_fee||0),0);
+  document.getElementById('kpiRow').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total</div><div class="kpi-value">${total}</div><div class="kpi-sub">all time</div></div>
+    <div class="kpi"><div class="kpi-label">Active</div><div class="kpi-value" style="color:var(--blue);">${active}</div><div class="kpi-sub">in progress</div></div>
+    <div class="kpi"><div class="kpi-label">Pending</div><div class="kpi-value" style="color:var(--warn);">${pending}</div><div class="kpi-sub">needs approval</div></div>
+    <div class="kpi"><div class="kpi-label">Delivered</div><div class="kpi-value" style="color:var(--green);">${delivered}</div><div class="kpi-sub">completed</div></div>
+    <div class="kpi"><div class="kpi-label">Fees Earned</div><div class="kpi-value" style="color:var(--accent);font-size:20px;">ETB ${fees.toLocaleString()}</div><div class="kpi-sub">delivered</div></div>
+  `;
+}
+
+function buildApprovalCard(p) {
+  const match = p.agent_submitted_code && p.secret_code &&
+    p.agent_submitted_code.toUpperCase() === p.secret_code.toUpperCase();
+  const card = document.createElement('div');
+  card.className = 'approval-card';
+  card.id = `ap-${p.order_item_id}`;
+  card.innerHTML = `
+    <div class="ap-meta">
+      <div class="ap-title">${p.product_name || 'Item #'+p.order_item_id}</div>
+      <div class="ap-detail">
+        Order #${p.order_id} · Item #${p.order_item_id}<br>
+        Buyer: <strong>${p.buyer_name||'—'}</strong> · Agent: <strong>${p.agent_name||'—'}</strong>
+      </div>
+      <div class="code-compare">
+        <div class="code-box buyer-code">
+          <div class="code-box-label">Buyer Code</div>
+          <div class="code-box-val">${p.secret_code||'—'}</div>
+        </div>
+        <div style="display:flex;align-items:center;color:var(--muted2);font-size:20px;">→</div>
+        <div class="code-box agent-code">
+          <div class="code-box-label">Agent Submitted</div>
+          <div class="code-box-val">${p.agent_submitted_code||'—'}</div>
+        </div>
+      </div>
+      <div class="code-match ${match?'match':'mismatch'}">
+        ${match ? '✓ Codes Match' : '✗ Code Mismatch'}
+      </div>
+    </div>
+    <div class="ap-actions">
+      <button class="btn btn-approve btn-sm" id="approvBtn-${p.order_item_id}" onclick="approveDelivery(${p.order_item_id})" ${!match?'disabled title="Codes do not match"':''}>
+        ✓ Approve
+      </button>
+      <button class="btn btn-reject btn-sm" onclick="rejectDelivery(${p.order_item_id})">
+        ✗ Reject
+      </button>
+    </div>`;
+  return card;
+}
+
+async function approveDelivery(itemId) {
+  const btn = document.getElementById(`approvBtn-${itemId}`);
+  if (btn) { btn.disabled=true; btn.textContent='Approving...'; }
+  try {
+    const r = await fetch(`${API}/api/admin/deliveries/${itemId}/approve`, {
+      method:'POST', headers:{Authorization:`Bearer ${token}`}
+    });
+    const d = await r.json();
+    if (!r.ok) { showToast(d.error,'error'); if(btn){btn.disabled=false;btn.textContent='✓ Approve';} return; }
+    showToast('Delivery approved and completed ✓');
+    const card = document.getElementById(`ap-${itemId}`);
+    if (card) { card.className='approval-card approved'; card.querySelector('.ap-actions').innerHTML = '<span style="color:var(--green);font-size:13px;font-weight:600;">✓ Approved</span>'; }
+    setTimeout(() => loadPending(), 1500);
+  } catch { showToast('Network error','error'); }
+}
+
+async function rejectDelivery(itemId) {
+  if (!confirm('Reject this code submission? The agent will need to re-enter the code.')) return;
+  try {
+    const r = await fetch(`${API}/api/admin/deliveries/${itemId}/reject`, {
+      method:'POST', headers:{Authorization:`Bearer ${token}`}
+    });
+    const d = await r.json();
+    if (!r.ok) return showToast(d.error,'error');
+    showToast('Rejected. Delivery reset to On-the-Way.');
+    const card = document.getElementById(`ap-${itemId}`);
+    if (card) card.className='approval-card rejected';
+    setTimeout(() => loadPending(), 1500);
+  } catch { showToast('Network error','error'); }
+}
+
+// ── ALL DELIVERIES ──
+async function loadAll() {
+  document.getElementById('allContainer').innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch(`${API}/api/admin/deliveries`, {headers:{Authorization:`Bearer ${token}`}});
+    allDeliveries = await r.json();
+    renderAllTable(allDeliveries);
+  } catch(e) {
+    document.getElementById('allContainer').innerHTML=`<div class="empty"><p>Error: ${e.message}</p></div>`;
+  }
+}
+
+function renderAllTable(data) {
+  const filtered = data.filter(d => {
+    const matchFilter = allFilter === 'all' || d.delivery_status === allFilter;
+    const matchSearch = !allSearch || [d.product_name,d.buyer_name,d.agent_name,String(d.order_id)].some(v=>(v||'').toLowerCase().includes(allSearch));
+    return matchFilter && matchSearch;
+  });
+
+  document.getElementById('allContainer').innerHTML = `
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="filter-tabs">
+          ${['all','assigned','picked_up','on_the_way','pending_approval','delivered'].map(f=>`
+            <button class="ftab ${allFilter===f?'active':''}" onclick="setFilter('${f}')">${f==='all'?'All':f.replace('_',' ')}</button>
+          `).join('')}
+        </div>
+        <input class="search-input" placeholder="Search order, buyer, agent..." oninput="setSearch(this.value)" value="${allSearch}">
+      </div>
+      ${filtered.length === 0 ? '<div class="empty"><div class="empty-icon">🔍</div><p>No results</p></div>' : `
+      <table>
+        <thead>
+          <tr>
+            <th>Item #</th><th>Product</th><th>Buyer</th><th>Agent</th>
+            <th>Region</th><th>Fee</th><th>Status</th><th>Approved</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map(d=>`
+            <tr>
+              <td><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;">#${d.order_item_id}</span><br><span style="font-size:11px;color:var(--muted);">Ord #${d.order_id}</span></td>
+              <td style="font-weight:500;">${d.product_name||'—'}</td>
+              <td>${d.buyer_name||'—'}</td>
+              <td>${d.agent_name||'<span style="color:var(--muted2)">Unassigned</span>'}<br><span style="font-size:11px;color:var(--muted);">${d.agent_phone||''}</span></td>
+              <td style="font-size:12px;">${d.city||''}${d.subcity_region?'<br>'+d.subcity_region:''}</td>
+              <td style="font-family:'IBM Plex Mono',monospace;font-weight:600;">ETB ${Number(d.delivery_fee||0).toLocaleString()}</td>
+              <td>${chipFor(d.delivery_status)}</td>
+              <td style="font-size:11px;color:var(--muted);">${d.approved_at?new Date(d.approved_at).toLocaleDateString('en-ET',{day:'numeric',month:'short'}):'—'}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`}
+    </div>`;
+}
+
+function chipFor(status) {
+  const map = {
+    assigned:`<span class="chip chip-assigned">assigned</span>`,
+    picked_up:`<span class="chip chip-picked">picked up</span>`,
+    on_the_way:`<span class="chip chip-way">on the way</span>`,
+    pending_approval:`<span class="chip chip-pending">⏳ pending</span>`,
+    delivered:`<span class="chip chip-delivered">✓ delivered</span>`,
+    cancelled:`<span class="chip chip-cancelled">cancelled</span>`,
+  };
+  return map[status] || `<span class="chip">${status}</span>`;
+}
+
+function setFilter(f) { allFilter=f; renderAllTable(allDeliveries); }
+function setSearch(v) { allSearch=v.toLowerCase(); renderAllTable(allDeliveries); }
+
+// ── ADMIN ORDERS ──
+async function loadAdminOrders() {
+  const container = document.getElementById('ordersContainer');
+  container.innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch(`${API}/api/admin/orders`, {headers:{Authorization:`Bearer ${token}`}});
+    const orders = await r.json();
+    if (!orders.length) { container.innerHTML='<div class="empty"><div class="empty-icon">📦</div><p>No orders</p></div>'; return; }
+    container.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order #</th><th>Customer</th><th>City</th><th>Amount</th><th>Payment</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+          <tbody>
+            ${orders.map(o=>`
+              <tr>
+                <td><span style="font-family:'IBM Plex Mono',monospace;">#${o.id}</span></td>
+                <td><strong>${o.User_name||'—'}</strong><br><span style="font-size:11px;color:var(--muted);">${o.delivery_phone||''}</span></td>
+                <td>${o.city||'—'}</td>
+                <td style="font-weight:600;font-family:'IBM Plex Mono',monospace;">ETB ${Number(o.total_amount).toLocaleString()}</td>
+                <td>${chipPay(o.payment_status)}</td>
+                <td>${chipOrd(o.status)}</td>
+                <td style="font-size:12px;color:var(--muted);">${new Date(o.created_at).toLocaleDateString('en-ET',{day:'numeric',month:'short'})}</td>
+                <td>
+                  ${o.status === 'Processing' ? `
+                    <button class="btn btn-approve btn-sm" onclick="verifyOrder(${o.id},'approve',this)">✓</button>
+                    <button class="btn btn-reject btn-sm" style="margin-left:4px;" onclick="verifyOrder(${o.id},'reject',this)">✗</button>
+                  ` : '<span style="color:var(--muted2);font-size:12px;">—</span>'}
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch(e) { container.innerHTML=`<div class="empty"><p>Error: ${e.message}</p></div>`; }
+}
+
+function chipPay(s) {
+  const m={Unpaid:`<span class="chip chip-assigned">Unpaid</span>`,'Pending Verification':`<span class="chip chip-pending">Pending</span>`,Paid:`<span class="chip chip-delivered">Paid</span>`,Cancelled:`<span class="chip chip-cancelled">Cancelled</span>`};
+  return m[s]||`<span class="chip">${s}</span>`;
+}
+function chipOrd(s) {
+  const m={Pending:`<span class="chip chip-assigned">Pending</span>`,Processing:`<span class="chip chip-pending">Processing</span>`,Approved:`<span class="chip chip-delivered">Approved</span>`,Cancelled:`<span class="chip chip-cancelled">Cancelled</span>`,completed:`<span class="chip chip-delivered">Completed</span>`};
+  return m[s]||`<span class="chip">${s}</span>`;
+}
+
+async function verifyOrder(id, action, btn) {
+  btn.disabled=true;
+  const r = await fetch(`${API}/api/admin/orders/${id}/verify`, {method:'PATCH',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({action})});
+  const d = await r.json();
+  if (!r.ok) return showToast(d.error,'error');
+  showToast(`Order ${action === 'approve' ? 'approved' : 'rejected'} ✓`);
+  loadAdminOrders();
+}
+
+// ── USERS ──
+async function loadUsers() {
+  const container = document.getElementById('usersContainer');
+  container.innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch(`${API}/api/admin/users`, {headers:{Authorization:`Bearer ${token}`}});
+    const users = await r.json();
+    if (!users.length) { container.innerHTML='<div class="empty"><p>No users</p></div>'; return; }
+    container.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Phone</th><th>Role</th><th>Status</th><th>Suspended Until</th></tr></thead>
+          <tbody>
+            ${users.map(u=>`
+              <tr>
+                <td><strong>${u.User_name}</strong></td>
+                <td style="font-family:'IBM Plex Mono',monospace;font-size:12px;">${u.phone_number||'—'}</td>
+                <td><span class="chip chip-assigned">${u.role}</span></td>
+                <td>${u.status==='active'?'<span class="chip chip-delivered">active</span>':u.status==='suspended'?'<span class="chip chip-pending">suspended</span>':'<span class="chip chip-cancelled">banned</span>'}</td>
+                <td style="font-size:12px;color:var(--muted);">${u.suspended_until?new Date(u.suspended_until).toLocaleDateString():'—'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch(e) { container.innerHTML=`<div class="empty"><p>Error: ${e.message}</p></div>`; }
+}
+
+function logout() {
+  localStorage.removeItem('em_token');
+  localStorage.removeItem('em_user');
+  location.reload();
+}
+</script>
+</body>
+</html>
