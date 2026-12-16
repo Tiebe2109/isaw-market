@@ -487,7 +487,36 @@ export function initDatabase() {
       ip_address TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS service_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_code TEXT NOT NULL UNIQUE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      service_id TEXT NOT NULL,
+      service_name TEXT NOT NULL,
+      service_category TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      preferred_mode TEXT NOT NULL CHECK(preferred_mode IN ('Online via Telegram/WhatsApp','In-Person Visit')),
+      sending_method TEXT NOT NULL DEFAULT 'Share via Telegram / WhatsApp / Email',
+      receiving_method TEXT NOT NULL DEFAULT 'Status Update via Phone / Telegram / WhatsApp',
+      attachments_json TEXT,
+      details TEXT,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','in_progress','completed','cancelled')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+
+  const srvCols = db.prepare(`PRAGMA table_info(service_requests)`).all() as Array<{ name: string }>;
+  if (!srvCols.some((c) => c.name === 'sending_method')) {
+    db.exec(`ALTER TABLE service_requests ADD COLUMN sending_method TEXT NOT NULL DEFAULT 'Share via Telegram / WhatsApp / Email'`);
+  }
+  if (!srvCols.some((c) => c.name === 'receiving_method')) {
+    db.exec(`ALTER TABLE service_requests ADD COLUMN receiving_method TEXT NOT NULL DEFAULT 'Status Update via Phone / Telegram / WhatsApp'`);
+  }
+  if (!srvCols.some((c) => c.name === 'attachments_json')) {
+    db.exec(`ALTER TABLE service_requests ADD COLUMN attachments_json TEXT`);
+  }
 
   const userCols = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>;
   if (!userCols.some((c) => c.name === 'password_hash')) {

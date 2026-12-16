@@ -1,4 +1,4 @@
-import { Bot, ExternalLink, ShieldCheck, Truck, Store } from 'lucide-react';
+import { Bot, ExternalLink, ShieldCheck, Truck, Store, Phone, Send } from 'lucide-react';
 import type { User } from '../types';
 import type { AppView } from './Navbar';
 import { useI18n } from '../lib/i18n';
@@ -143,6 +143,15 @@ export function Footer({
               <li>
                 <button
                   type="button"
+                  onClick={() => goTop('services')}
+                  className="hover:text-[#C2410C] transition-colors cursor-pointer"
+                >
+                  {t('nav.services')}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => goTop('track')}
                   className="hover:text-[#C2410C] transition-colors cursor-pointer"
                 >
@@ -239,10 +248,31 @@ export function Footer({
               </li>
               <li>
                 <a
-                  href="https://t.me/isawmarket_bot"
+                  href="tel:0949497301"
+                  className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#0F172A] hover:text-[#C2410C] whitespace-nowrap"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                  <span>0949497301</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://t.me/+5ac4KFKKo_xlZDI8"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 font-semibold text-[#C2410C] hover:underline whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5 shrink-0" />
+                  <span>Telegram (More Detail)</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://t.me/isawmarket_bot"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#C2410C] hover:underline whitespace-nowrap"
                 >
                   <Bot className="w-3.5 h-3.5 shrink-0" />
                   <span>@isawmarket_bot</span>

@@ -2,16 +2,14 @@ import { useState, useEffect, useRef, type ReactNode } from 'react';
 import {
   X,
   Send,
-  Globe,
   RotateCcw,
-  ExternalLink,
   MessageSquare,
   Truck,
   ShoppingBag,
   Zap,
   Loader2,
 } from 'lucide-react';
-import type { ChatMessage, ChatRolePreset, GroundingSource, User } from '../types';
+import type { ChatMessage, ChatRolePreset, User } from '../types';
 import { apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 
@@ -27,9 +25,6 @@ interface ChatApiResponse {
   reply: string;
   modelUsed: string;
   rolePreset: ChatRolePreset;
-  searchUsed: boolean;
-  sources: GroundingSource[];
-  searchQueries: string[];
 }
 
 const ROLE_PRESETS: Array<{
@@ -51,12 +46,6 @@ const ROLE_PRESETS: Array<{
     icon: Truck,
   },
   {
-    id: 'research',
-    label: 'Web Researcher',
-    subtitle: 'Live Google Search specs',
-    icon: Globe,
-  },
-  {
     id: 'fast',
     label: 'Quick Support',
     subtitle: 'Instant store & Amharic Q&A',
@@ -64,26 +53,18 @@ const ROLE_PRESETS: Array<{
   },
 ];
 
-const STARTER_PROMPTS: Array<{ label: string; preset: ChatRolePreset; search: boolean }> = [
+const STARTER_PROMPTS: Array<{ label: string; preset: ChatRolePreset }> = [
   {
     label: 'Compare laptops under ETB 75,000 in stock',
     preset: 'advisor',
-    search: false,
   },
   {
     label: 'Check my active orders and handoff verification status',
     preset: 'logistics',
-    search: false,
-  },
-  {
-    label: 'Search latest benchmarks & reviews for ASUS ROG Zephyrus G16',
-    preset: 'research',
-    search: true,
   },
   {
     label: 'Explain Addis Ababa subcity fees vs regional delivery',
     preset: 'fast',
-    search: false,
   },
 ];
 
@@ -141,7 +122,6 @@ export function AssistantDrawer({
 }: AssistantDrawerProps) {
   const { t } = useI18n();
   const [rolePreset, setRolePreset] = useState<ChatRolePreset>('advisor');
-  const [useSearch, setUseSearch] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -154,15 +134,13 @@ export function AssistantDrawer({
   const sendMessage = async (
     textToSend: string,
     overridePreset?: ChatRolePreset,
-    overrideSearch?: boolean,
+    _overrideSearch?: boolean,
     retryErrorId?: string
   ) => {
     const trimmed = textToSend.trim();
     if (!trimmed || sending) return;
 
     const activePreset = overridePreset ?? rolePreset;
-    const activeSearch =
-      activePreset === 'research' ? true : (overrideSearch ?? useSearch);
 
     const historyPayload = messages
       .filter((m) => !m.error && m.id !== retryErrorId)
@@ -189,7 +167,7 @@ export function AssistantDrawer({
           message: trimmed,
           history: historyPayload,
           rolePreset: activePreset,
-          useSearch: activeSearch,
+          useSearch: false,
         }),
       });
 
@@ -198,9 +176,6 @@ export function AssistantDrawer({
         role: 'model',
         text: res.reply,
         modelUsed: res.modelUsed,
-        searchUsed: res.searchUsed,
-        sources: res.sources,
-        searchQueries: res.searchQueries,
       };
       setMessages((prev) => [...prev, modelMsg]);
     } catch (err) {
@@ -214,7 +189,7 @@ export function AssistantDrawer({
           retryPayload: {
             text: trimmed,
             preset: activePreset,
-            search: activeSearch,
+            search: false,
           },
         },
       ]);
@@ -227,9 +202,8 @@ export function AssistantDrawer({
     if (open && initialPrompt && initialPrompt.trim()) {
       const promptText = initialPrompt.trim();
       onConsumeInitialPrompt?.();
-      setRolePreset('research');
-      setUseSearch(true);
-      void sendMessage(promptText, 'research', true);
+      setRolePreset('advisor');
+      void sendMessage(promptText, 'advisor', false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialPrompt]);
@@ -277,9 +251,9 @@ export function AssistantDrawer({
           </div>
         </div>
 
-        {/* Role Selector + Search Grounding Toggle */}
-        <div className="px-5 py-3 bg-neutral-50 border-b border-neutral-200 space-y-2.5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        {/* Role Selector */}
+        <div className="px-5 py-3 bg-neutral-50 border-b border-neutral-200 space-y-2">
+          <div className="grid grid-cols-3 gap-1.5">
             {ROLE_PRESETS.map((preset) => {
               const Icon = preset.icon;
               const active = rolePreset === preset.id;
@@ -287,11 +261,7 @@ export function AssistantDrawer({
                 <button
                   key={preset.id}
                   type="button"
-                  onClick={() => {
-                    setRolePreset(preset.id);
-                    if (preset.id === 'research') setUseSearch(true);
-                    else if (preset.id === 'fast') setUseSearch(false);
-                  }}
+                  onClick={() => setRolePreset(preset.id)}
                   className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#EA580C] text-white border-[#EA580C]'
@@ -303,29 +273,6 @@ export function AssistantDrawer({
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-neutral-500">
-              Role: <strong className="text-neutral-800">{activePresetMeta.label}</strong>
-            </span>
-            <button
-              type="button"
-              disabled={rolePreset === 'research'}
-              onClick={() => setUseSearch((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-semibold transition-colors cursor-pointer disabled:opacity-75 ${
-                rolePreset === 'research' || useSearch
-                  ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]'
-                  : 'bg-white border-neutral-200 text-neutral-600'
-              }`}
-            >
-              <Globe className="w-3 h-3" />
-              {rolePreset === 'research'
-                ? 'Google Search: Always On'
-                : useSearch
-                ? 'Google Search: On'
-                : 'Google Search: Off'}
-            </button>
           </div>
         </div>
 
@@ -352,8 +299,7 @@ export function AssistantDrawer({
                     type="button"
                     onClick={() => {
                       setRolePreset(sp.preset);
-                      setUseSearch(sp.search);
-                      void sendMessage(sp.label, sp.preset, sp.search);
+                      void sendMessage(sp.label, sp.preset, false);
                     }}
                     className="w-full text-left px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-medium text-neutral-800 hover:border-[#EA580C] hover:text-[#C2410C] transition-colors cursor-pointer"
                   >
@@ -403,13 +349,12 @@ export function AssistantDrawer({
                         <RotateCcw className="w-3 h-3" />
                         Retry
                       </button>
-                      {(msg.retryPayload.preset !== 'fast' || msg.retryPayload.search) && (
+                      {msg.retryPayload.preset !== 'fast' && (
                         <button
                           type="button"
                           disabled={sending}
                           onClick={() => {
                             setRolePreset('fast');
-                            setUseSearch(false);
                             void sendMessage(msg.retryPayload!.text, 'fast', false, msg.id);
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EA580C] text-[11px] font-semibold text-white hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
@@ -420,35 +365,11 @@ export function AssistantDrawer({
                       )}
                     </div>
                   )}
-
-                  {msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-3 pt-2.5 border-t border-neutral-100 space-y-1.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 flex items-center gap-1">
-                        <Globe className="w-3 h-3 text-[#C2410C]" />
-                        Google Search Sources
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        {msg.sources.slice(0, 5).map((src, i) => (
-                          <a
-                            key={`${src.uri}-${i}`}
-                            href={src.uri}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#C2410C] hover:underline truncate"
-                          >
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{src.title}</span>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {msg.role === 'model' && msg.modelUsed && !msg.error && (
                   <span className="mt-1 px-1 text-[10px] font-mono text-neutral-400">
                     {msg.modelUsed}
-                    {msg.searchUsed ? ' · search-grounded' : ''}
                   </span>
                 )}
               </div>
@@ -459,11 +380,7 @@ export function AssistantDrawer({
             <div className="flex items-start">
               <div className="bg-white border border-neutral-200 rounded-2xl px-4 py-3 text-xs text-neutral-500 flex items-center gap-2">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C2410C]" />
-                <span>
-                  {rolePreset === 'research' || useSearch
-                    ? 'Searching web & composing reply...'
-                    : 'Thinking...'}
-                </span>
+                <span>Thinking...</span>
               </div>
             </div>
           )}

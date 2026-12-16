@@ -32,6 +32,7 @@ const STORAGE_KEY = 'isaw_lang';
 const EN_STRINGS = {
   // Navigation & Global
   'nav.marketplace': 'Marketplace',
+  'nav.services': 'Services',
   'nav.track': 'Track Delivery',
   'nav.seller': 'Seller Hub',
   'nav.agent': 'Agent Fleet',
@@ -251,6 +252,7 @@ const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
 
   am: {
     'nav.marketplace': 'ገበያ',
+    'nav.services': 'አገልግሎቶች',
     'nav.track': 'መላኪያ ክትትል',
     'nav.seller': 'የሻጭ ማዕከል',
     'nav.agent': 'የመልእክተኛ መቆጣጠሪያ',
@@ -445,6 +447,7 @@ const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
 
   om: {
     'nav.marketplace': 'Gabaa',
+    'nav.services': 'Tajaajiloota',
     'nav.track': 'Hordoffii Ergaa',
     'nav.seller': 'Wiirtuu Gurgurtaa',
     'nav.agent': 'Geessitoota',
@@ -650,6 +653,7 @@ const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
 
   ti: {
     'nav.marketplace': 'ዕዳጋ',
+    'nav.services': 'ኣገልግሎታት',
     'nav.track': 'ምክትታል መጓዓዝያ',
     'nav.seller': 'ማእከል ሸያጢ',
     'nav.agent': 'ልኡኻት',
@@ -844,6 +848,7 @@ const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
 
   so: {
     'nav.marketplace': 'Suuqa',
+    'nav.services': 'Adeegyada',
     'nav.track': 'Raac Dalabka',
     'nav.seller': 'Xarunta Iibiyaha',
     'nav.agent': 'Gaadiidka',
@@ -1049,6 +1054,7 @@ const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
 
   sw: {
     'nav.marketplace': 'Soko',
+    'nav.services': 'Huduma',
     'nav.track': 'Fuatilia Uwasilishaji',
     'nav.seller': 'Kituo cha Muuzaji',
     'nav.agent': 'Kikosi cha Usafiri',
@@ -1252,6 +1258,7 @@ const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
 
   ar: {
     'nav.marketplace': 'السوق',
+    'nav.services': 'الخدمات',
     'nav.track': 'تتبع التوصيل',
     'nav.seller': 'مركز البائع',
     'nav.agent': 'أسطول التوصيل',

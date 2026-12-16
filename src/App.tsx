@@ -7,6 +7,7 @@ import { BuyerTrackerView } from './components/BuyerTrackerView';
 import { SellerHubView } from './components/SellerHubView';
 import { AgentConsoleView } from './components/AgentConsoleView';
 import { AdminControlView } from './components/AdminControlView';
+import { ServicesView } from './components/ServicesView';
 import { AssistantDrawer } from './components/AssistantDrawer';
 import { DestinationPromptModal } from './components/DestinationPromptModal';
 import { Footer } from './components/Footer';
@@ -31,7 +32,11 @@ interface ToastState {
 
 export default function App() {
   const { t } = useI18n();
-  const [view, setView] = useState<AppView>('shop');
+  const [view, setView] = useState<AppView>(() =>
+    typeof window !== 'undefined' && window.location.pathname === '/services'
+      ? 'services'
+      : 'shop'
+  );
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -169,6 +174,14 @@ export default function App() {
       setView('shop');
     }
   }, [view, user?.role]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targetPath = view === 'services' ? '/services' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.replaceState(null, '', targetPath);
+    }
+  }, [view]);
 
   const handleAuthChange = useCallback(
     (nextUser: User | null) => {
@@ -308,6 +321,8 @@ export default function App() {
             }}
           />
         )}
+
+        {view === 'services' && <ServicesView user={user} onToast={showToast} />}
 
         {view === 'track' && (
           <BuyerTrackerView

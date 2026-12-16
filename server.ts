@@ -143,6 +143,32 @@ const proofUpload = multer({
   },
 });
 
+const serviceDocsDir = path.join(process.cwd(), 'private_uploads', 'service_docs');
+if (!fs.existsSync(serviceDocsDir)) {
+  fs.mkdirSync(serviceDocsDir, { recursive: true, mode: 0o700 });
+}
+
+const serviceDocUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, serviceDocsDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      const safeExt = ['.pdf', '.jpg', '.jpeg', '.png', '.docx'].includes(ext) ? ext : '.bin';
+      cb(null, `srvdoc_${Date.now()}_${Math.round(Math.random() * 1e6)}${safeExt}`);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 5 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const okExt = ['.pdf', '.jpg', '.jpeg', '.png', '.docx'].includes(ext);
+    if (!okExt) {
+      cb(new Error('Files must be PDF, JPG, PNG, or DOCX format.'));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
 function detectSafeImageMime(buf: Buffer): { mime: string; ext: string } | null {
   if (!buf || buf.length < 12) return null;
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
@@ -7705,6 +7731,137 @@ app.post('/api/admin/bypass-reports/:id/resolve', authenticateToken, requireRole
 
   broadcastRealtime('delivery:sync', { kind: 'bypass_resolved', reportId });
   res.json({ success: true, status: nextStatus });
+});
+
+// ============================================================================
+// ISAW MARKET SERVICES HUB — REQUEST INTAKE
+// ============================================================================
+
+app.post('/api/service-requests', serviceDocUpload.array('files', 5), (req, res) => {
+  const {
+    service_id,
+    service_name,
+    service_category,
+    full_name,
+    phone,
+    preferred_mode,
+    sending_method,
+    receiving_method,
+    details,
+  } = (req.body || {}) as {
+    service_id?: string;
+    service_name?: string;
+    service_category?: string;
+    full_name?: string;
+    phone?: string;
+    preferred_mode?: string;
+    sending_method?: string;
+    receiving_method?: string;
+    details?: string;
+  };
+
+  const cleanName = full_name?.trim() || '';
+  const cleanPhone = phone?.trim() || '';
+  const cleanService = service_name?.trim() || '';
+  const cleanCategory = service_category?.trim() || 'General';
+  const cleanServiceId = service_id?.trim() || 'custom-service';
+  const safeMode =
+    preferred_mode === 'In-Person Visit'
+      ? 'In-Person Visit'
+      : 'Online via Telegram/WhatsApp';
+  const cleanSendingMethod =
+    sending_method?.trim() || 'Share via Telegram / WhatsApp / Email';
+  const cleanReceivingMethod =
+    receiving_method?.trim() || 'Status Update via Phone / Telegram / WhatsApp';
+
+  if (cleanName.length < 2) {
+    res.status(400).json({ error: 'Please enter your full name.' });
+    return;
+  }
+
+  const digits = cleanPhone.replace(/[^\d+]/g, '');
+  if (!/^(\+?251|0)?(9|7)\d{8}$/.test(digits) && digits.length < 9) {
+    res.status(400).json({ error: 'Please enter a valid Ethiopian phone number (+251 9... or 09...).' });
+    return;
+  }
+
+  if (!cleanService) {
+    res.status(400).json({ error: 'Service selection is required.' });
+    return;
+  }
+
+  let userId: number | null = null;
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (token) {
+    const decoded = verifyToken(token);
+    if (decoded) userId = decoded.id;
+  }
+
+  const uploadedFiles = Array.isArray(req.files)
+    ? (req.files as Express.Multer.File[]).map((f) => ({
+        original_name: f.originalname,
+        stored_name: f.filename,
+        size: f.size,
+      }))
+    : [];
+
+  const refCode = `SRV-${Math.floor(100000 + Math.random() * 900000)}`;
+  const info = db
+    .prepare(
+      `INSERT INTO service_requests
+       (reference_code, user_id, service_id, service_name, service_category, full_name, phone, preferred_mode, sending_method, receiving_method, attachments_json, details)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      refCode,
+      userId,
+      cleanServiceId,
+      cleanService,
+      cleanCategory,
+      cleanName,
+      cleanPhone,
+      safeMode,
+      cleanSendingMethod,
+      cleanReceivingMethod,
+      uploadedFiles.length > 0 ? JSON.stringify(uploadedFiles) : null,
+      details?.trim() || null
+    );
+
+  const createdId = Number(info.lastInsertRowid);
+  notifyAdmins(
+    `New Service Request (${refCode})`,
+    `${cleanName} (${cleanPhone}) requested "${cleanService}" via ${safeMode}. Send: ${cleanSendingMethod}. Receive: ${cleanReceivingMethod}.`,
+    'system',
+    'admin'
+  );
+  notifyTelegramAdmins(
+    'service_request',
+    `New ISAW Service Request ${refCode}\nService: ${cleanService}\nClient: ${cleanName} (${cleanPhone})\nMode: ${safeMode}\nSend via: ${cleanSendingMethod}\nReceive via: ${cleanReceivingMethod}${
+      uploadedFiles.length > 0 ? `\nFiles attached: ${uploadedFiles.map((f) => f.original_name).join(', ')}` : ''
+    }${details?.trim() ? `\nDetails: ${details.trim()}` : ''}`
+  ).catch(() => {});
+
+  res.status(201).json({
+    id: createdId,
+    reference_code: refCode,
+    service_name: cleanService,
+    service_category: cleanCategory,
+    full_name: cleanName,
+    phone: cleanPhone,
+    preferred_mode: safeMode,
+    sending_method: cleanSendingMethod,
+    receiving_method: cleanReceivingMethod,
+    attached_files: uploadedFiles.map((f) => f.original_name),
+    status: 'pending',
+  });
+});
+
+app.get('/api/admin/service-requests', authenticateToken, requireRole('admin'), (_req, res) => {
+  const rows = db
+    .prepare(`SELECT * FROM service_requests ORDER BY id DESC LIMIT 100`)
+    .all();
+  res.json(rows);
 });
 
 // ============================================================================

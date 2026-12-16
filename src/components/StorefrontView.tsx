@@ -10,10 +10,8 @@ import {
   ShieldCheck,
   Truck,
   MapPin,
-  Globe,
   ExternalLink,
   MessageSquare,
-  Loader2,
   Store,
   FileText,
   Clock,
@@ -30,7 +28,6 @@ import {
 import type {
   Address,
   CartItem,
-  GroundingSource,
   Product,
   RfqItem,
   Shop,
@@ -136,12 +133,6 @@ export function StorefrontView({
   const [showTikTokEmbed, setShowTikTokEmbed] = useState(false);
   const [rates, setRates] = useState<DeliveryRates | null>(null);
   const [previewZone, setPreviewZone] = useState<string>('Bole');
-  const [researchLoading, setResearchLoading] = useState(false);
-  const [researchData, setResearchData] = useState<{
-    summary: string;
-    sources: GroundingSource[];
-    error?: string;
-  } | null>(null);
 
   // Wholesale Suppliers, RFQs, and Buyer Inquiries
   const [shops, setShops] = useState<Shop[]>([]);
@@ -345,8 +336,6 @@ export function StorefrontView({
     setDetailQty(p.stock_qty > 0 ? Math.min(p.stock_qty, moq) : moq);
     setShowAmharic(lang === 'am' && !!p.description_am);
     setShowTikTokEmbed(false);
-    setResearchData(null);
-    setResearchLoading(false);
   };
 
   const openRfqModal = (preset?: {
@@ -550,29 +539,6 @@ export function StorefrontView({
       setReportError((err as Error).message);
     } finally {
       setReportSubmitting(false);
-    }
-  };
-
-  const handleProductSearchCheck = async (product: Product) => {
-    setResearchLoading(true);
-    setResearchData(null);
-    try {
-      const res = await apiFetch<{
-        summary: string;
-        sources: GroundingSource[];
-      }>('/api/gemini/product-research', {
-        method: 'POST',
-        body: JSON.stringify({ product_id: product.id }),
-      });
-      setResearchData({ summary: res.summary, sources: res.sources || [] });
-    } catch (err) {
-      setResearchData({
-        summary: '',
-        sources: [],
-        error: (err as Error).message || 'Could not fetch live search specs.',
-      });
-    } finally {
-      setResearchLoading(false);
     }
   };
 
@@ -880,7 +846,6 @@ export function StorefrontView({
                   const shopLabel = product.shop_name || product.seller_name || 'iSaw market Flagship';
                   const moq = Math.max(1, product.moq || 1);
                   const unitLabel = product.unit_label || 'piece';
-                  const leadDays = Math.max(1, product.lead_time_days || 3);
                   const inBagItem = cartItems.find((c) => c.product_id === product.id) || null;
                   const canAddMore = product.stock_qty >= moq && !isOwnItem;
                   const isCardBusy = addingId === product.id || buyingNowId === product.id;
@@ -920,52 +885,25 @@ export function StorefrontView({
                             e.stopPropagation();
                             onToggleWishlist(product.id);
                           }}
-                          className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 border border-neutral-200 flex items-center justify-center text-neutral-600 hover:text-red-600 transition-colors cursor-pointer"
+                          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 border border-neutral-200 flex items-center justify-center text-neutral-600 hover:text-red-600 transition-colors cursor-pointer"
                         >
                           <Heart
-                            className={`w-4 h-4 ${isWished ? 'fill-red-500 text-red-500' : ''}`}
+                            className={`w-3.5 h-3.5 ${isWished ? 'fill-red-500 text-red-500' : ''}`}
                           />
                         </button>
                       </div>
 
-                      <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
-                        <div>
-                          <div className="text-xs text-neutral-500 flex items-center gap-1.5 flex-wrap">
-                            <span>{translateCategory(product.category)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{product.condition}</span>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className={
-                                product.delivery_type === 'free'
-                                  ? 'text-[#059669] font-semibold'
-                                  : 'text-neutral-600 font-medium'
-                              }
-                            >
-                              {product.delivery_type === 'free'
-                                ? t('store.freeDelivery')
-                                : product.delivery_type === 'cod_only'
-                                ? t('store.codOnly')
-                                : isPlatform
-                                ? 'iSaw market Fleet'
-                                : 'Fleet Pickup'}
-                            </span>
-                          </div>
-
+                      <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+                        <div className="space-y-1">
                           <h3
                             onClick={() => openDetail(product)}
-                            className="font-display text-base font-semibold text-[#0F172A] mt-1.5 cursor-pointer hover:text-[#C2410C] line-clamp-2"
+                            title={getProductName(product)}
+                            className="font-display text-sm font-semibold text-[#0F172A] leading-snug cursor-pointer hover:text-[#C2410C] line-clamp-1"
                           >
                             {getProductName(product)}
                           </h3>
 
-                          {lang !== 'am' && product.name_am && (
-                            <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
-                              {product.name_am}
-                            </p>
-                          )}
-
-                          <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-neutral-600">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500">
                             <button
                               type="button"
                               onClick={() =>
@@ -975,7 +913,7 @@ export function StorefrontView({
                                   name: shopLabel,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 font-medium hover:text-[#C2410C] cursor-pointer min-w-0"
+                              className="inline-flex items-center gap-1 font-medium text-neutral-600 hover:text-[#C2410C] cursor-pointer min-w-0"
                             >
                               <Store className="w-3 h-3 text-[#0F172A] shrink-0" />
                               <span className="truncate">{shopLabel}</span>
@@ -983,62 +921,55 @@ export function StorefrontView({
                                 <ShieldCheck className="w-3 h-3 text-[#059669] shrink-0" />
                               )}
                             </button>
-                            <span className="text-neutral-400 shrink-0">
-                              {product.shop_city || 'Addis Ababa'}
+                            <span
+                              className={`shrink-0 ${
+                                product.delivery_type === 'free'
+                                  ? 'text-[#059669] font-semibold'
+                                  : 'text-neutral-500'
+                              }`}
+                            >
+                              {product.delivery_type === 'free'
+                                ? t('store.freeDelivery')
+                                : product.delivery_type === 'cod_only'
+                                ? t('store.codOnly')
+                                : isPlatform
+                                ? 'Fleet'
+                                : 'Pickup'}
                             </span>
                           </div>
                         </div>
 
-                        <div className="pt-3 border-t border-neutral-100 space-y-3">
-                          <div>
-                            <div className="font-mono text-base font-bold text-[#0F172A] tabular-nums">
+                        <div className="pt-2 border-t border-neutral-100 space-y-2">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div className="font-mono text-sm font-bold text-[#0F172A] tabular-nums truncate">
                               {formatETB(product.base_price)}
                               <span className="text-[11px] font-sans font-normal text-neutral-500">
-                                {' '}
-                                / {unitLabel}
+                                /{unitLabel}
                               </span>
                             </div>
-                            <div className="text-[11px] text-neutral-600 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-neutral-800">
-                                {t('store.minOrder', {
-                                  moq,
-                                  unit: `${unitLabel}${moq > 1 && lang === 'en' ? 's' : ''}`,
-                                })}
-                              </span>
-                              <span>·</span>
-                              <span>{t('store.leadDays', { days: leadDays })}</span>
-                              {getSafeTikTokUrl(product.tiktok_url) && (
-                                <>
-                                  <span>·</span>
-                                  <span className="inline-flex items-center gap-1 text-neutral-700 font-medium">
-                                    <Video className="w-3 h-3" />
-                                    TikTok
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                            <span className="text-[11px] font-medium text-neutral-500 shrink-0">
+                              MOQ {moq}
+                            </span>
                           </div>
 
                           {/* Clean Card Footer Actions */}
                           {isOwnItem ? (
-                            <div className="px-3 py-2 rounded-lg bg-neutral-100 text-neutral-500 text-xs font-semibold text-center">
+                            <div className="px-2.5 py-1.5 rounded-lg bg-neutral-100 text-neutral-500 text-xs font-semibold text-center">
                               {t('store.yourShopItem')}
                             </div>
                           ) : product.stock_qty < moq ? (
-                            <div className="px-3 py-2 rounded-lg bg-neutral-100 text-neutral-500 text-xs font-semibold text-center">
+                            <div className="px-2.5 py-1.5 rounded-lg bg-neutral-100 text-neutral-500 text-xs font-semibold text-center">
                               {t('store.insufficientStock')}
                             </div>
                           ) : inBagItem ? (
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => onOpenCart?.()}
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#EA580C] transition-colors cursor-pointer whitespace-nowrap"
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#EA580C] transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-                                <span>
-                                  In Bag ({inBagItem.quantity}) · Checkout
-                                </span>
+                                <span>In Bag ({inBagItem.quantity})</span>
                               </button>
                               <button
                                 type="button"
@@ -1051,18 +982,18 @@ export function StorefrontView({
                                   })
                                 }
                                 title={t('store.contactSupplier')}
-                                className="px-3 py-2 min-h-[38px] rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
+                                className="px-2.5 py-1.5 min-h-[34px] rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
                               >
                                 {t('store.chat')}
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 disabled={isCardBusy || !canAddMore}
                                 onClick={() => handleQuickAdd(product, moq)}
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                               >
                                 <Plus className="w-3.5 h-3.5 shrink-0" />
                                 <span>
@@ -1085,7 +1016,7 @@ export function StorefrontView({
                                   })
                                 }
                                 title={t('store.contactSupplier')}
-                                className="px-3 py-2 min-h-[38px] rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
+                                className="px-2.5 py-1.5 min-h-[34px] rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
                               >
                                 {t('store.chat')}
                               </button>
@@ -1992,73 +1923,25 @@ export function StorefrontView({
                         </div>
                       )}
 
-                      {/* Live Google Search Spec Check & Assistant Link */}
-                      <div className="mt-4 border border-neutral-200 rounded-xl p-3.5 bg-neutral-50/70 space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                      {/* Assistant Link */}
+                      {onAskAssistant && (
+                        <div className="mt-4">
                           <button
                             type="button"
-                            disabled={researchLoading}
-                            onClick={() => handleProductSearchCheck(selectedProduct)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer disabled:opacity-50"
+                            onClick={() => {
+                              const prompt = `Tell me about "${selectedProduct.name_en}" (${formatETB(
+                                selectedProduct.base_price
+                              )}, MOQ ${moq} ${unitLabel}) and compare its value and delivery options in the store.`;
+                              setSelectedProduct(null);
+                              onAskAssistant(prompt);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
-                            {researchLoading ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Globe className="w-3.5 h-3.5" />
-                            )}
-                            {researchLoading
-                              ? 'Searching Google for verified specs...'
-                              : 'Verify Specs via Google Search'}
+                            <MessageSquare className="w-3.5 h-3.5 text-[#C2410C]" />
+                            Ask Assistant about this item
                           </button>
-
-                          {onAskAssistant && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const prompt = `Tell me about "${selectedProduct.name_en}" (${formatETB(
-                                  selectedProduct.base_price
-                                )}, MOQ ${moq} ${unitLabel}) and compare its real-world value and delivery options.`;
-                                setSelectedProduct(null);
-                                onAskAssistant(prompt);
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 hover:text-[#C2410C] cursor-pointer"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                              Ask Assistant
-                            </button>
-                          )}
                         </div>
-
-                        {researchData && (
-                          <div className="pt-2 border-t border-neutral-200 text-xs space-y-2">
-                            {researchData.error ? (
-                              <p className="text-red-700">{researchData.error}</p>
-                            ) : (
-                              <>
-                                <p className="text-neutral-700 whitespace-pre-line leading-relaxed">
-                                  {researchData.summary}
-                                </p>
-                                {researchData.sources.length > 0 && (
-                                  <div className="flex flex-wrap gap-2 pt-1">
-                                    {researchData.sources.slice(0, 3).map((src, i) => (
-                                      <a
-                                        key={i}
-                                        href={src.uri}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] hover:underline max-w-[200px] truncate"
-                                      >
-                                        <ExternalLink className="w-3 h-3 shrink-0" />
-                                        <span className="truncate">{src.title}</span>
-                                      </a>
-                                    ))}
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      )}
                     </div>
 
                     <div className="pt-4 border-t border-neutral-200 space-y-3">
