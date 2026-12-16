@@ -90,7 +90,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Accepted RFQ Deals</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {summary.accepted_rfqs}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">supplier quotes accepted</div>
@@ -122,7 +122,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                 subTab === 'rfqs'
-                  ? 'bg-[#0A6640] text-white'
+                  ? 'bg-[#EA580C] text-white'
                   : 'bg-neutral-100 text-neutral-600 hover:text-neutral-900'
               }`}
             >
@@ -137,7 +137,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                 subTab === 'inquiries'
-                  ? 'bg-[#0A6640] text-white'
+                  ? 'bg-[#EA580C] text-white'
                   : 'bg-neutral-100 text-neutral-600 hover:text-neutral-900'
               }`}
             >
@@ -152,7 +152,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={subTab === 'rfqs' ? 'Search RFQ title, buyer, city...' : 'Search inquiry, buyer, shop...'}
-              className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#0A6640]"
+              className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
@@ -176,7 +176,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
                           <span
                             className={`px-2 py-0.5 rounded border text-[11px] font-semibold capitalize ${
                               r.status === 'accepted'
-                                ? 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]'
+                                ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
                                 : r.status === 'closed'
                                 ? 'bg-neutral-100 text-neutral-600 border-neutral-200'
                                 : 'bg-blue-50 text-blue-800 border-blue-200'
@@ -240,7 +240,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
                                   <strong>{q.shop_name || q.seller_name}</strong> · MOQ {q.moq} · {q.lead_time_days}d lead
                                   {q.note ? <span className="text-neutral-500"> — {q.note}</span> : null}
                                 </div>
-                                <div className="font-mono font-bold text-[#0A6640]">
+                                <div className="font-mono font-bold text-[#C2410C]">
                                   {formatETB(q.quoted_unit_price)}/unit ({q.status})
                                 </div>
                               </div>
@@ -269,7 +269,7 @@ export function AdminTradeTab({ data, loading, onRefresh, onToast }: AdminTradeT
                         <span
                           className={`px-2 py-0.5 rounded border text-[11px] font-semibold capitalize ${
                             inq.status === 'open'
-                              ? 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]'
+                              ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
                               : 'bg-neutral-100 text-neutral-600 border-neutral-200'
                           }`}
                         >

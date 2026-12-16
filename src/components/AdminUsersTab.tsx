@@ -20,7 +20,7 @@ interface AdminUsersTabProps {
 }
 
 const ROLE_CLS: Record<UserRole, string> = {
-  admin: 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]',
+  admin: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
   seller: 'bg-amber-50 text-amber-800 border-amber-200',
   agent: 'bg-blue-50 text-blue-800 border-blue-200',
   customer: 'bg-neutral-100 text-neutral-700 border-neutral-200',
@@ -152,7 +152,7 @@ export function AdminUsersTab({
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Buyers &amp; Storefronts</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {summary.customers + summary.sellers}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">{summary.sellers} with seller shops</div>
@@ -193,7 +193,7 @@ export function AdminUsersTab({
                 onClick={() => setRoleFilter(f.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
                   roleFilter === f.id
-                    ? 'bg-[#0A6640] text-white'
+                    ? 'bg-[#EA580C] text-white'
                     : 'bg-neutral-100 text-neutral-600 hover:text-neutral-900'
                 }`}
               >
@@ -208,7 +208,7 @@ export function AdminUsersTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, phone, email, shop..."
-              className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#0A6640]"
+              className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
@@ -239,7 +239,7 @@ export function AdminUsersTab({
                     <tr key={u.id} className="hover:bg-neutral-50/70">
                       <td className="py-3 px-4">
                         <div className="font-semibold text-neutral-900">
-                          {u.name} {isSelf && <span className="text-[#0A6640]">(You)</span>}
+                          {u.name} {isSelf && <span className="text-[#C2410C]">(You)</span>}
                         </div>
                         <div className="text-neutral-500">
                           <span className="font-mono">
@@ -285,7 +285,7 @@ export function AdminUsersTab({
                         <span
                           className={`inline-block px-2 py-0.5 rounded border text-[11px] font-semibold capitalize ${
                             u.status === 'active'
-                              ? 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]'
+                              ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
                               : u.status === 'suspended'
                               ? 'bg-red-50 text-red-700 border-red-200'
                               : 'bg-neutral-100 text-neutral-600 border-neutral-200'
@@ -326,7 +326,7 @@ export function AdminUsersTab({
                               setResetTarget(u);
                               setNewPassword('');
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
                             <KeyRound className="w-3 h-3" />
                             Reset Pwd
@@ -357,7 +357,7 @@ export function AdminUsersTab({
                                     `${u.name} reactivated`
                                   )
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-3 h-3" />
                                 Reactivate
@@ -398,7 +398,7 @@ export function AdminUsersTab({
               value={suspendReason}
               onChange={(e) => setSuspendReason(e.target.value)}
               placeholder="Reason for suspension (required)..."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -442,7 +442,7 @@ export function AdminUsersTab({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="New password (min 6 characters)"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -456,7 +456,7 @@ export function AdminUsersTab({
                 type="button"
                 disabled={resetting}
                 onClick={handleConfirmResetPassword}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {resetting ? 'Updating...' : 'Save Password'}
               </button>

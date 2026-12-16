@@ -180,7 +180,7 @@ export function DestinationPromptModal({
         {/* Header */}
         <div className="px-6 py-5 border-b border-neutral-200 flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E6F4EE] text-[#0A6640] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] text-[#C2410C] flex items-center justify-center shrink-0">
               <MapPin className="w-5 h-5" />
             </div>
             <div>
@@ -257,7 +257,7 @@ export function DestinationPromptModal({
                       onClick={() => setSelectedId(addr.id)}
                       className={`w-full text-left p-3.5 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
                         active
-                          ? 'border-[#0A6640] bg-[#F3FAF6]'
+                          ? 'border-[#EA580C] bg-[#FFF7ED]'
                           : 'border-neutral-200 bg-white hover:border-neutral-400'
                       }`}
                     >
@@ -281,11 +281,11 @@ export function DestinationPromptModal({
                         </div>
                       </div>
                       <div className="text-right shrink-0 space-y-1">
-                        <div className="font-mono text-xs font-semibold text-[#0A6640] tabular-nums">
+                        <div className="font-mono text-xs font-semibold text-[#C2410C] tabular-nums">
                           {formatETB(zoneFee)}
                         </div>
                         {active && (
-                          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#0A6640] text-white">
+                          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#EA580C] text-white">
                             <Check className="w-3.5 h-3.5" />
                           </span>
                         )}
@@ -299,7 +299,7 @@ export function DestinationPromptModal({
                 <button
                   type="button"
                   onClick={() => setMode('create')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A6640] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add another destination
@@ -316,7 +316,7 @@ export function DestinationPromptModal({
                     type="button"
                     disabled={busy || !selectedId}
                     onClick={handleConfirmExisting}
-                    className="px-5 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {busy ? 'Confirming...' : t('dest.confirmBtn')}
                   </button>
@@ -336,7 +336,7 @@ export function DestinationPromptModal({
                     onClick={() => setZone('addis_ababa')}
                     className={`py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                       zone === 'addis_ababa'
-                        ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
+                        ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
                         : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
                     }`}
                   >
@@ -347,7 +347,7 @@ export function DestinationPromptModal({
                     onClick={() => setZone('outside_addis')}
                     className={`py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                       zone === 'outside_addis'
-                        ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
+                        ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
                         : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
                     }`}
                   >
@@ -366,7 +366,7 @@ export function DestinationPromptModal({
                     <select
                       value={subcity}
                       onChange={(e) => setSubcity(e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                      className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                     >
                       {ADDIS_SUBCITIES.map((s) => (
                         <option key={s.name} value={s.name}>
@@ -378,7 +378,7 @@ export function DestinationPromptModal({
                     <select
                       value={regionalCity}
                       onChange={(e) => setRegionalCity(e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                      className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                     >
                       {REGIONAL_CITIES.map((c) => (
                         <option key={c.name} value={c.name}>
@@ -396,7 +396,7 @@ export function DestinationPromptModal({
                   <select
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                   >
                     <option value="Home">Home</option>
                     <option value="Office">Office</option>
@@ -409,7 +409,7 @@ export function DestinationPromptModal({
               {/* Fleet Fee Preview Bar */}
               <div className="px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-2 text-neutral-600">
-                  <Truck className="w-4 h-4 text-[#0A6640]" />
+                  <Truck className="w-4 h-4 text-[#C2410C]" />
                   <span>
                     Standard Fleet Fee to{' '}
                     <strong className="text-neutral-900">
@@ -417,7 +417,7 @@ export function DestinationPromptModal({
                     </strong>
                   </span>
                 </span>
-                <span className="font-mono font-bold text-[#0A6640] tabular-nums">
+                <span className="font-mono font-bold text-[#C2410C] tabular-nums">
                   {formatETB(estimatedFee)}
                 </span>
               </div>
@@ -433,7 +433,7 @@ export function DestinationPromptModal({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Full name for handoff"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
@@ -445,7 +445,7 @@ export function DestinationPromptModal({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="09XXXXXXXX"
-                    className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
               </div>
@@ -460,7 +460,7 @@ export function DestinationPromptModal({
                   value={street}
                   onChange={(e) => setStreet(e.target.value)}
                   placeholder="e.g. Bole Medhanialem, House #24 or Floor 3 Apt 3B"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -473,7 +473,7 @@ export function DestinationPromptModal({
                   value={landmark}
                   onChange={(e) => setLandmark(e.target.value)}
                   placeholder="e.g. Behind Edna Mall or near NOC station"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -488,7 +488,7 @@ export function DestinationPromptModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="px-6 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {busy ? 'Saving...' : t('dest.saveBtn')}
                 </button>

@@ -38,6 +38,7 @@ import {
   runMarketplaceChat,
   runProductSearchResearch,
   draftProductListing,
+  GeminiApiError,
   type ChatRolePreset,
   type ChatTurnInput,
 } from './server/gemini.ts';
@@ -413,6 +414,27 @@ function isSafeImageUrl(raw?: string | null): boolean {
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
+  }
+}
+
+function normalizeTikTokUrl(raw?: string | null): { valid: boolean; value: string | null } {
+  if (raw == null) return { valid: true, value: null };
+  const trimmed = String(raw).trim();
+  if (!trimmed) return { valid: true, value: null };
+  if (trimmed.length > 500) return { valid: false, value: null };
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { valid: false, value: null };
+    }
+    const host = parsed.hostname.toLowerCase();
+    const isTikTok = host === 'tiktok.com' || host.endsWith('.tiktok.com');
+    if (!isTikTok) return { valid: false, value: null };
+    parsed.protocol = 'https:';
+    return { valid: true, value: parsed.toString() };
+  } catch {
+    return { valid: false, value: null };
   }
 }
 
@@ -2790,6 +2812,7 @@ app.post('/api/seller/products', authenticateToken, requireSellerAccess, (req: A
     category,
     main_image,
     gallery_images,
+    tiktok_url,
     delivery_type,
     custom_delivery_fee,
     bulk_discounts,
@@ -2808,6 +2831,7 @@ app.post('/api/seller/products', authenticateToken, requireSellerAccess, (req: A
     category?: string;
     main_image?: string;
     gallery_images?: string[];
+    tiktok_url?: string | null;
     delivery_type?: string;
     custom_delivery_fee?: number | null;
     bulk_discounts?: BulkDiscountTier[];
@@ -2853,13 +2877,20 @@ app.post('/api/seller/products', authenticateToken, requireSellerAccess, (req: A
     res.status(400).json({ error: 'Invalid gallery image URL.' });
     return;
   }
+  const tikTokCheck = normalizeTikTokUrl(tiktok_url);
+  if (!tikTokCheck.valid) {
+    res.status(400).json({
+      error: 'Enter a valid TikTok URL (e.g. https://www.tiktok.com/@shop/video/...).',
+    });
+    return;
+  }
   const galleryList = rawGallery.length > 0 ? Array.from(new Set([img, ...rawGallery])) : [img];
   const userShop = getUserShop(req.user!.id);
 
   const result = db
     .prepare(
-      `INSERT INTO products (seller_id, shop_id, name_en, name_am, description_en, description_am, base_price, stock_qty, moq, unit_label, lead_time_days, supply_ability, condition, category, main_image, gallery_images, delivery_type, custom_delivery_fee, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+      `INSERT INTO products (seller_id, shop_id, name_en, name_am, description_en, description_am, base_price, stock_qty, moq, unit_label, lead_time_days, supply_ability, condition, category, main_image, gallery_images, tiktok_url, delivery_type, custom_delivery_fee, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
     )
     .run(
       req.user!.id,
@@ -2878,6 +2909,7 @@ app.post('/api/seller/products', authenticateToken, requireSellerAccess, (req: A
       category?.trim() || 'Electronics',
       img,
       JSON.stringify(galleryList),
+      tikTokCheck.value,
       safeDelType,
       safeDelType === 'custom' ? Math.max(0, Number(custom_delivery_fee) || 0) : null
     );
@@ -2923,6 +2955,7 @@ app.patch('/api/seller/products/:id', authenticateToken, requireSellerAccess, (r
         category: string;
         main_image: string;
         gallery_images: string;
+        tiktok_url: string | null;
         delivery_type: string;
         custom_delivery_fee: number | null;
         is_active: number;
@@ -2945,6 +2978,7 @@ app.patch('/api/seller/products/:id', authenticateToken, requireSellerAccess, (r
     category,
     main_image,
     gallery_images,
+    tiktok_url,
     delivery_type,
     custom_delivery_fee,
     stock_qty,
@@ -2964,6 +2998,7 @@ app.patch('/api/seller/products/:id', authenticateToken, requireSellerAccess, (r
     category?: string;
     main_image?: string;
     gallery_images?: string[];
+    tiktok_url?: string | null;
     delivery_type?: string;
     custom_delivery_fee?: number | null;
     stock_qty?: number;
@@ -3035,6 +3070,17 @@ app.patch('/api/seller/products/:id', authenticateToken, requireSellerAccess, (r
     }
     nextGalleryJson = JSON.stringify(Array.from(new Set([nextMainImg, ...cleanGallery])));
   }
+  let nextTikTokUrl = prod.tiktok_url ?? null;
+  if (tiktok_url !== undefined) {
+    const tikTokCheck = normalizeTikTokUrl(tiktok_url);
+    if (!tikTokCheck.valid) {
+      res.status(400).json({
+        error: 'Enter a valid TikTok URL (e.g. https://www.tiktok.com/@shop/video/...).',
+      });
+      return;
+    }
+    nextTikTokUrl = tikTokCheck.value;
+  }
   const ownerShop = getUserShop(prod.seller_id);
   const nextShopId = prod.shop_id ?? ownerShop?.id ?? null;
 
@@ -3049,6 +3095,7 @@ app.patch('/api/seller/products/:id', authenticateToken, requireSellerAccess, (r
          category = ?,
          main_image = ?,
          gallery_images = ?,
+         tiktok_url = ?,
          delivery_type = ?,
          custom_delivery_fee = ?,
          stock_qty = ?,
@@ -3069,6 +3116,7 @@ app.patch('/api/seller/products/:id', authenticateToken, requireSellerAccess, (r
     category?.trim() || prod.category,
     nextMainImg,
     nextGalleryJson,
+    nextTikTokUrl,
     nextDelType,
     nextCustomFee,
     stock_qty !== undefined ? Math.max(0, Math.floor(Number(stock_qty))) : prod.stock_qty,
@@ -6169,7 +6217,8 @@ app.post('/api/gemini/chat', async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    res.status(502).json({ error: (err as Error).message || 'Assistant request failed.' });
+    const status = err instanceof GeminiApiError ? err.statusCode : 502;
+    res.status(status).json({ error: (err as Error).message || 'Assistant request failed.' });
   }
 });
 
@@ -6200,7 +6249,8 @@ app.post('/api/gemini/product-research', async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    res.status(502).json({ error: (err as Error).message || 'Product research failed.' });
+    const status = err instanceof GeminiApiError ? err.statusCode : 502;
+    res.status(status).json({ error: (err as Error).message || 'Product research failed.' });
   }
 });
 
@@ -6224,7 +6274,8 @@ app.post('/api/gemini/draft-product', authenticateToken, requireSellerAccess, as
     });
     res.json(draft);
   } catch (err) {
-    res.status(502).json({ error: (err as Error).message || 'Could not draft product details.' });
+    const status = err instanceof GeminiApiError ? err.statusCode : 502;
+    res.status(status).json({ error: (err as Error).message || 'Could not draft product details.' });
   }
 });
 

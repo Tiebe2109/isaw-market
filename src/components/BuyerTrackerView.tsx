@@ -173,7 +173,7 @@ export function BuyerTrackerView({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="px-6 py-2.5 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer"
           >
             {t('store.signInRegister')}
           </button>
@@ -200,7 +200,7 @@ export function BuyerTrackerView({
           <select
             value={activeOrder?.id || ''}
             onChange={(e) => setSelectedOrderId(Number(e.target.value))}
-            className="px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white font-medium text-neutral-800 focus:outline-none focus:border-[#0A6640]"
+            className="px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white font-medium text-neutral-800 focus:outline-none focus:border-[#EA580C]"
           >
             {orders.length === 0 && <option value="">{t('track.noOrders')}</option>}
             {orders.map((o) => (
@@ -214,7 +214,7 @@ export function BuyerTrackerView({
             type="button"
             onClick={loadOrders}
             disabled={loading}
-            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
             title="Refresh tracking status"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -299,7 +299,7 @@ export function BuyerTrackerView({
 
               <div className="text-right">
                 <div className="text-xs text-neutral-500">{t('track.orderTotal')}</div>
-                <div className="font-mono text-lg font-bold text-[#0A6640] tabular-nums">
+                <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">
                   {formatETB(activeOrder.total_amount)}
                 </div>
               </div>
@@ -359,7 +359,7 @@ export function BuyerTrackerView({
             <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 text-neutral-700">
-                  <Lock className="w-3.5 h-3.5 text-[#0A6640] shrink-0" />
+                  <Lock className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
                   <span className="font-semibold text-neutral-900">
                     {t('track.privateReceipt')}
                   </span>
@@ -372,7 +372,7 @@ export function BuyerTrackerView({
                 <button
                   type="button"
                   onClick={() => setShowReceipt((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {showReceipt ? (
                     <>
@@ -404,7 +404,7 @@ export function BuyerTrackerView({
             <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-[#0A6640]" />
+                  <MessageSquare className="w-3.5 h-3.5 text-[#C2410C]" />
                   Order SMS Updates
                 </span>
                 <span className="font-mono text-neutral-500">
@@ -416,7 +416,7 @@ export function BuyerTrackerView({
                   <div key={sms.id} className="py-2 first:pt-0 last:pb-0 flex items-start justify-between gap-3 text-xs">
                     <p className="text-neutral-700 leading-relaxed">{sms.message}</p>
                     <div className="text-right shrink-0">
-                      <span className="font-semibold text-[#0A6640]">
+                      <span className="font-semibold text-[#C2410C]">
                         {sms.status === 'sent' ? 'Sent' : sms.status === 'logged_only' ? 'Dispatched' : sms.status}
                       </span>
                       <div className="font-mono text-[11px] text-neutral-400">
@@ -476,7 +476,7 @@ export function BuyerTrackerView({
                         <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
                           {isPlatform ? (
                             <>
-                              <Truck className="w-3.5 h-3.5 text-[#0A6640]" />
+                              <Truck className="w-3.5 h-3.5 text-[#C2410C]" />
                               {isSellerPickup
                                 ? `Fleet Pickup (${item.seller_name || 'Seller'})`
                                 : 'Platform Fleet'}
@@ -542,7 +542,7 @@ export function BuyerTrackerView({
                                 <div
                                   className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-colors ${
                                     done
-                                      ? 'bg-[#0A6640] border-[#0A6640] text-white'
+                                      ? 'bg-[#EA580C] border-[#EA580C] text-white'
                                       : active
                                       ? 'bg-amber-500 border-amber-500 text-white'
                                       : 'bg-white border-neutral-300 text-neutral-400'
@@ -553,7 +553,7 @@ export function BuyerTrackerView({
                                 <span
                                   className={`mt-1.5 text-[11px] font-medium leading-tight ${
                                     done
-                                      ? 'text-[#0A6640]'
+                                      ? 'text-[#C2410C]'
                                       : active
                                       ? 'text-amber-700 font-semibold'
                                       : 'text-neutral-400'
@@ -579,7 +579,7 @@ export function BuyerTrackerView({
                   {isPlatform && item.agent_name && (
                     <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[#0A6640] text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-[#EA580C] text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
                           {item.agent_name[0]}
                         </div>
                         <div>
@@ -591,7 +591,7 @@ export function BuyerTrackerView({
                       </div>
                       {item.agent_phone && (
                         <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-neutral-700">
-                          <Phone className="w-3.5 h-3.5 text-[#0A6640]" />
+                          <Phone className="w-3.5 h-3.5 text-[#C2410C]" />
                           {item.agent_phone}
                         </div>
                       )}
@@ -600,10 +600,10 @@ export function BuyerTrackerView({
 
                   {/* Accept & Secret Code Generation */}
                   {canAccept && (
-                    <div className="p-4 rounded-xl bg-[#E6F4EE]/60 border border-[#B7E1CD] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="p-4 rounded-xl bg-[#FFF7ED]/60 border border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="text-xs text-neutral-700 leading-relaxed">
                         <p className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                          <ShieldCheck className="w-4 h-4 text-[#0A6640]" />
+                          <ShieldCheck className="w-4 h-4 text-[#C2410C]" />
                           {t('track.handoffPromptTitle')}
                         </p>
                         <p className="mt-1">
@@ -614,7 +614,7 @@ export function BuyerTrackerView({
                         type="button"
                         disabled={busyItemId === item.id}
                         onClick={() => handleAcceptDelivery(item.id)}
-                        className="px-4 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                        className="px-4 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                       >
                         {busyItemId === item.id ? 'Generating...' : t('track.acceptDelivery')}
                       </button>
@@ -665,7 +665,7 @@ export function BuyerTrackerView({
                         type="button"
                         disabled={busyItemId === item.id}
                         onClick={() => handleConfirmSellerReceipt(item.id)}
-                        className="px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer whitespace-nowrap"
+                        className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
                       >
                         Confirm Package Received
                       </button>
@@ -677,7 +677,7 @@ export function BuyerTrackerView({
                     <div
                       className={`p-3.5 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                         item.escrow_status === 'paid'
-                          ? 'bg-[#E6F4EE]/70 border-[#B7E1CD] text-[#0A6640]'
+                          ? 'bg-[#FFF7ED]/70 border-[#FED7AA] text-[#C2410C]'
                           : item.escrow_status === 'ready_for_payout'
                           ? 'bg-blue-50 border-blue-200 text-blue-900'
                           : item.escrow_status === 'refunded'
@@ -771,7 +771,7 @@ export function BuyerTrackerView({
           {activeOrder.items.length > 0 &&
             activeOrder.items.every((i) => i.item_status === 'delivered') && (
               <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-                <div className="font-display text-sm font-bold text-[#0A6640]">
+                <div className="font-display text-sm font-bold text-[#C2410C]">
                   Final Order Receipt · All Items Delivered
                 </div>
                 <div className="divide-y divide-neutral-100 text-xs">
@@ -788,7 +788,7 @@ export function BuyerTrackerView({
                   ))}
                   <div className="pt-3 flex justify-between text-sm font-bold text-neutral-900">
                     <span>Total Settled</span>
-                    <span className="font-mono text-[#0A6640] tabular-nums">
+                    <span className="font-mono text-[#C2410C] tabular-nums">
                       {formatETB(activeOrder.total_amount)}
                     </span>
                   </div>

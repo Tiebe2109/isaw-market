@@ -22,7 +22,7 @@ interface AdminEscrowTabProps {
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   held: { label: 'Held in Escrow', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
   ready_for_payout: { label: 'Ready to Disburse', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
-  paid: { label: 'Paid to Seller', cls: 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]' },
+  paid: { label: 'Paid to Seller', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
   refunded: { label: 'Refunded', cls: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
 };
 
@@ -153,7 +153,7 @@ export function AdminEscrowTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#0A6640]" />
+              <ShieldCheck className="w-4 h-4 text-[#C2410C]" />
               Admin Escrow Receiving Accounts
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
@@ -163,7 +163,7 @@ export function AdminEscrowTab({
           <button
             type="button"
             onClick={() => setEditingAccounts((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" />
             {editingAccounts ? 'Close Editor' : 'Edit Escrow Accounts'}
@@ -188,7 +188,7 @@ export function AdminEscrowTab({
                   navigator.clipboard?.writeText(accounts.telebirr_number);
                   onToast(`Copied Telebirr ${accounts.telebirr_number}`);
                 }}
-                className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] cursor-pointer"
+                className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer"
                 title="Copy Telebirr number"
               >
                 <Copy className="w-4 h-4" />
@@ -211,7 +211,7 @@ export function AdminEscrowTab({
                   navigator.clipboard?.writeText(accounts.cbe_account);
                   onToast(`Copied CBE ${accounts.cbe_account}`);
                 }}
-                className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] cursor-pointer"
+                className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer"
                 title="Copy CBE account"
               >
                 <Copy className="w-4 h-4" />
@@ -223,7 +223,7 @@ export function AdminEscrowTab({
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                   Platform Escrow Fee
                 </div>
-                <div className="font-mono text-lg font-bold text-[#0A6640] tabular-nums mt-0.5">
+                <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums mt-0.5">
                   {Number(accounts.platform_fee_percent ?? 0).toFixed(1)}%
                 </div>
                 <div className="text-xs text-neutral-500">
@@ -241,13 +241,13 @@ export function AdminEscrowTab({
               <input
                 value={telebirrNumber}
                 onChange={(e) => setTelebirrNumber(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
               <input
                 value={telebirrName}
                 onChange={(e) => setTelebirrName(e.target.value)}
                 placeholder="Account display name"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
 
@@ -258,13 +258,13 @@ export function AdminEscrowTab({
               <input
                 value={cbeAccount}
                 onChange={(e) => setCbeAccount(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
               <input
                 value={cbeName}
                 onChange={(e) => setCbeName(e.target.value)}
                 placeholder="Account display name"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
 
@@ -279,7 +279,7 @@ export function AdminEscrowTab({
                 step={0.5}
                 value={platformFeePercent}
                 onChange={(e) => setPlatformFeePercent(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
               <p className="text-[11px] text-neutral-500 leading-relaxed">
                 Deducted automatically when verifying Telebirr/CBE orders into escrow payouts.
@@ -298,7 +298,7 @@ export function AdminEscrowTab({
                 type="button"
                 disabled={savingAccounts}
                 onClick={handleSaveAccounts}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {savingAccounts ? 'Saving...' : 'Save Escrow Settings'}
               </button>
@@ -338,9 +338,9 @@ export function AdminEscrowTab({
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-medium text-neutral-500">
             <span>Paid to Sellers</span>
-            <CheckCircle2 className="w-4 h-4 text-[#0A6640]" />
+            <CheckCircle2 className="w-4 h-4 text-[#C2410C]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1.5">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1.5">
             {formatETB(summary.paid_amount)}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
@@ -368,7 +368,7 @@ export function AdminEscrowTab({
                 onClick={() => setFilter(f.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                   filter === f.id
-                    ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
+                    ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
                     : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
                 }`}
               >
@@ -383,7 +383,7 @@ export function AdminEscrowTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Order #, seller, product, ref..."
-              className="pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 text-xs w-60 focus:outline-none focus:border-[#0A6640]"
+              className="pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 text-xs w-60 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
@@ -452,7 +452,7 @@ export function AdminEscrowTab({
                               navigator.clipboard?.writeText(destAccount);
                               onToast(`Copied seller ${destMethod}: ${destAccount}`);
                             }}
-                            className="text-neutral-400 hover:text-[#0A6640] cursor-pointer"
+                            className="text-neutral-400 hover:text-[#C2410C] cursor-pointer"
                             title="Copy seller account"
                           >
                             <Copy className="w-3 h-3" />
@@ -465,7 +465,7 @@ export function AdminEscrowTab({
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
                     <div className="sm:text-right mr-2">
                       <div className="text-[11px] text-neutral-400">Net Payout</div>
-                      <div className="font-mono text-lg font-bold text-[#0A6640] tabular-nums">
+                      <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">
                         {formatETB(p.net_payout_amount)}
                       </div>
                     </div>
@@ -478,7 +478,7 @@ export function AdminEscrowTab({
                             setReleaseRefs((prev) => ({ ...prev, [p.id]: e.target.value }))
                           }
                           placeholder={`${destMethod} Transfer Ref`}
-                          className="px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white w-44 focus:outline-none focus:border-[#0A6640]"
+                          className="px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white w-44 focus:outline-none focus:border-[#EA580C]"
                         />
                         <input
                           value={releaseNotes[p.id] || ''}
@@ -486,13 +486,13 @@ export function AdminEscrowTab({
                             setReleaseNotes((prev) => ({ ...prev, [p.id]: e.target.value }))
                           }
                           placeholder="Note (optional)"
-                          className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white w-32 focus:outline-none focus:border-[#0A6640]"
+                          className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white w-32 focus:outline-none focus:border-[#EA580C]"
                         />
                         <button
                           type="button"
                           disabled={releasingId === p.id}
                           onClick={() => handleRelease(p)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         >
                           <Send className="w-3.5 h-3.5" />
                           {releasingId === p.id ? 'Releasing...' : 'Mark Payout Sent'}

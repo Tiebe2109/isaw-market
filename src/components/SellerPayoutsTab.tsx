@@ -25,7 +25,7 @@ const ESCROW_STATUS_META: Record<
   },
   paid: {
     label: 'Paid Out',
-    style: 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]',
+    style: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
   },
   refunded: {
     label: 'Refunded',
@@ -128,9 +128,9 @@ export function SellerPayoutsTab({
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-medium text-neutral-500">
             <span>Total Paid Out</span>
-            <CheckCircle2 className="w-4 h-4 text-[#0A6640]" />
+            <CheckCircle2 className="w-4 h-4 text-[#C2410C]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1.5">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1.5">
             {formatETB(summary.paid_amount)}
           </div>
           <div className="text-xs text-neutral-400 mt-1">
@@ -144,7 +144,7 @@ export function SellerPayoutsTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
           <div>
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#0A6640]" />
+              <ShieldCheck className="w-4 h-4 text-[#C2410C]" />
               Seller Payout Receiving Account
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
@@ -152,7 +152,7 @@ export function SellerPayoutsTab({
             </p>
           </div>
           {data?.payout_account?.payout_account_number && (
-            <span className="px-2.5 py-1 rounded-md border border-[#B7E1CD] bg-[#E6F4EE] text-[#0A6640] text-xs font-mono font-semibold shrink-0">
+            <span className="px-2.5 py-1 rounded-md border border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C] text-xs font-mono font-semibold shrink-0">
               Active: {data.payout_account.payout_method} · {data.payout_account.payout_account_number}
             </span>
           )}
@@ -171,7 +171,7 @@ export function SellerPayoutsTab({
                   onClick={() => setMethod(m)}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                     method === m
-                      ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
+                      ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
                       : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
                   }`}
                 >
@@ -189,7 +189,7 @@ export function SellerPayoutsTab({
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
               placeholder={method === 'Telebirr' ? '09xxxxxxxx' : '1000xxxxxxxxx'}
-              className="w-full px-3.5 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full px-3.5 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
 
@@ -201,7 +201,7 @@ export function SellerPayoutsTab({
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
               placeholder="Exact registered account name"
-              className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
 
@@ -210,7 +210,7 @@ export function SellerPayoutsTab({
               type="button"
               disabled={savingAccount}
               onClick={handleSaveDestination}
-              className="w-full py-2.5 px-4 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
             >
               {savingAccount ? 'Saving...' : 'Save Payout Account'}
             </button>
@@ -246,7 +246,7 @@ export function SellerPayoutsTab({
                 onClick={() => setFilter(f.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                   filter === f.id
-                    ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
+                    ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
                     : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
                 }`}
               >
@@ -333,7 +333,7 @@ export function SellerPayoutsTab({
                                     navigator.clipboard?.writeText(p.payout_reference!);
                                     onToast('Copied payout reference');
                                   }}
-                                  className="text-neutral-400 hover:text-[#0A6640] cursor-pointer"
+                                  className="text-neutral-400 hover:text-[#C2410C] cursor-pointer"
                                   title="Copy reference"
                                 >
                                   <Copy className="w-3 h-3" />

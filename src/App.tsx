@@ -9,7 +9,8 @@ import { AgentConsoleView } from './components/AgentConsoleView';
 import { AdminControlView } from './components/AdminControlView';
 import { AssistantDrawer } from './components/AssistantDrawer';
 import { DestinationPromptModal } from './components/DestinationPromptModal';
-import { MessageSquare, Bot, ExternalLink } from 'lucide-react';
+import { Footer } from './components/Footer';
+import { MessageSquare } from 'lucide-react';
 import type { Address, CartItem, NotificationItem, Product, User } from './types';
 import {
   apiFetch,
@@ -24,6 +25,8 @@ interface ToastState {
   id: number;
   message: string;
   type: 'ok' | 'err';
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 export default function App() {
@@ -46,13 +49,26 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [syncTick, setSyncTick] = useState(0);
 
-  const showToast = useCallback((message: string, type: 'ok' | 'err' = 'ok') => {
-    const id = Date.now();
-    setToast({ id, message, type });
-    setTimeout(() => {
-      setToast((prev) => (prev?.id === id ? null : prev));
-    }, 3400);
-  }, []);
+  const showToast = useCallback(
+    (
+      message: string,
+      type: 'ok' | 'err' = 'ok',
+      action?: { label: string; onClick: () => void }
+    ) => {
+      const id = Date.now();
+      setToast({
+        id,
+        message,
+        type,
+        actionLabel: action?.label,
+        onAction: action?.onClick,
+      });
+      setTimeout(() => {
+        setToast((prev) => (prev?.id === id ? null : prev));
+      }, 4000);
+    },
+    []
+  );
 
   const loadProducts = useCallback(async () => {
     setLoadingProducts(true);
@@ -146,6 +162,14 @@ export default function App() {
     };
   }, [user?.id, loadProducts]);
 
+  useEffect(() => {
+    if (view === 'admin' && user?.role !== 'admin') {
+      setView('shop');
+    } else if (view === 'agent' && user?.role !== 'agent' && user?.role !== 'admin') {
+      setView('shop');
+    }
+  }, [view, user?.role]);
+
   const handleAuthChange = useCallback(
     (nextUser: User | null) => {
       setUser(nextUser);
@@ -162,7 +186,12 @@ export default function App() {
     }
   }, []);
 
-  const handleAddToCart = async (productId: number, quantity = 1, rfqQuoteId?: number) => {
+  const handleAddToCart = async (
+    productId: number,
+    quantity = 1,
+    rfqQuoteId?: number,
+    openBagImmediately = false
+  ) => {
     if (!user) {
       setAccountOpen(true);
       showToast(t('toast.signInToBag'), 'err');
@@ -178,7 +207,38 @@ export default function App() {
         }),
       });
       await loadUserData(user);
-      showToast(t('toast.addedToBag'));
+      if (openBagImmediately) {
+        setCartOpen(true);
+      } else {
+        showToast(t('toast.addedToBag'), 'ok', {
+          label: `${t('nav.bag')} →`,
+          onClick: () => setCartOpen(true),
+        });
+      }
+    } catch (err) {
+      showToast((err as Error).message, 'err');
+    }
+  };
+
+  const handleUpdateCartQty = async (cartItemId: number, newQuantity: number) => {
+    if (!user) return;
+    try {
+      await apiFetch('/api/cart/update', {
+        method: 'PUT',
+        body: JSON.stringify({ cart_item_id: cartItemId, new_quantity: newQuantity }),
+      });
+      await loadUserData(user);
+    } catch (err) {
+      showToast((err as Error).message, 'err');
+    }
+  };
+
+  const handleRemoveCartItem = async (cartItemId: number) => {
+    if (!user) return;
+    try {
+      await apiFetch(`/api/cart/${cartItemId}`, { method: 'DELETE' });
+      await loadUserData(user);
+      showToast('Removed from bag');
     } catch (err) {
       showToast((err as Error).message, 'err');
     }
@@ -207,7 +267,7 @@ export default function App() {
   const activeDestination = addresses.find((a) => a.is_default) || addresses[0] || null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF8] text-neutral-900">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       <Navbar
         activeView={view}
         onNavigate={setView}
@@ -224,6 +284,7 @@ export default function App() {
             products={products}
             loading={loadingProducts}
             wishlistIds={wishlistIds}
+            cartItems={cartItems}
             currentUserId={user?.id}
             syncTick={syncTick}
             activeDestination={activeDestination}
@@ -238,7 +299,9 @@ export default function App() {
             }}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onGoTrack={() => setView('track')}
+            onUpdateCartQty={handleUpdateCartQty}
+            onRemoveCartItem={handleRemoveCartItem}
+            onOpenCart={() => setCartOpen(true)}
             onAskAssistant={(prompt) => {
               setAssistantPrompt(prompt);
               setAssistantOpen(true);
@@ -267,7 +330,7 @@ export default function App() {
           />
         )}
 
-        {view === 'agent' && (
+        {view === 'agent' && (user?.role === 'agent' || user?.role === 'admin') && (
           <AgentConsoleView
             user={user}
             syncTick={syncTick}
@@ -276,7 +339,7 @@ export default function App() {
           />
         )}
 
-        {view === 'admin' && (
+        {view === 'admin' && user?.role === 'admin' && (
           <AdminControlView
             user={user}
             syncTick={syncTick}
@@ -286,49 +349,23 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-neutral-200 bg-white mt-16">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
-          <div>
-            <span className="font-display font-bold text-neutral-900">iSaw market</span>
-            <span className="mx-2">·</span>
-            <span>{t('footer.tagline')}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <button type="button" onClick={() => setView('shop')} className="hover:text-neutral-900 cursor-pointer">
-              {t('nav.marketplace')}
-            </button>
-            <button type="button" onClick={() => setView('track')} className="hover:text-neutral-900 cursor-pointer">
-              {t('nav.track')}
-            </button>
-            <button type="button" onClick={() => setView('seller')} className="hover:text-neutral-900 cursor-pointer">
-              {t('nav.seller')}
-            </button>
-            <button type="button" onClick={() => setView('agent')} className="hover:text-neutral-900 cursor-pointer">
-              {t('nav.agent')}
-            </button>
-            <button type="button" onClick={() => setView('admin')} className="hover:text-neutral-900 cursor-pointer">
-              {t('nav.admin')}
-            </button>
-            <a
-              href="https://t.me/isawmarket_bot"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#0A6640] hover:underline whitespace-nowrap"
-            >
-              <Bot className="w-3.5 h-3.5 shrink-0" />
-              <span>@isawmarket_bot</span>
-              <ExternalLink className="w-3 h-3 shrink-0" />
-            </a>
-          </div>
-        </div>
-      </footer>
+      <Footer
+        user={user}
+        onNavigate={setView}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenAccount={() => setAccountOpen(true)}
+        onOpenAssistant={() => setAssistantOpen(true)}
+      />
 
       <CartDrawer
         open={cartOpen}
         onClose={() => setCartOpen(false)}
         user={user}
         items={cartItems}
+        products={products}
         onRefreshCart={() => loadUserData(user)}
+        onAddToCart={(productId, qty) => handleAddToCart(productId, qty)}
+        onToggleWishlist={handleToggleWishlist}
         onOrderPlaced={(orderId) => {
           setTrackOrderId(orderId);
           setView('track');
@@ -387,23 +424,35 @@ export default function App() {
       <button
         type="button"
         onClick={() => setAssistantOpen(true)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#0A6640] text-white text-xs font-semibold shadow-lg hover:bg-[#085233] transition-colors cursor-pointer"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#0F172A] text-white text-xs font-semibold shadow-lg hover:bg-[#EA580C] transition-colors cursor-pointer"
         aria-label="Open iSaw market AI Assistant"
       >
-        <MessageSquare className="w-4 h-4" />
+        <MessageSquare className="w-4 h-4 text-[#FB923C]" />
         <span>{t('assistant.askButton')}</span>
       </button>
 
       {toast && (
         <div
           role="status"
-          className={`fixed top-20 right-5 z-[60] px-4 py-3 rounded-xl text-xs font-semibold shadow-lg border transition-opacity ${
+          className={`fixed top-20 right-5 z-[60] px-4 py-3 rounded-xl text-xs font-semibold shadow-lg border flex items-center gap-3 transition-all ${
             toast.type === 'err'
               ? 'bg-red-600 text-white border-red-700'
-              : 'bg-[#0A6640] text-white border-[#085233]'
+              : 'bg-[#0F172A] text-white border-slate-700'
           }`}
         >
-          {toast.message}
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.onAction?.();
+                setToast(null);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold whitespace-nowrap cursor-pointer transition-colors"
+            >
+              {toast.actionLabel}
+            </button>
+          )}
         </div>
       )}
     </div>

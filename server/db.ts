@@ -222,6 +222,7 @@ export function initDatabase() {
       category TEXT NOT NULL,
       main_image TEXT NOT NULL,
       gallery_images TEXT NOT NULL DEFAULT '[]',
+      tiktok_url TEXT,
       delivery_type TEXT NOT NULL DEFAULT 'platform' CHECK(delivery_type IN ('platform','free','custom','cod_only')),
       custom_delivery_fee REAL,
       is_active INTEGER NOT NULL DEFAULT 1,
@@ -551,6 +552,9 @@ export function initDatabase() {
   }
   if (!productCols.some((c) => c.name === 'supply_ability')) {
     db.exec(`ALTER TABLE products ADD COLUMN supply_ability TEXT`);
+  }
+  if (!productCols.some((c) => c.name === 'tiktok_url')) {
+    db.exec(`ALTER TABLE products ADD COLUMN tiktok_url TEXT`);
   }
 
   const cartCols = db.prepare(`PRAGMA table_info(cart_items)`).all() as Array<{ name: string }>;

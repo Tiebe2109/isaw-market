@@ -121,7 +121,7 @@ function FormattedMessage({ text }: { text: string }) {
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-[#0A6640] font-bold mt-0.5">•</span>
+              <span className="text-[#C2410C] font-bold mt-0.5">•</span>
               <span className="flex-1">{renderFormattedLine(trimmed.slice(2), `l-${idx}`)}</span>
             </div>
           );
@@ -141,7 +141,7 @@ export function AssistantDrawer({
 }: AssistantDrawerProps) {
   const { t } = useI18n();
   const [rolePreset, setRolePreset] = useState<ChatRolePreset>('advisor');
-  const [useSearch, setUseSearch] = useState(true);
+  const [useSearch, setUseSearch] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -154,7 +154,8 @@ export function AssistantDrawer({
   const sendMessage = async (
     textToSend: string,
     overridePreset?: ChatRolePreset,
-    overrideSearch?: boolean
+    overrideSearch?: boolean,
+    retryErrorId?: string
   ) => {
     const trimmed = textToSend.trim();
     if (!trimmed || sending) return;
@@ -163,18 +164,22 @@ export function AssistantDrawer({
     const activeSearch =
       activePreset === 'research' ? true : (overrideSearch ?? useSearch);
 
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      text: trimmed,
-    };
-
     const historyPayload = messages
-      .filter((m) => !m.error)
+      .filter((m) => !m.error && m.id !== retryErrorId)
+      .filter((m, idx, arr) => !(retryErrorId && idx === arr.length - 1 && m.role === 'user' && m.text === trimmed))
       .map((m) => ({ role: m.role, text: m.text }));
 
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
+    if (retryErrorId) {
+      setMessages((prev) => prev.filter((m) => m.id !== retryErrorId));
+    } else {
+      const userMsg: ChatMessage = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        text: trimmed,
+      };
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+    }
     setSending(true);
 
     try {
@@ -206,6 +211,11 @@ export function AssistantDrawer({
           role: 'model',
           text: (err as Error).message || 'Could not reach assistant.',
           error: true,
+          retryPayload: {
+            text: trimmed,
+            preset: activePreset,
+            search: activeSearch,
+          },
         },
       ]);
     } finally {
@@ -235,7 +245,7 @@ export function AssistantDrawer({
         <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[#0A6640]" />
+              <MessageSquare className="w-4 h-4 text-[#C2410C]" />
               {t('ai.title')}
             </h2>
             <p className="text-[11px] text-neutral-500 mt-0.5 truncate">
@@ -284,7 +294,7 @@ export function AssistantDrawer({
                   }}
                   className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0A6640] text-white border-[#0A6640]'
+                      ? 'bg-[#EA580C] text-white border-[#EA580C]'
                       : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
                   }`}
                 >
@@ -305,7 +315,7 @@ export function AssistantDrawer({
               onClick={() => setUseSearch((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-semibold transition-colors cursor-pointer disabled:opacity-75 ${
                 rolePreset === 'research' || useSearch
-                  ? 'bg-[#E6F4EE] border-[#B7E1CD] text-[#0A6640]'
+                  ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]'
                   : 'bg-white border-neutral-200 text-neutral-600'
               }`}
             >
@@ -320,7 +330,7 @@ export function AssistantDrawer({
         </div>
 
         {/* Scrollable Thread */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4 bg-[#FAFAF8]">
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4 bg-[#F8FAFC]">
           {messages.length === 0 ? (
             <div className="space-y-4 py-4">
               <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-2">
@@ -345,7 +355,7 @@ export function AssistantDrawer({
                       setUseSearch(sp.search);
                       void sendMessage(sp.label, sp.preset, sp.search);
                     }}
-                    className="w-full text-left px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-medium text-neutral-800 hover:border-[#0A6640] hover:text-[#0A6640] transition-colors cursor-pointer"
+                    className="w-full text-left px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs font-medium text-neutral-800 hover:border-[#EA580C] hover:text-[#C2410C] transition-colors cursor-pointer"
                   >
                     {sp.label}
                   </button>
@@ -363,7 +373,7 @@ export function AssistantDrawer({
                 <div
                   className={`max-w-[90%] rounded-2xl px-4 py-3 ${
                     msg.role === 'user'
-                      ? 'bg-[#0A6640] text-white'
+                      ? 'bg-[#EA580C] text-white'
                       : msg.error
                       ? 'bg-red-50 border border-red-200 text-red-900'
                       : 'bg-white border border-neutral-200 text-neutral-800'
@@ -375,10 +385,46 @@ export function AssistantDrawer({
                     <FormattedMessage text={msg.text} />
                   )}
 
+                  {msg.error && msg.retryPayload && (
+                    <div className="mt-2.5 pt-2 border-t border-red-200/70 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() =>
+                          void sendMessage(
+                            msg.retryPayload!.text,
+                            msg.retryPayload!.preset,
+                            msg.retryPayload!.search,
+                            msg.id
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-red-200 text-[11px] font-semibold text-red-800 hover:border-red-400 cursor-pointer disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Retry
+                      </button>
+                      {(msg.retryPayload.preset !== 'fast' || msg.retryPayload.search) && (
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => {
+                            setRolePreset('fast');
+                            setUseSearch(false);
+                            void sendMessage(msg.retryPayload!.text, 'fast', false, msg.id);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EA580C] text-[11px] font-semibold text-white hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
+                        >
+                          <Zap className="w-3 h-3" />
+                          Retry in Quick Support
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {msg.sources && msg.sources.length > 0 && (
                     <div className="mt-3 pt-2.5 border-t border-neutral-100 space-y-1.5">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 flex items-center gap-1">
-                        <Globe className="w-3 h-3 text-[#0A6640]" />
+                        <Globe className="w-3 h-3 text-[#C2410C]" />
                         Google Search Sources
                       </div>
                       <div className="flex flex-col gap-1">
@@ -388,7 +434,7 @@ export function AssistantDrawer({
                             href={src.uri}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0A6640] hover:underline truncate"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#C2410C] hover:underline truncate"
                           >
                             <ExternalLink className="w-3 h-3 shrink-0" />
                             <span className="truncate">{src.title}</span>
@@ -412,7 +458,7 @@ export function AssistantDrawer({
           {sending && (
             <div className="flex items-start">
               <div className="bg-white border border-neutral-200 rounded-2xl px-4 py-3 text-xs text-neutral-500 flex items-center gap-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0A6640]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C2410C]" />
                 <span>
                   {rolePreset === 'research' || useSearch
                     ? 'Searching web & composing reply...'
@@ -443,12 +489,12 @@ export function AssistantDrawer({
             }}
             rows={2}
             placeholder={t('ai.inputPlaceholder')}
-            className="flex-1 px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 bg-[#FAFAF8] resize-none focus:outline-none focus:border-[#0A6640]"
+            className="flex-1 px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 bg-[#F8FAFC] resize-none focus:outline-none focus:border-[#EA580C]"
           />
           <button
             type="submit"
             disabled={sending || !input.trim()}
-            className="px-4 py-3 rounded-xl bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            className="px-4 py-3 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
             aria-label="Send message"
           >
             <Send className="w-4 h-4" />

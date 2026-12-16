@@ -356,7 +356,7 @@ export function AccountModal({
   const roleBadge = (r: User['role']) => {
     if (r === 'admin') {
       return (
-        <span className="inline-flex items-center gap-1 text-[#0A6640] font-semibold">
+        <span className="inline-flex items-center gap-1 text-[#C2410C] font-semibold">
           <Shield className="w-3.5 h-3.5" /> Operations Admin
         </span>
       );
@@ -392,11 +392,11 @@ export function AccountModal({
       >
         <div className="w-full max-w-4xl bg-white rounded-2xl border border-neutral-200 shadow-2xl overflow-hidden my-auto grid grid-cols-1 md:grid-cols-12 items-stretch">
           {/* Left Editorial Brand & Trust Panel */}
-          <div className="md:col-span-5 bg-[#073E27] text-white p-7 sm:p-8 flex flex-col justify-between gap-8">
+          <div className="md:col-span-5 bg-[#0F172A] text-white p-7 sm:p-8 flex flex-col justify-between gap-8">
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-4">
                 <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-                  iSaw market
+                  iSaw <span className="text-[#FB923C]">market</span>
                 </span>
                 <button
                   type="button"
@@ -409,7 +409,7 @@ export function AccountModal({
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-xs font-medium tracking-wide text-emerald-200">
+                <p className="text-xs font-medium tracking-wide text-orange-300">
                   {t('auth.eyebrow')}
                 </p>
                 <h2
@@ -420,30 +420,30 @@ export function AccountModal({
                 </h2>
               </div>
 
-              <div className="pt-4 border-t border-white/15 space-y-4 text-xs text-emerald-50/90">
+              <div className="pt-4 border-t border-white/15 space-y-4 text-xs text-slate-200">
                 <div className="flex items-start gap-3">
-                  <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                  <ShieldCheck className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold text-white">Trade Assurance Escrow</div>
-                    <div className="text-emerald-100/75 leading-relaxed mt-0.5">
+                    <div className="text-slate-300 leading-relaxed mt-0.5">
                       Payments stay protected until your 6-character handoff code is confirmed.
                     </div>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <Truck className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                  <Truck className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold text-white">Addis &amp; Regional Dispatch</div>
-                    <div className="text-emerald-100/75 leading-relaxed mt-0.5">
+                    <div className="text-slate-300 leading-relaxed mt-0.5">
                       Doorstep fleet delivery across Addis sub-cities and major regional hubs.
                     </div>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <Store className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                  <Store className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold text-white">Wholesale &amp; Storefronts</div>
-                    <div className="text-emerald-100/75 leading-relaxed mt-0.5">
+                    <div className="text-slate-300 leading-relaxed mt-0.5">
                       Request bulk supplier quotes or launch your own shop anytime.
                     </div>
                   </div>
@@ -451,8 +451,8 @@ export function AccountModal({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/15 flex items-center gap-2 text-[11px] text-emerald-100/70">
-              <MapPin className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            <div className="pt-4 border-t border-white/15 flex items-center gap-2 text-[11px] text-slate-300">
+              <MapPin className="w-3.5 h-3.5 text-[#FB923C] shrink-0" />
               <span className="truncate">Addis Ababa · Dire Dawa · Hawassa · Bahir Dar</span>
             </div>
           </div>
@@ -498,7 +498,7 @@ export function AccountModal({
                     value={lang}
                     onChange={(e) => setLang(e.target.value as LanguageCode)}
                     aria-label={t('nav.language')}
-                    className="px-2.5 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 focus:outline-none focus:border-[#0A6640] cursor-pointer"
+                    className="px-2.5 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 focus:outline-none focus:border-[#EA580C] cursor-pointer"
                   >
                     {languages.map((opt) => (
                       <option key={opt.code} value={opt.code}>
@@ -549,7 +549,7 @@ export function AccountModal({
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         placeholder="0912345678 or you@example.com"
-                        className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640] focus-visible:ring-2 focus-visible:ring-[#0A6640]/15 transition-colors"
+                        className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] focus-visible:ring-2 focus-visible:ring-[#EA580C]/15 transition-colors"
                       />
                     </div>
                   </div>
@@ -569,7 +569,7 @@ export function AccountModal({
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full pl-10 pr-11 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640] focus-visible:ring-2 focus-visible:ring-[#0A6640]/15 transition-colors"
+                        className="w-full pl-10 pr-11 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] focus-visible:ring-2 focus-visible:ring-[#EA580C]/15 transition-colors"
                       />
                       <button
                         type="button"
@@ -585,7 +585,7 @@ export function AccountModal({
                   <button
                     type="submit"
                     disabled={busy || googleBusy}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <Lock className="w-4 h-4 shrink-0" />
                     <span>{busy ? t('auth.signingIn') : t('auth.signIn')}</span>
@@ -604,7 +604,7 @@ export function AccountModal({
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
                         placeholder="Abebe Kebede"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640] transition-colors"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
 
@@ -618,7 +618,7 @@ export function AccountModal({
                         value={regPhone}
                         onChange={(e) => setRegPhone(e.target.value)}
                         placeholder="0912345678"
-                        className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640] transition-colors"
+                        className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
                   </div>
@@ -634,7 +634,7 @@ export function AccountModal({
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640] transition-colors"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
 
@@ -647,7 +647,7 @@ export function AccountModal({
                         onChange={(e) =>
                           setRegRole(e.target.value as 'customer' | 'seller' | 'agent')
                         }
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640] transition-colors"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       >
                         <option value="customer">{t('auth.typeCustomer')}</option>
                         <option value="agent">{t('auth.typeAgent')}</option>
@@ -669,7 +669,7 @@ export function AccountModal({
                       <select
                         value={regRegion}
                         onChange={(e) => setRegRegion(e.target.value)}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640]"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                       >
                         {REGIONS.map((r) => (
                           <option key={r} value={r}>
@@ -690,7 +690,7 @@ export function AccountModal({
                         value={regPickupAddress}
                         onChange={(e) => setRegPickupAddress(e.target.value)}
                         placeholder="e.g. Bole, Edna Mall Area, Building 2F Shop #12"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640]"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                   )}
@@ -707,7 +707,7 @@ export function AccountModal({
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
                           placeholder="Create password"
-                          className="w-full pl-3.5 pr-10 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640]"
+                          className="w-full pl-3.5 pr-10 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                         />
                         <button
                           type="button"
@@ -730,7 +730,7 @@ export function AccountModal({
                         value={regConfirm}
                         onChange={(e) => setRegConfirm(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#0A6640]"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                   </div>
@@ -738,7 +738,7 @@ export function AccountModal({
                   <button
                     type="submit"
                     disabled={busy || googleBusy}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <UserCheck className="w-4 h-4 shrink-0" />
                     <span>{busy ? t('auth.creatingAccount') : t('auth.createAccount')}</span>
@@ -795,7 +795,7 @@ export function AccountModal({
                   setAuthTab(authTab === 'login' ? 'register' : 'login');
                   setFormError(null);
                 }}
-                className="font-semibold text-[#0A6640] hover:underline cursor-pointer whitespace-nowrap"
+                className="font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
               >
                 {authTab === 'login' ? t('auth.createAnAccount') : t('auth.signInInstead')}
               </button>
@@ -889,7 +889,7 @@ export function AccountModal({
                 <button
                   type="button"
                   onClick={handleReadAll}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0A6640] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#C2410C] hover:underline cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   {t('auth.markAllRead')}
@@ -908,7 +908,7 @@ export function AccountModal({
                       type="button"
                       onClick={() => handleNotificationClick(n)}
                       className={`w-full text-left p-4 transition-colors hover:bg-neutral-50 cursor-pointer ${
-                        n.is_read ? 'bg-white' : 'bg-[#F3FAF6]'
+                        n.is_read ? 'bg-white' : 'bg-[#FFF7ED]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -935,7 +935,7 @@ export function AccountModal({
                 <select
                   value={lang}
                   onChange={(e) => setLang(e.target.value as LanguageCode)}
-                  className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 >
                   {languages.map((opt) => (
                     <option key={opt.code} value={opt.code}>
@@ -961,7 +961,7 @@ export function AccountModal({
                 {user.auth_provider === 'google' && (
                   <div className="flex items-center justify-between">
                     <span className="text-neutral-500">Sign-In Method</span>
-                    <span className="font-semibold text-[#0A6640]">Google Account</span>
+                    <span className="font-semibold text-[#C2410C]">Google Account</span>
                   </div>
                 )}
               </div>
@@ -970,13 +970,13 @@ export function AccountModal({
               <div className="p-3.5 rounded-xl bg-white border border-neutral-200 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
-                    <Bot className="w-4 h-4 text-[#0A6640] shrink-0" />
+                    <Bot className="w-4 h-4 text-[#C2410C] shrink-0" />
                     Telegram Bot Alerts
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
                       tgMe?.linked
-                        ? 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]'
+                        ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
                         : 'bg-neutral-100 text-neutral-600 border-neutral-200'
                     }`}
                   >
@@ -1001,7 +1001,7 @@ export function AccountModal({
                       type="button"
                       disabled={tgBusy}
                       onClick={() => void loadTelegramMe()}
-                      className="text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
                     >
                       Refresh Status
                     </button>
@@ -1020,7 +1020,7 @@ export function AccountModal({
                       type="button"
                       disabled={tgBusy}
                       onClick={handleGenerateTelegramLink}
-                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-[#0A6640] bg-[#F3FAF6] text-[#0A6640] text-xs font-semibold hover:bg-[#E6F4EE] cursor-pointer disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] text-xs font-semibold hover:bg-[#FFF7ED] cursor-pointer disabled:opacity-50"
                     >
                       <Bot className="w-3.5 h-3.5" />
                       {tgBusy ? 'Generating Link...' : 'Connect Telegram Bot'}
@@ -1032,7 +1032,7 @@ export function AccountModal({
                             href={tgLink.deep_link}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold text-[#0A6640] hover:underline"
+                            className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:underline"
                           >
                             Open @{tgLink.bot_username} on Telegram{' '}
                             <ExternalLink className="w-3 h-3" />
@@ -1061,7 +1061,7 @@ export function AccountModal({
                         <button
                           type="button"
                           onClick={() => void loadTelegramMe()}
-                          className="text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer"
+                          className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
                         >
                           I sent /start — Check Connection
                         </button>
@@ -1073,7 +1073,7 @@ export function AccountModal({
 
               {user.role !== 'agent' && (
                 user.shop ? (
-                  <div className="p-3.5 rounded-xl bg-[#F3FAF6] border border-[#B7E1CD] space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         {user.shop.logo_url ? (
@@ -1083,7 +1083,7 @@ export function AccountModal({
                             className="w-9 h-9 rounded-lg object-cover border border-neutral-200 shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-lg bg-[#0A6640] text-white flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-lg bg-[#EA580C] text-white flex items-center justify-center shrink-0">
                             <Store className="w-4 h-4" />
                           </div>
                         )}
@@ -1100,7 +1100,7 @@ export function AccountModal({
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
                           user.shop.status === 'active'
-                            ? 'bg-emerald-100 text-[#0A6640]'
+                            ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-neutral-200 text-neutral-700'
                         }`}
                       >
@@ -1113,7 +1113,7 @@ export function AccountModal({
                         onNavigate('seller');
                         onClose();
                       }}
-                      className="w-full py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                      className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                     >
                       Open Seller Hub &amp; Manage Shop
                     </button>
@@ -1133,7 +1133,7 @@ export function AccountModal({
                         onNavigate('seller');
                         onClose();
                       }}
-                      className="w-full py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                      className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                     >
                       Create Your Shop
                     </button>
@@ -1148,7 +1148,7 @@ export function AccountModal({
                 <input
                   value={profName}
                   onChange={(e) => setProfName(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -1161,7 +1161,7 @@ export function AccountModal({
                   value={profPhone}
                   onChange={(e) => setProfPhone(e.target.value)}
                   placeholder="0912345678"
-                  className="w-full px-3.5 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -1174,7 +1174,7 @@ export function AccountModal({
                   value={profEmail}
                   onChange={(e) => setProfEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -1186,7 +1186,7 @@ export function AccountModal({
                   <select
                     value={profRegion}
                     onChange={(e) => setProfRegion(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                   >
                     {REGIONS.map((r) => (
                       <option key={r} value={r}>
@@ -1207,7 +1207,7 @@ export function AccountModal({
                     value={profPickupAddress}
                     onChange={(e) => setProfPickupAddress(e.target.value)}
                     placeholder="e.g. Kirkos, Africa Ave, Tech Plaza 2F Shop #14"
-                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
               )}
@@ -1221,21 +1221,21 @@ export function AccountModal({
                   value={curPassword}
                   onChange={(e) => setCurPassword(e.target.value)}
                   placeholder="Current password"
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="New password (min 6 characters)"
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-lg bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {busy ? t('auth.saving') : t('auth.saveChanges')}
               </button>

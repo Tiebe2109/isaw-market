@@ -461,7 +461,7 @@ export function ReceiptAnnotatorModal({
                 Ref {order.payment_reference || '—'}
               </span>
               <span>·</span>
-              <span className="font-mono tabular-nums text-[#0A6640] font-semibold">
+              <span className="font-mono tabular-nums text-[#C2410C] font-semibold">
                 Expected {formatETB(order.total_amount)}
               </span>
             </p>
@@ -498,7 +498,7 @@ export function ReceiptAnnotatorModal({
                   tool === id
                     ? id === 'pan'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-[#0A6640] text-white'
+                      : 'bg-[#EA580C] text-white'
                     : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
                 }`}
               >
@@ -577,7 +577,7 @@ export function ReceiptAnnotatorModal({
                     onClick={() => adjustZoom(preset)}
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums cursor-pointer ${
                       zoomPct === preset
-                        ? 'bg-[#0A6640] text-white font-semibold'
+                        ? 'bg-[#EA580C] text-white font-semibold'
                         : 'text-neutral-300 hover:bg-neutral-700'
                     }`}
                   >
@@ -628,7 +628,7 @@ export function ReceiptAnnotatorModal({
               value={labelText}
               onChange={(e) => setLabelText(e.target.value)}
               placeholder="Type note, then click on the screenshot"
-              className="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-600 text-white text-xs w-56 focus:outline-none focus:border-emerald-400"
+              className="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-600 text-white text-xs w-56 focus:outline-none focus:border-[#FB923C]"
             />
             <span className="text-[11px] text-neutral-400">
               Click anywhere on the zoomed paper to stamp this label.

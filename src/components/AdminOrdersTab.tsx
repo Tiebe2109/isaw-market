@@ -24,12 +24,12 @@ interface AdminOrdersTabProps {
 const ORDER_STATUS_CLS: Record<string, string> = {
   Pending: 'bg-amber-50 text-amber-800 border-amber-200',
   Approved: 'bg-blue-50 text-blue-800 border-blue-200',
-  completed: 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]',
+  completed: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
   Cancelled: 'bg-red-50 text-red-700 border-red-200',
 };
 
 const PAY_STATUS_CLS: Record<string, string> = {
-  Paid: 'text-[#0A6640]',
+  Paid: 'text-[#C2410C]',
   'Pending Verification': 'text-amber-700',
   COD: 'text-blue-700',
   Refunded: 'text-neutral-600',
@@ -110,7 +110,7 @@ export function AdminOrdersTab({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Total Platform GMV</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {formatETB(summary.gross_gmv_etb)}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">verified &amp; completed orders</div>
@@ -159,7 +159,7 @@ export function AdminOrdersTab({
                 onClick={() => setFilter(f.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
                   filter === f.id
-                    ? 'bg-[#0A6640] text-white'
+                    ? 'bg-[#EA580C] text-white'
                     : 'bg-neutral-100 text-neutral-600 hover:text-neutral-900'
                 }`}
               >
@@ -174,7 +174,7 @@ export function AdminOrdersTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Order #, buyer, phone, ref..."
-              className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#0A6640]"
+              className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
@@ -231,7 +231,7 @@ export function AdminOrdersTab({
                                   [ord.id]: !prev[ord.id],
                                 }))
                               }
-                              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
                               title={revealedContacts[ord.id] ? 'Hide phone number' : 'Reveal full phone number'}
                             >
                               {revealedContacts[ord.id] ? (
@@ -285,7 +285,7 @@ export function AdminOrdersTab({
                               <button
                                 type="button"
                                 onClick={() => onPreviewProof(ord)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] cursor-pointer whitespace-nowrap shrink-0"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer whitespace-nowrap shrink-0"
                               >
                                 <Eye className="w-3 h-3" />
                                 {ord.rejection_proof_image ? 'Receipt & Error' : 'Receipt'}
@@ -334,7 +334,7 @@ export function AdminOrdersTab({
                                 </span>
                                 {(ord.verified_by_admin_name || ord.proof_sha256_short) && (
                                   <span className="inline-flex items-center gap-1.5 text-neutral-600">
-                                    <ShieldCheck className="w-3.5 h-3.5 text-[#0A6640]" />
+                                    <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
                                     {ord.verified_by_admin_name && (
                                       <span>
                                         Checked by <strong>{ord.verified_by_admin_name}</strong>
@@ -427,7 +427,7 @@ export function AdminOrdersTab({
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="e.g. Seller out of stock / Buyer requested refund before pickup"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
             <div className="flex justify-end gap-2">

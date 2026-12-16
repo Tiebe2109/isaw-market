@@ -1,6 +1,25 @@
-import { useState, useEffect, useCallback } from 'react';
-import { X, Trash2, MapPin, Plus, ShieldAlert, Upload, CheckCircle2, Copy } from 'lucide-react';
-import type { CartItem, Address, User, EscrowAccountsConfig } from '../types';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import {
+  X,
+  Trash2,
+  MapPin,
+  Plus,
+  ShieldAlert,
+  Upload,
+  CheckCircle2,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ShoppingBag,
+  Heart,
+  Sparkles,
+  CreditCard,
+  Truck,
+  ArrowRight,
+  Package,
+} from 'lucide-react';
+import type { CartItem, Address, User, EscrowAccountsConfig, Product } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 
@@ -32,7 +51,10 @@ interface CartDrawerProps {
   onClose: () => void;
   user: User | null;
   items: CartItem[];
+  products?: Product[];
   onRefreshCart: () => Promise<void>;
+  onAddToCart?: (productId: number, qty?: number) => Promise<void>;
+  onToggleWishlist?: (productId: number) => Promise<void>;
   onOrderPlaced: (orderId: number) => void;
   onOpenAccount: () => void;
   onToast: (msg: string, type?: 'ok' | 'err') => void;
@@ -63,12 +85,17 @@ const REGIONAL_CITIES = [
   'Mekelle',
 ];
 
+type CheckoutStep = 'items' | 'delivery' | 'payment';
+
 export function CartDrawer({
   open,
   onClose,
   user,
   items,
+  products = [],
   onRefreshCart,
+  onAddToCart,
+  onToggleWishlist,
   onOrderPlaced,
   onOpenAccount,
   onToast,
@@ -81,7 +108,24 @@ export function CartDrawer({
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'Telebirr' | 'CBE'>('COD');
   const [paymentRef, setPaymentRef] = useState('');
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
+  const [copiedEscrow, setCopiedEscrow] = useState(false);
+  const [qtyDrafts, setQtyDrafts] = useState<Record<number, string>>({});
+  const [updatingCartId, setUpdatingCartId] = useState<number | null>(null);
+  const [addingRecId, setAddingRecId] = useState<number | null>(null);
+
+  const [openSections, setOpenSections] = useState<Record<CheckoutStep, boolean>>({
+    items: true,
+    delivery: true,
+    payment: true,
+  });
+  const [activeStep, setActiveStep] = useState<CheckoutStep>('items');
+
+  const itemsSectionRef = useRef<HTMLDivElement | null>(null);
+  const deliverySectionRef = useRef<HTMLDivElement | null>(null);
+  const paymentSectionRef = useRef<HTMLDivElement | null>(null);
+
   const [escrowAccounts, setEscrowAccounts] = useState<EscrowAccountsConfig>({
     telebirr_number: '0949497301',
     telebirr_name: 'iSaw market Escrow (Telebirr)',
@@ -108,7 +152,33 @@ export function CartDrawer({
       const added = currentIds.filter((id) => !prev.includes(id));
       return [...kept, ...added];
     });
+    setQtyDrafts((prev) => {
+      const next: Record<number, string> = {};
+      for (const item of items) {
+        next[item.cart_id] = String(item.quantity);
+      }
+      return Object.keys(next).length === 0 && Object.keys(prev).length === 0 ? prev : next;
+    });
   }, [items]);
+
+  useEffect(() => {
+    if (!proofFile) {
+      setProofPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(proofFile);
+    setProofPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [proofFile]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   const loadAddresses = useCallback(async () => {
     if (!user) {
@@ -142,9 +212,7 @@ export function CartDrawer({
     if (open) {
       apiFetch<EscrowAccountsConfig>('/api/escrow/accounts')
         .then((cfg) => setEscrowAccounts(cfg))
-        .catch(() => {
-          // keep default escrow numbers
-        });
+        .catch(() => {});
     }
     if (open && user) {
       loadAddresses();
@@ -162,6 +230,23 @@ export function CartDrawer({
   const codDisallowed = hasThirdPartySelected || estimate?.cod_allowed === false;
   const codOnlyBlocked = hasCodOnlySelected || !!estimate?.cod_only_required;
   const hasPaymentConflict = (codDisallowed && codOnlyBlocked) || !!estimate?.cod_conflict;
+
+  const clientSubtotal = useMemo(
+    () =>
+      Math.round(
+        selectedItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) * 100
+      ) / 100,
+    [selectedItems]
+  );
+
+  const quickPicks = useMemo(() => {
+    const inBagIds = new Set(items.map((i) => i.product_id));
+    return products
+      .filter((p) => p.is_active && p.stock_qty >= Math.max(1, p.moq || 1))
+      .filter((p) => !user || p.seller_id !== user.id)
+      .filter((p) => !inBagIds.has(p.id))
+      .slice(0, 3);
+  }, [products, items, user]);
 
   useEffect(() => {
     if (codDisallowed && !codOnlyBlocked && paymentMethod === 'COD') {
@@ -185,7 +270,23 @@ export function CartDrawer({
       .catch(() => setEstimate(null));
   }, [open, user, selectedAddressId, selectedIds, items]);
 
-  if (!open) return null;
+  const jumpToStep = (step: CheckoutStep) => {
+    setActiveStep(step);
+    setOpenSections((prev) => ({ ...prev, [step]: true }));
+    const refMap: Record<CheckoutStep, React.RefObject<HTMLDivElement | null>> = {
+      items: itemsSectionRef,
+      delivery: deliverySectionRef,
+      payment: paymentSectionRef,
+    };
+    requestAnimationFrame(() => {
+      refMap[step].current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const toggleSection = (step: CheckoutStep) => {
+    setOpenSections((prev) => ({ ...prev, [step]: !prev[step] }));
+    setActiveStep(step);
+  };
 
   const toggleSelect = (cartId: number) => {
     setSelectedIds((prev) =>
@@ -195,6 +296,7 @@ export function CartDrawer({
 
   const updateQty = async (cartId: number, qty: number) => {
     if (qty < 1) return;
+    setUpdatingCartId(cartId);
     try {
       await apiFetch('/api/cart/update', {
         method: 'PUT',
@@ -203,6 +305,32 @@ export function CartDrawer({
       await onRefreshCart();
     } catch (err) {
       onToast((err as Error).message, 'err');
+      const existing = items.find((i) => i.cart_id === cartId);
+      if (existing) {
+        setQtyDrafts((prev) => ({ ...prev, [cartId]: String(existing.quantity) }));
+      }
+    } finally {
+      setUpdatingCartId(null);
+    }
+  };
+
+  const commitDraftQty = (item: CartItem) => {
+    const raw = qtyDrafts[item.cart_id];
+    const parsed = Math.floor(Number(raw));
+    const moq = Math.max(1, item.moq || 1);
+    const maxStock = Math.max(moq, item.stock_qty);
+    if (!Number.isFinite(parsed) || parsed < moq) {
+      setQtyDrafts((prev) => ({ ...prev, [item.cart_id]: String(item.quantity) }));
+      if (Number.isFinite(parsed) && parsed < moq) {
+        onToast(`Minimum order quantity is ${moq} ${item.unit_label || 'piece'}(s)`, 'err');
+      }
+      return;
+    }
+    const clamped = Math.min(maxStock, parsed);
+    if (clamped !== item.quantity) {
+      void updateQty(item.cart_id, clamped);
+    } else {
+      setQtyDrafts((prev) => ({ ...prev, [item.cart_id]: String(item.quantity) }));
     }
   };
 
@@ -211,6 +339,19 @@ export function CartDrawer({
       await apiFetch(`/api/cart/${cartId}`, { method: 'DELETE' });
       await onRefreshCart();
       onToast('Removed from bag');
+    } catch (err) {
+      onToast((err as Error).message, 'err');
+    }
+  };
+
+  const saveItemForLater = async (item: CartItem) => {
+    try {
+      if (onToggleWishlist) {
+        await onToggleWishlist(item.product_id);
+      }
+      await apiFetch(`/api/cart/${item.cart_id}`, { method: 'DELETE' });
+      await onRefreshCart();
+      onToast('Saved to wishlist & removed from bag');
     } catch (err) {
       onToast((err as Error).message, 'err');
     }
@@ -244,6 +385,7 @@ export function CartDrawer({
       setNewStreet('');
       setNewLandmark('');
       onToast('Delivery address saved');
+      jumpToStep('payment');
     } catch (err) {
       onToast((err as Error).message, 'err');
     }
@@ -252,10 +394,12 @@ export function CartDrawer({
   const handleCheckout = async () => {
     if (!selectedAddressId) {
       onToast('Select or add a delivery address', 'err');
+      jumpToStep('delivery');
       return;
     }
     if (selectedIds.length === 0) {
       onToast('Select at least one item to order', 'err');
+      jumpToStep('items');
       return;
     }
     if (hasPaymentConflict) {
@@ -263,24 +407,32 @@ export function CartDrawer({
         'Admin COD-Only items cannot be combined with third-party shop items. Uncheck one to proceed.',
         'err'
       );
+      jumpToStep('items');
       return;
     }
     if (codDisallowed && paymentMethod === 'COD') {
       onToast('Third-party shop orders require upfront Telebirr or CBE payment.', 'err');
+      jumpToStep('payment');
       return;
     }
     if (codOnlyBlocked && paymentMethod !== 'COD') {
       onToast('One or more selected items require Cash on Delivery (COD).', 'err');
+      jumpToStep('payment');
       return;
     }
-    if ((paymentMethod === 'Telebirr' || paymentMethod === 'CBE')) {
+    if (paymentMethod === 'Telebirr' || paymentMethod === 'CBE') {
       const trimmedRef = paymentRef.trim();
       if (!trimmedRef) {
         onToast(`Enter your ${paymentMethod} transaction reference`, 'err');
+        jumpToStep('payment');
         return;
       }
       if (!/^[A-Za-z0-9._-]{4,64}$/.test(trimmedRef)) {
-        onToast('Transaction reference must be 4–64 letters, numbers, dots, underscores, or hyphens.', 'err');
+        onToast(
+          'Transaction reference must be 4–64 letters, numbers, dots, underscores, or hyphens.',
+          'err'
+        );
+        jumpToStep('payment');
         return;
       }
     }
@@ -316,443 +468,918 @@ export function CartDrawer({
     }
   };
 
+  const itemsReady = selectedIds.length > 0 && !hasPaymentConflict;
+  const deliveryReady = Boolean(selectedAddressId);
+  const paymentReady =
+    !hasPaymentConflict &&
+    (paymentMethod === 'COD'
+      ? !codDisallowed
+      : !codOnlyBlocked && /^[A-Za-z0-9._-]{4,64}$/.test(paymentRef.trim()));
+
+  const displayedItemsTotal = estimate ? estimate.total_items : clientSubtotal;
+  const displayedDelivery = estimate ? estimate.total_delivery : null;
+  const displayedGrandTotal = estimate ? estimate.grand_total : clientSubtotal;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]">
-      <div className="w-full max-w-xl bg-white h-full flex flex-col border-l border-neutral-200 shadow-2xl">
+    <div
+      className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 ${
+        open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+      }`}
+      aria-hidden={!open}
+    >
+      {/* Backdrop */}
+      <div
+        onClick={onClose}
+        className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+      />
+
+      {/* Slide-over Drawer */}
+      <div
+        className={`relative w-full max-w-xl bg-white h-full flex flex-col border-l border-neutral-200 shadow-2xl transform transition-transform duration-200 ease-out ${
+          open ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-lg font-bold text-neutral-900">
-              {t('cart.title')}
+        <div className="px-5 sm:px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-3 bg-white">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-neutral-900 flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 text-[#EA580C] shrink-0" />
+              <span className="truncate">{t('cart.title')}</span>
             </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
+            <p className="text-xs text-neutral-500 mt-0.5 truncate">
               {t('cart.subtitle')}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+            aria-label="Close shopping bag"
+            className="p-2 min-w-[40px] min-h-[40px] rounded-lg text-neutral-500 hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+        {/* Interactive 3-Step Quick-Roll Navigation */}
+        {user && items.length > 0 && (
+          <div className="px-5 sm:px-6 py-2.5 bg-[#F8FAFC] border-b border-neutral-200 flex items-center gap-1.5 overflow-x-auto">
+            {(
+              [
+                {
+                  key: 'items' as const,
+                  num: '1',
+                  label: `Items (${selectedIds.length})`,
+                  done: itemsReady,
+                  icon: ShoppingBag,
+                },
+                {
+                  key: 'delivery' as const,
+                  num: '2',
+                  label: selectedAddress ? selectedAddress.city : 'Delivery',
+                  done: deliveryReady,
+                  icon: Truck,
+                },
+                {
+                  key: 'payment' as const,
+                  num: '3',
+                  label: paymentMethod,
+                  done: paymentReady,
+                  icon: CreditCard,
+                },
+              ] as const
+            ).map((step, idx) => {
+              const isCurrent = activeStep === step.key;
+              const StepIcon = step.icon;
+              return (
+                <div key={step.key} className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => jumpToStep(step.key)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      isCurrent
+                        ? 'bg-[#0F172A] text-white'
+                        : step.done
+                        ? 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] hover:bg-[#FFEDD5]'
+                        : 'bg-white text-neutral-600 border border-neutral-200 hover:border-neutral-300'
+                    }`}
+                  >
+                    {step.done && !isCurrent ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
+                    ) : (
+                      <StepIcon className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {step.num}. {step.label}
+                    </span>
+                  </button>
+                  {idx < 2 && <ChevronRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Body (Smooth Scrollable) */}
+        <div className="flex-1 overflow-y-auto scroll-smooth px-5 sm:px-6 py-5 space-y-5">
           {!user ? (
-            <div className="border border-neutral-200 rounded-xl p-8 text-center space-y-3">
-              <p className="text-sm font-semibold text-neutral-900">
-                {t('cart.signInTitle')}
-              </p>
-              <p className="text-xs text-neutral-500">
-                Sign in or create an account with your phone/email and password to save addresses and place orders.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAccount();
-                }}
-                className="px-5 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
-              >
-                {t('store.signInRegister')}
-              </button>
+            <div className="space-y-5">
+              <div className="border border-neutral-200 rounded-xl p-7 text-center space-y-3 bg-[#F8FAFC]">
+                <ShoppingBag className="w-9 h-9 text-[#EA580C] mx-auto" />
+                <p className="text-sm font-semibold text-neutral-900">
+                  {t('cart.signInTitle')}
+                </p>
+                <p className="text-xs text-neutral-500">
+                  Sign in or create an account with your phone/email and password to save addresses and place orders.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAccount();
+                  }}
+                  className="px-5 py-2.5 min-h-[40px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
+                >
+                  {t('store.signInRegister')}
+                </button>
+              </div>
             </div>
           ) : items.length === 0 ? (
-            <div className="border border-neutral-200 rounded-xl py-16 text-center">
-              <p className="text-sm font-semibold text-neutral-800">{t('cart.emptyTitle')}</p>
-              <p className="text-xs text-neutral-500 mt-1">
-                {t('cart.emptySubtitle')}
-              </p>
+            <div className="space-y-5">
+              <div className="border border-neutral-200 rounded-xl py-10 px-6 text-center bg-[#F8FAFC] space-y-2">
+                <ShoppingBag className="w-9 h-9 text-neutral-400 mx-auto" />
+                <p className="text-sm font-semibold text-neutral-800">{t('cart.emptyTitle')}</p>
+                <p className="text-xs text-neutral-500">
+                  {t('cart.emptySubtitle')}
+                </p>
+              </div>
+
+              {quickPicks.length > 0 && onAddToCart && (
+                <div className="space-y-3">
+                  <div className="text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <span>Quick-Add Ready-to-Ship Picks</span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {quickPicks.map((p) => {
+                      const moq = Math.max(1, p.moq || 1);
+                      const unitLabel = p.unit_label || 'piece';
+                      return (
+                        <div
+                          key={p.id}
+                          className="p-3 rounded-xl border border-neutral-200 bg-white flex items-center gap-3"
+                        >
+                          <img
+                            src={p.main_image}
+                            alt={p.name_en}
+                            referrerPolicy="no-referrer"
+                            className="w-12 h-12 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-semibold text-neutral-900 truncate">
+                              {getProductName(p)}
+                            </div>
+                            <div className="text-[11px] text-neutral-500 font-mono tabular-nums mt-0.5">
+                              {formatETB(p.base_price)} / {unitLabel} · MOQ {moq}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={addingRecId === p.id}
+                            onClick={async () => {
+                              setAddingRecId(p.id);
+                              try {
+                                await onAddToCart(p.id, moq);
+                              } finally {
+                                setAddingRecId(null);
+                              }
+                            }}
+                            className="px-3 py-2 min-h-[38px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                          >
+                            {addingRecId === p.id ? 'Adding...' : `+ Add ${moq}`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <>
-              {/* Cart Items */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-semibold text-neutral-500">
-                  <span>{t('cart.selectedItems', { selected: selectedIds.length, total: items.length })}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedIds(
-                        selectedIds.length === items.length ? [] : items.map((i) => i.cart_id)
-                      )
-                    }
-                    className="text-[#0A6640] hover:underline cursor-pointer"
-                  >
-                    {selectedIds.length === items.length ? t('cart.deselectAll') : t('cart.selectAll')}
-                  </button>
-                </div>
+              {/* STEP 1: BAG ITEMS */}
+              <div
+                ref={itemsSectionRef}
+                className="border border-neutral-200 rounded-xl overflow-hidden bg-white scroll-mt-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSection('items')}
+                  className="w-full px-4 py-3 bg-neutral-50/80 border-b border-neutral-200 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-neutral-100/70 transition-colors"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
+                    <span className="w-5 h-5 rounded-md bg-[#0F172A] text-white inline-flex items-center justify-center text-[11px] font-mono">
+                      1
+                    </span>
+                    <span>{t('cart.selectedItems', { selected: selectedIds.length, total: items.length })}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-xs font-bold text-[#C2410C] tabular-nums">
+                      {formatETB(clientSubtotal)}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-neutral-500 transition-transform duration-200 ${
+                        openSections.items ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
 
-                <div className="divide-y divide-neutral-200 border border-neutral-200 rounded-xl overflow-hidden">
-                  {items.map((item) => {
-                    const estItem = estimate?.breakdown.find((b) => b.cart_id === item.cart_id);
-                    const checked = selectedIds.includes(item.cart_id);
-                    const moq = Math.max(1, item.moq || 1);
-                    const unitLabel = item.unit_label || 'piece';
-                    const atMoqFloor = item.quantity <= moq;
-                    return (
-                      <div key={item.cart_id} className="p-4 flex gap-3.5 items-start bg-white">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSelect(item.cart_id)}
-                          className="mt-1.5 w-4 h-4 accent-[#0A6640] cursor-pointer"
-                        />
-                        <img
-                          src={item.main_image}
-                          alt={item.name_en}
-                          referrerPolicy="no-referrer"
-                          className="w-16 h-16 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-semibold text-neutral-900 truncate">
-                                {getProductName(item)}
-                              </h4>
-                              {item.rfq_quote_id && (
-                                <span className="inline-block mt-0.5 text-[10px] font-semibold text-[#0A6640]">
-                                  Negotiated RFQ Quote · {formatETB(item.unit_price)}/{unitLabel}
+                {openSections.items && (
+                  <div>
+                    <div className="px-4 py-2 bg-white border-b border-neutral-100 flex items-center justify-between text-xs">
+                      <span className="text-neutral-500">
+                        Check items to include in this order
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedIds(
+                            selectedIds.length === items.length ? [] : items.map((i) => i.cart_id)
+                          )
+                        }
+                        className="font-semibold text-[#C2410C] hover:underline cursor-pointer"
+                      >
+                        {selectedIds.length === items.length ? t('cart.deselectAll') : t('cart.selectAll')}
+                      </button>
+                    </div>
+
+                    <div className="divide-y divide-neutral-200">
+                      {items.map((item) => {
+                        const estItem = estimate?.breakdown.find((b) => b.cart_id === item.cart_id);
+                        const checked = selectedIds.includes(item.cart_id);
+                        const moq = Math.max(1, item.moq || 1);
+                        const unitLabel = item.unit_label || 'piece';
+                        const atMoqFloor = item.quantity <= moq;
+                        const atStockCap = item.quantity >= item.stock_qty;
+                        const isBusy = updatingCartId === item.cart_id;
+
+                        // Find next bulk discount tier from full product catalog
+                        const catalogProd = products.find((p) => p.id === item.product_id);
+                        const nextDiscountTier = !item.rfq_quote_id && catalogProd?.discounts?.length
+                          ? [...catalogProd.discounts]
+                              .filter(
+                                (d) =>
+                                  d.min_qty > item.quantity &&
+                                  d.min_qty <= item.stock_qty &&
+                                  d.discount_percent > item.discount_percent
+                              )
+                              .sort((a, b) => a.min_qty - b.min_qty)[0]
+                          : undefined;
+
+                        return (
+                          <div
+                            key={item.cart_id}
+                            className={`p-4 flex gap-3 items-start transition-colors ${
+                              checked ? 'bg-white' : 'bg-neutral-50/70 opacity-75'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSelect(item.cart_id)}
+                              aria-label={`Select ${item.name_en}`}
+                              className="mt-1.5 w-4 h-4 accent-[#EA580C] cursor-pointer shrink-0"
+                            />
+                            {item.main_image ? (
+                              <img
+                                src={item.main_image}
+                                alt={item.name_en}
+                                referrerPolicy="no-referrer"
+                                className="w-16 h-16 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-16 h-16 rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0">
+                                <Package className="w-5 h-5 text-neutral-400" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <h4 className="text-sm font-semibold text-neutral-900 truncate">
+                                    {getProductName(item)}
+                                  </h4>
+                                  {item.rfq_quote_id && (
+                                    <span className="inline-block mt-0.5 text-[10px] font-semibold text-[#C2410C]">
+                                      Negotiated RFQ Quote · {formatETB(item.unit_price)}/{unitLabel}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {onToggleWishlist && (
+                                    <button
+                                      type="button"
+                                      onClick={() => saveItemForLater(item)}
+                                      className="p-1.5 rounded-md text-neutral-400 hover:text-[#EA580C] hover:bg-[#FFF7ED] cursor-pointer"
+                                      title="Save for later"
+                                      aria-label="Save item for later"
+                                    >
+                                      <Heart className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeItem(item.cart_id)}
+                                    className="p-1.5 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                    aria-label="Remove item"
+                                    title="Remove item"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                <span>{item.seller_role === 'admin' ? 'Platform Fleet' : 'Verified Supplier Fleet'}</span>
+                                <span>·</span>
+                                <span>
+                                  MOQ {moq} {unitLabel}
                                 </span>
+                                <span>·</span>
+                                <span>
+                                  {estItem
+                                    ? estItem.delivery_fee === 0
+                                      ? 'Free delivery'
+                                      : `+ ${formatETB(estItem.delivery_fee)} delivery`
+                                    : item.delivery_type}
+                                </span>
+                                {item.discount_percent > 0 && !item.rfq_quote_id && (
+                                  <>
+                                    <span>·</span>
+                                    <span className="text-[#C2410C] font-semibold">
+                                      {item.discount_percent}% bulk off
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+
+                              {/* Interactive Quantity Stepper + Direct Input + Quick +5 */}
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center border border-neutral-200 rounded-lg bg-white overflow-hidden">
+                                    <button
+                                      type="button"
+                                      disabled={atMoqFloor || isBusy}
+                                      title={
+                                        atMoqFloor
+                                          ? `Minimum order quantity is ${moq} ${unitLabel}`
+                                          : 'Decrease quantity'
+                                      }
+                                      onClick={() => updateQty(item.cart_id, item.quantity - 1)}
+                                      className="px-2.5 py-1.5 text-xs font-semibold hover:bg-neutral-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="number"
+                                      min={moq}
+                                      max={item.stock_qty}
+                                      value={qtyDrafts[item.cart_id] ?? String(item.quantity)}
+                                      onChange={(e) =>
+                                        setQtyDrafts((prev) => ({
+                                          ...prev,
+                                          [item.cart_id]: e.target.value,
+                                        }))
+                                      }
+                                      onBlur={() => commitDraftQty(item)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.currentTarget.blur();
+                                        }
+                                      }}
+                                      aria-label={`Quantity for ${item.name_en}`}
+                                      className="w-12 text-center font-mono text-xs font-semibold tabular-nums py-1 border-x border-neutral-200 focus:outline-none focus:bg-[#FFF7ED]"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={atStockCap || isBusy}
+                                      onClick={() => updateQty(item.cart_id, item.quantity + 1)}
+                                      className="px-2.5 py-1.5 text-xs font-semibold hover:bg-neutral-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+
+                                  {item.stock_qty - item.quantity >= 5 && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => updateQty(item.cart_id, item.quantity + 5)}
+                                      className="px-2 py-1.5 rounded-lg border border-neutral-200 text-[11px] font-mono font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer disabled:opacity-40"
+                                      title="Add 5 units"
+                                    >
+                                      +5
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="text-right">
+                                  <div className="font-mono text-sm font-bold text-neutral-900 tabular-nums">
+                                    {formatETB(item.unit_price * item.quantity)}
+                                  </div>
+                                  <div className="font-mono text-[10px] text-neutral-500 tabular-nums">
+                                    {formatETB(item.unit_price)}/{unitLabel}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Interactive Bulk Quantity Tiers inside Ordering Box */}
+                              {!item.rfq_quote_id && catalogProd && catalogProd.discounts.length > 0 && (
+                                <div className="mt-2.5 space-y-1.5">
+                                  <div className="text-[11px] font-semibold text-neutral-600">
+                                    Bulk Quantity Tiers
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {catalogProd.discounts.map((d, idx) => {
+                                      const isTierActive =
+                                        item.quantity >= d.min_qty &&
+                                        (d.max_qty == null || item.quantity <= d.max_qty);
+                                      const targetQty = Math.max(moq, d.min_qty);
+                                      const unavailable = targetQty > item.stock_qty;
+                                      return (
+                                        <button
+                                          key={idx}
+                                          type="button"
+                                          disabled={isBusy || unavailable}
+                                          onClick={() => updateQty(item.cart_id, targetQty)}
+                                          className={`px-2 py-1 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                            isTierActive
+                                              ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] font-bold'
+                                              : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C]'
+                                          }`}
+                                        >
+                                          {d.min_qty}
+                                          {d.max_qty ? `–${d.max_qty}` : '+'} · {d.discount_percent}% off
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                  {nextDiscountTier && (
+                                    <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px]">
+                                      <span className="text-neutral-700">
+                                        Add{' '}
+                                        <strong className="font-mono text-[#C2410C]">
+                                          {nextDiscountTier.min_qty - item.quantity}
+                                        </strong>{' '}
+                                        more for{' '}
+                                        <strong className="text-[#C2410C]">
+                                          {nextDiscountTier.discount_percent}% off
+                                        </strong>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => updateQty(item.cart_id, nextDiscountTier.min_qty)}
+                                        className="px-2 py-0.5 rounded bg-[#EA580C] text-white font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0"
+                                      >
+                                        Apply ({nextDiscountTier.min_qty})
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => removeItem(item.cart_id)}
-                              className="text-neutral-400 hover:text-red-600 cursor-pointer shrink-0"
-                              aria-label="Remove item"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
                           </div>
-
-                          <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                            <span>{item.seller_role === 'admin' ? 'Platform Fleet' : 'Verified Supplier Fleet'}</span>
-                            <span>·</span>
-                            <span>
-                              MOQ {moq} {unitLabel}
-                            </span>
-                            <span>·</span>
-                            <span>
-                              {estItem
-                                ? estItem.delivery_fee === 0
-                                  ? 'Free delivery'
-                                  : `+ ${formatETB(estItem.delivery_fee)} delivery`
-                                : item.delivery_type}
-                            </span>
-                            {item.discount_percent > 0 && !item.rfq_quote_id && (
-                              <>
-                                <span>·</span>
-                                <span className="text-[#0A6640] font-semibold">
-                                  {item.discount_percent}% bulk off
-                                </span>
-                              </>
-                            )}
-                          </div>
-
-                          <div className="mt-3 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <div className="flex items-center border border-neutral-200 rounded-lg">
-                                <button
-                                  type="button"
-                                  disabled={atMoqFloor}
-                                  title={
-                                    atMoqFloor
-                                      ? `Minimum order quantity is ${moq} ${unitLabel}`
-                                      : 'Decrease quantity'
-                                  }
-                                  onClick={() => updateQty(item.cart_id, item.quantity - 1)}
-                                  className="px-2.5 py-1 text-xs font-semibold hover:bg-neutral-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                                >
-                                  −
-                                </button>
-                                <span className="px-2.5 font-mono text-xs font-semibold tabular-nums">
-                                  {item.quantity}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => updateQty(item.cart_id, item.quantity + 1)}
-                                  className="px-2.5 py-1 text-xs font-semibold hover:bg-neutral-100 cursor-pointer"
-                                >
-                                  +
-                                </button>
-                              </div>
-                              <span className="text-[11px] text-neutral-500">
-                                {unitLabel}{item.quantity > 1 ? 's' : ''}
-                              </span>
-                            </div>
-                            <div className="text-right">
-                              <div className="font-mono text-sm font-bold text-neutral-900 tabular-nums">
-                                {formatETB(item.unit_price * item.quantity)}
-                              </div>
-                              <div className="font-mono text-[10px] text-neutral-500 tabular-nums">
-                                {formatETB(item.unit_price)}/{unitLabel}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Delivery Address */}
-              <div className="border border-neutral-200 rounded-xl p-4 space-y-3 bg-neutral-50/50">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-neutral-700">
-                    <MapPin className="w-4 h-4 text-[#0A6640]" />
-                    <span>{t('cart.deliveryDestination')}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddAddress((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A6640] hover:underline cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    {showAddAddress ? t('cart.cancel') : t('cart.addAddress')}
-                  </button>
-                </div>
-
-                {!showAddAddress ? (
-                  addresses.length === 0 ? (
-                    <p className="text-xs text-neutral-500">
-                      No saved addresses yet. Click &ldquo;Add Address&rdquo; above.
-                    </p>
-                  ) : (
-                    <select
-                      value={selectedAddressId}
-                      onChange={(e) => setSelectedAddressId(Number(e.target.value))}
-                      className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
-                    >
-                      {addresses.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.label}: {a.city}
-                          {a.subcity_region ? ` (${a.subcity_region})` : ''} — {a.specific_address}
-                        </option>
-                      ))}
-                    </select>
-                  )
-                ) : (
-                  <div className="space-y-3 pt-1">
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        value={newLabel}
-                        onChange={(e) => setNewLabel(e.target.value)}
-                        placeholder="Label (Home, Office)"
-                        className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
-                      />
-                      <select
-                        value={newZone}
-                        onChange={(e) =>
-                          setNewZone(e.target.value as 'addis_ababa' | 'outside_addis')
-                        }
-                        className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
-                      >
-                        <option value="addis_ababa">Inside Addis Ababa</option>
-                        <option value="outside_addis">Outside Addis (Regional)</option>
-                      </select>
+                        );
+                      })}
                     </div>
 
-                    {newZone === 'addis_ababa' ? (
-                      <select
-                        value={newSubcity}
-                        onChange={(e) => setNewSubcity(e.target.value)}
-                        className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
+                    <div className="px-4 py-2.5 bg-neutral-50 border-t border-neutral-100 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => jumpToStep('delivery')}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
                       >
-                        {ADDIS_SUBCITIES.map((s) => (
-                          <option key={s} value={s}>
-                            {s} Subcity
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <select
-                        value={newCity}
-                        onChange={(e) => setNewCity(e.target.value)}
-                        className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
-                      >
-                        {REGIONAL_CITIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        value={newFullName}
-                        onChange={(e) => setNewFullName(e.target.value)}
-                        placeholder="Recipient Name"
-                        className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
-                      />
-                      <input
-                        value={newPhone}
-                        onChange={(e) => setNewPhone(e.target.value)}
-                        placeholder="09xxxxxxxx"
-                        className="px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white"
-                      />
+                        <span>Continue to Delivery</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-
-                    <input
-                      value={newStreet}
-                      onChange={(e) => setNewStreet(e.target.value)}
-                      placeholder="Street, building, floor, or Kebele"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
-                    />
-                    <input
-                      value={newLandmark}
-                      onChange={(e) => setNewLandmark(e.target.value)}
-                      placeholder="Nearby landmark (optional)"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveAddress}
-                      className="w-full py-2 rounded-lg bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
-                    >
-                      Save Address
-                    </button>
                   </div>
                 )}
               </div>
 
-              {/* Payment Method */}
-              <div className="border border-neutral-200 rounded-xl p-4 space-y-3">
-                <div className="text-xs font-semibold text-neutral-700">{t('cart.paymentMethod')}</div>
-
-                {hasPaymentConflict ? (
-                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
-                    <span>
-                      Checkout conflict: Admin COD-Only items require Cash on Delivery, while third-party shop items require upfront Telebirr or CBE payment. Uncheck one group above to place separate orders.
+              {/* STEP 2: DELIVERY ADDRESS */}
+              <div
+                ref={deliverySectionRef}
+                className="border border-neutral-200 rounded-xl overflow-hidden bg-white scroll-mt-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSection('delivery')}
+                  className="w-full px-4 py-3 bg-neutral-50/80 border-b border-neutral-200 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-neutral-100/70 transition-colors"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-900 min-w-0">
+                    <span className="w-5 h-5 rounded-md bg-[#0F172A] text-white inline-flex items-center justify-center text-[11px] font-mono shrink-0">
+                      2
                     </span>
+                    <span className="truncate">{t('cart.deliveryDestination')}</span>
                   </div>
-                ) : codOnlyBlocked ? (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                    <span>
-                      One or more selected Admin Flagship items are Cash on Delivery (COD) only. Digital transfers are disabled for this order.
-                    </span>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {selectedAddress && (
+                      <span className="text-xs font-medium text-neutral-600 truncate max-w-[160px]">
+                        {selectedAddress.subcity_region && selectedAddress.subcity_region !== 'Regional'
+                          ? selectedAddress.subcity_region
+                          : selectedAddress.city}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-4 h-4 text-neutral-500 transition-transform duration-200 ${
+                        openSections.delivery ? 'rotate-180' : ''
+                      }`}
+                    />
                   </div>
-                ) : codDisallowed ? (
-                  <div className="p-3 rounded-lg bg-[#F3FAF6] border border-[#B7E1CD] text-xs text-[#0A6640] flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#0A6640]" />
-                    <span>
-                      <strong>iSaw market Trade Assurance:</strong> Verified supplier wholesale orders use upfront Telebirr or CBE escrow until your 6-character delivery handoff code is verified. Cash on Delivery is available only for Flagship listings.
-                    </span>
-                  </div>
-                ) : null}
+                </button>
 
-                <div className="grid grid-cols-3 gap-2">
-                  {(['COD', 'Telebirr', 'CBE'] as const).map((method) => {
-                    const disabled =
-                      hasPaymentConflict ||
-                      (method === 'COD' ? codDisallowed : codOnlyBlocked);
-                    const active = !hasPaymentConflict && paymentMethod === method;
-                    return (
-                      <button
-                        key={method}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => setPaymentMethod(method)}
-                        className={`py-2.5 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                          active
-                            ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
-                            : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
-                        }`}
-                      >
-                        {method === 'COD' ? t('cart.cashOnDelivery') : method}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {paymentMethod === 'COD' && !codDisallowed && !hasPaymentConflict ? (
-                  <p className="text-xs text-neutral-500 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0A6640]" />
-                    Admin Flagship COD orders bypass transfer verification and enter agent dispatch immediately.
-                  </p>
-                ) : (
-                  <div className="space-y-3 pt-2 border-t border-neutral-100">
-                    <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 flex items-center justify-between gap-2">
-                      {paymentMethod === 'CBE' ? (
-                        <div>
-                          Transfer exact total to{' '}
-                          <strong className="font-mono text-neutral-900">
-                            CBE {escrowAccounts.cbe_account}
-                          </strong>{' '}
-                          <span className="text-neutral-500">({escrowAccounts.cbe_name})</span> and enter your FT reference below.
-                        </div>
-                      ) : (
-                        <div>
-                          Send via Telebirr to{' '}
-                          <strong className="font-mono text-neutral-900">
-                            {escrowAccounts.telebirr_number}
-                          </strong>{' '}
-                          <span className="text-neutral-500">({escrowAccounts.telebirr_name})</span> and paste your transaction reference below.
-                        </div>
-                      )}
+                {openSections.delivery && (
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-neutral-500 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#C2410C]" />
+                        {addresses.length > 0 ? 'Tap a destination to recalculate fleet fee' : 'Add a delivery destination'}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          const acct =
-                            paymentMethod === 'CBE'
-                              ? escrowAccounts.cbe_account
-                              : escrowAccounts.telebirr_number;
-                          navigator.clipboard?.writeText(acct);
-                          onToast(`Copied ${paymentMethod} escrow account (${acct})`);
-                        }}
-                        className="p-1.5 rounded border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer shrink-0"
-                        title="Copy escrow account"
+                        onClick={() => setShowAddAddress((v) => !v)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Plus className="w-3.5 h-3.5" />
+                        {showAddAddress ? t('cart.cancel') : t('cart.addAddress')}
                       </button>
                     </div>
-                    <input
-                      value={paymentRef}
-                      onChange={(e) => setPaymentRef(e.target.value)}
-                      placeholder={
-                        paymentMethod === 'CBE' ? 'Transaction ID (e.g. FT26050D5LKK)' : 'Telebirr Ref ID'
-                      }
-                      className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+
+                    {!showAddAddress ? (
+                      addresses.length === 0 ? (
+                        <div className="p-4 rounded-lg border border-dashed border-neutral-300 text-center space-y-2">
+                          <p className="text-xs text-neutral-600">
+                            No saved delivery addresses yet.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddAddress(true)}
+                            className="px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
+                          >
+                            + Add Delivery Address
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                          {addresses.map((a) => {
+                            const active = selectedAddressId === a.id;
+                            return (
+                              <button
+                                key={a.id}
+                                type="button"
+                                onClick={() => setSelectedAddressId(a.id)}
+                                className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+                                  active
+                                    ? 'border-[#EA580C] bg-[#FFF7ED]/70'
+                                    : 'border-neutral-200 bg-white hover:border-neutral-300'
+                                }`}
+                              >
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
+                                    <span>{a.label}</span>
+                                    <span className="font-normal text-neutral-400">·</span>
+                                    <span className="font-medium text-neutral-700 truncate">
+                                      {a.full_name}
+                                    </span>
+                                  </div>
+                                  <div className="text-xs text-neutral-600">
+                                    {a.city}
+                                    {a.subcity_region ? ` (${a.subcity_region})` : ''} — {a.specific_address}
+                                  </div>
+                                  <div className="text-[11px] font-mono text-neutral-500">
+                                    {a.phone_number}
+                                    {a.landmark ? ` · Near ${a.landmark}` : ''}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`w-4 h-4 rounded-full border-2 mt-0.5 shrink-0 flex items-center justify-center ${
+                                    active ? 'border-[#EA580C] bg-[#EA580C]' : 'border-neutral-300'
+                                  }`}
+                                >
+                                  {active && <Check className="w-2.5 h-2.5 text-white" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )
+                    ) : (
+                      <div className="space-y-3 pt-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            value={newLabel}
+                            onChange={(e) => setNewLabel(e.target.value)}
+                            placeholder="Label (Home, Office)"
+                            className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                          />
+                          <select
+                            value={newZone}
+                            onChange={(e) =>
+                              setNewZone(e.target.value as 'addis_ababa' | 'outside_addis')
+                            }
+                            className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                          >
+                            <option value="addis_ababa">Inside Addis Ababa</option>
+                            <option value="outside_addis">Outside Addis (Regional)</option>
+                          </select>
+                        </div>
+
+                        {newZone === 'addis_ababa' ? (
+                          <select
+                            value={newSubcity}
+                            onChange={(e) => setNewSubcity(e.target.value)}
+                            className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                          >
+                            {ADDIS_SUBCITIES.map((s) => (
+                              <option key={s} value={s}>
+                                {s} Subcity
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <select
+                            value={newCity}
+                            onChange={(e) => setNewCity(e.target.value)}
+                            className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                          >
+                            {REGIONAL_CITIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            value={newFullName}
+                            onChange={(e) => setNewFullName(e.target.value)}
+                            placeholder="Recipient Name"
+                            className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                          />
+                          <input
+                            value={newPhone}
+                            onChange={(e) => setNewPhone(e.target.value)}
+                            placeholder="09xxxxxxxx"
+                            className="px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                          />
+                        </div>
+
+                        <input
+                          value={newStreet}
+                          onChange={(e) => setNewStreet(e.target.value)}
+                          placeholder="Street, building, floor, or Kebele"
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                        />
+                        <input
+                          value={newLandmark}
+                          onChange={(e) => setNewLandmark(e.target.value)}
+                          placeholder="Nearby landmark (optional)"
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSaveAddress}
+                          className="w-full py-2.5 rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+                        >
+                          Save &amp; Use Address
+                        </button>
+                      </div>
+                    )}
+
+                    {selectedAddressId && !showAddAddress && (
+                      <div className="pt-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => jumpToStep('payment')}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
+                        >
+                          <span>Continue to Payment</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* STEP 3: PAYMENT METHOD */}
+              <div
+                ref={paymentSectionRef}
+                className="border border-neutral-200 rounded-xl overflow-hidden bg-white scroll-mt-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSection('payment')}
+                  className="w-full px-4 py-3 bg-neutral-50/80 border-b border-neutral-200 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-neutral-100/70 transition-colors"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
+                    <span className="w-5 h-5 rounded-md bg-[#0F172A] text-white inline-flex items-center justify-center text-[11px] font-mono">
+                      3
+                    </span>
+                    <span>{t('cart.paymentMethod')}</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-xs font-semibold text-[#C2410C]">
+                      {paymentMethod}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-neutral-500 transition-transform duration-200 ${
+                        openSections.payment ? 'rotate-180' : ''
+                      }`}
                     />
-                    <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-neutral-300 text-xs text-neutral-600 cursor-pointer hover:border-[#0A6640]">
-                      <Upload className="w-4 h-4 text-neutral-500" />
-                      <span className="truncate">
-                        {proofFile ? proofFile.name : t('cart.uploadReceipt')}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0] || null;
-                          if (!file) {
-                            setProofFile(null);
-                            return;
+                  </div>
+                </button>
+
+                {openSections.payment && (
+                  <div className="p-4 space-y-3">
+                    {hasPaymentConflict ? (
+                      <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
+                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
+                        <span>
+                          Checkout conflict: Admin COD-Only items require Cash on Delivery, while third-party shop items require upfront Telebirr or CBE payment. Uncheck one group above to place separate orders.
+                        </span>
+                      </div>
+                    ) : codOnlyBlocked ? (
+                      <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                        <span>
+                          One or more selected Admin Flagship items are Cash on Delivery (COD) only. Digital transfers are disabled for this order.
+                        </span>
+                      </div>
+                    ) : codDisallowed ? (
+                      <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#C2410C] flex items-start gap-2">
+                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#C2410C]" />
+                        <span>
+                          <strong>iSaw market Trade Assurance:</strong> Verified supplier wholesale orders use upfront Telebirr or CBE escrow until your 6-character delivery handoff code is verified. Cash on Delivery is available only for Flagship listings.
+                        </span>
+                      </div>
+                    ) : null}
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['COD', 'Telebirr', 'CBE'] as const).map((method) => {
+                        const disabled =
+                          hasPaymentConflict ||
+                          (method === 'COD' ? codDisallowed : codOnlyBlocked);
+                        const active = !hasPaymentConflict && paymentMethod === method;
+                        return (
+                          <button
+                            key={method}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => setPaymentMethod(method)}
+                            className={`py-2.5 px-3 min-h-[42px] rounded-lg text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              active
+                                ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
+                                : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
+                            }`}
+                          >
+                            {method === 'COD' ? t('cart.cashOnDelivery') : method}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {paymentMethod === 'COD' && !codDisallowed && !hasPaymentConflict ? (
+                      <p className="text-xs text-neutral-500 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                        Admin Flagship COD orders bypass transfer verification and enter agent dispatch immediately.
+                      </p>
+                    ) : (
+                      <div className="space-y-3 pt-2 border-t border-neutral-100">
+                        <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 flex items-center justify-between gap-2">
+                          {paymentMethod === 'CBE' ? (
+                            <div>
+                              Transfer exact total (
+                              <strong className="font-mono text-[#C2410C]">
+                                {formatETB(displayedGrandTotal)}
+                              </strong>
+                              ) to{' '}
+                              <strong className="font-mono text-neutral-900">
+                                CBE {escrowAccounts.cbe_account}
+                              </strong>{' '}
+                              <span className="text-neutral-500">({escrowAccounts.cbe_name})</span> and enter your FT reference below.
+                            </div>
+                          ) : (
+                            <div>
+                              Send exact total (
+                              <strong className="font-mono text-[#C2410C]">
+                                {formatETB(displayedGrandTotal)}
+                              </strong>
+                              ) via Telebirr to{' '}
+                              <strong className="font-mono text-neutral-900">
+                                {escrowAccounts.telebirr_number}
+                              </strong>{' '}
+                              <span className="text-neutral-500">({escrowAccounts.telebirr_name})</span> and paste your reference below.
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const acct =
+                                paymentMethod === 'CBE'
+                                  ? escrowAccounts.cbe_account
+                                  : escrowAccounts.telebirr_number;
+                              navigator.clipboard?.writeText(acct);
+                              setCopiedEscrow(true);
+                              setTimeout(() => setCopiedEscrow(false), 1800);
+                              onToast(`Copied ${paymentMethod} escrow account (${acct})`);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer shrink-0 font-semibold text-[11px]"
+                            title="Copy escrow account"
+                          >
+                            {copiedEscrow ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-[#059669]" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <input
+                          value={paymentRef}
+                          onChange={(e) => setPaymentRef(e.target.value)}
+                          placeholder={
+                            paymentMethod === 'CBE' ? 'Transaction ID (e.g. FT26050D5LKK)' : 'Telebirr Ref ID'
                           }
-                          if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-                            onToast('Only PNG, JPG, WEBP, or GIF receipt screenshots are accepted.', 'err');
-                            e.target.value = '';
-                            return;
-                          }
-                          if (file.size > 5 * 1024 * 1024) {
-                            onToast('Receipt image must be 5 MB or smaller.', 'err');
-                            e.target.value = '';
-                            return;
-                          }
-                          setProofFile(file);
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                    <p className="text-[11px] text-neutral-500 leading-relaxed">
-                      Receipts are stored privately in encrypted access-controlled storage, checked for duplicate references, and visible only to you and Operations Admins.
-                    </p>
+                          className="w-full px-3 py-2.5 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                        />
+
+                        {proofPreviewUrl && proofFile ? (
+                          <div className="p-2.5 rounded-lg border border-neutral-200 bg-neutral-50 flex items-center gap-3">
+                            <img
+                              src={proofPreviewUrl}
+                              alt="Uploaded transfer receipt preview"
+                              className="w-12 h-12 rounded-md object-cover border border-neutral-200 shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-xs font-semibold text-neutral-900 truncate">
+                                {proofFile.name}
+                              </div>
+                              <div className="text-[11px] text-neutral-500 font-mono">
+                                {Math.max(1, Math.round(proofFile.size / 1024))} KB · Ready
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setProofFile(null)}
+                              className="px-2.5 py-1 rounded-md border border-neutral-200 bg-white text-[11px] font-semibold text-neutral-600 hover:text-red-600 hover:border-red-300 cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-neutral-300 text-xs text-neutral-600 cursor-pointer hover:border-[#EA580C] hover:bg-[#FFF7ED]/30 transition-colors">
+                            <Upload className="w-4 h-4 text-[#EA580C] shrink-0" />
+                            <span className="truncate">{t('cart.uploadReceipt')}</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/gif"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0] || null;
+                                if (!file) {
+                                  setProofFile(null);
+                                  return;
+                                }
+                                if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+                                  onToast('Only PNG, JPG, WEBP, or GIF receipt screenshots are accepted.', 'err');
+                                  e.target.value = '';
+                                  return;
+                                }
+                                if (file.size > 5 * 1024 * 1024) {
+                                  onToast('Receipt image must be 5 MB or smaller.', 'err');
+                                  e.target.value = '';
+                                  return;
+                                }
+                                setProofFile(file);
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+
+                        <p className="text-[11px] text-neutral-500 leading-relaxed">
+                          Receipts are stored privately in encrypted access-controlled storage, checked for duplicate references, and visible only to you and Operations Admins.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -762,12 +1389,12 @@ export function CartDrawer({
 
         {/* Footer Totals & Place Order */}
         {user && items.length > 0 && (
-          <div className="p-6 border-t border-neutral-200 bg-neutral-50 space-y-3">
+          <div className="p-5 sm:p-6 border-t border-neutral-200 bg-neutral-50 space-y-3">
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-neutral-600">
                 <span>{t('cart.itemsSubtotal')}</span>
                 <span className="font-mono tabular-nums">
-                  {formatETB(estimate?.total_items ?? 0)}
+                  {formatETB(displayedItemsTotal)}
                 </span>
               </div>
               <div className="flex justify-between text-neutral-600">
@@ -777,19 +1404,23 @@ export function CartDrawer({
                       ? estimate.is_addis
                         ? `Addis · ${estimate.subcity}`
                         : estimate.city
-                      : '...',
+                      : selectedAddress
+                      ? selectedAddress.city
+                      : 'Select address',
                   })}
                 </span>
                 <span className="font-mono tabular-nums">
-                  {estimate && estimate.total_delivery === 0
+                  {displayedDelivery === null
+                    ? '—'
+                    : displayedDelivery === 0
                     ? 'FREE'
-                    : formatETB(estimate?.total_delivery ?? 0)}
+                    : formatETB(displayedDelivery)}
                 </span>
               </div>
               <div className="flex justify-between font-bold text-base text-neutral-900 pt-2 border-t border-neutral-200">
                 <span>{t('cart.totalDue')}</span>
-                <span className="font-mono text-[#0A6640] tabular-nums">
-                  {formatETB(estimate?.grand_total ?? 0)}
+                <span className="font-mono text-[#C2410C] tabular-nums">
+                  {formatETB(displayedGrandTotal)}
                 </span>
               </div>
             </div>
@@ -805,13 +1436,17 @@ export function CartDrawer({
               type="button"
               disabled={placing || selectedIds.length === 0 || !selectedAddressId || hasPaymentConflict}
               onClick={handleCheckout}
-              className="w-full py-3 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full py-3 min-h-[44px] rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {placing
-                ? t('cart.processingOrder')
-                : hasPaymentConflict
-                ? 'Separate Conflicting Items to Order'
-                : t('cart.placeOrder', { method: paymentMethod })}
+              <span>
+                {placing
+                  ? t('cart.processingOrder')
+                  : hasPaymentConflict
+                  ? 'Separate Conflicting Items to Order'
+                  : !selectedAddressId
+                  ? 'Select Delivery Address to Order'
+                  : `${t('cart.placeOrder', { method: paymentMethod })} · ${formatETB(displayedGrandTotal)}`}
+              </span>
             </button>
           </div>
         )}

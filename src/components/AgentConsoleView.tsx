@@ -123,7 +123,7 @@ export function AgentConsoleView({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="px-6 py-2.5 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer"
           >
             Sign In as Agent
           </button>
@@ -243,7 +243,7 @@ export function AgentConsoleView({
             <select
               value={profile?.region || ''}
               onChange={(e) => handleRegionChange(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+              className="px-3 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
             >
               <option value="">{t('agent.allZones')}</option>
               {REGIONS.map((r) => (
@@ -259,7 +259,7 @@ export function AgentConsoleView({
             onClick={handleToggleOnline}
             className={`px-4 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
               profile?.is_online
-                ? 'bg-[#E6F4EE] border-[#0A6640] text-[#0A6640]'
+                ? 'bg-[#FFF7ED] border-[#EA580C] text-[#C2410C]'
                 : 'bg-neutral-100 border-neutral-300 text-neutral-700'
             }`}
           >
@@ -269,7 +269,7 @@ export function AgentConsoleView({
           <button
             type="button"
             onClick={loadData}
-            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] cursor-pointer"
+            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -292,7 +292,7 @@ export function AgentConsoleView({
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-xs text-neutral-500 font-medium">Completed</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {profile?.stats.delivered ?? 0}
           </div>
         </div>
@@ -324,7 +324,7 @@ export function AgentConsoleView({
                 key={d.delivery_id}
                 className={`bg-white border rounded-xl overflow-hidden ${
                   isEnRoute
-                    ? 'border-[#0A6640]'
+                    ? 'border-[#EA580C]'
                     : isDelivered
                     ? 'border-neutral-200 opacity-75'
                     : 'border-neutral-200'
@@ -343,7 +343,7 @@ export function AgentConsoleView({
                         {d.subcity_region ? `, ${d.subcity_region}` : ''} — {d.specific_address}
                       </span>
                       <span className="inline-flex items-center gap-1 font-mono">
-                        <Phone className="w-3.5 h-3.5 text-[#0A6640]" />
+                        <Phone className="w-3.5 h-3.5 text-[#C2410C]" />
                         {d.buyer_name} ({d.buyer_phone})
                       </span>
                     </div>
@@ -354,7 +354,7 @@ export function AgentConsoleView({
                       <div className="text-[11px] uppercase tracking-wider text-neutral-400">
                         Delivery Fee
                       </div>
-                      <div className="font-mono text-lg font-bold text-[#0A6640] tabular-nums">
+                      <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">
                         {formatETB(d.delivery_fee)}
                       </div>
                     </div>
@@ -405,7 +405,7 @@ export function AgentConsoleView({
 
                     <div className="p-3.5 rounded-xl border bg-neutral-50 border-neutral-200">
                       <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#0A6640]" />
+                        <MapPin className="w-3.5 h-3.5 text-[#C2410C]" />
                         Leg 2 · Deliver to Buyer
                       </div>
                       <div className="font-semibold text-neutral-900 mt-1">
@@ -431,7 +431,7 @@ export function AgentConsoleView({
                           <div
                             className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold ${
                               done
-                                ? 'bg-[#0A6640] border-[#0A6640] text-white'
+                                ? 'bg-[#EA580C] border-[#EA580C] text-white'
                                 : current
                                 ? 'bg-amber-500 border-amber-500 text-white'
                                 : 'bg-white border-neutral-300 text-neutral-400'
@@ -442,7 +442,7 @@ export function AgentConsoleView({
                           <span
                             className={`mt-1.5 text-[11px] font-medium ${
                               done
-                                ? 'text-[#0A6640]'
+                                ? 'text-[#C2410C]'
                                 : current
                                 ? 'text-amber-700 font-semibold'
                                 : 'text-neutral-400'
@@ -529,12 +529,12 @@ export function AgentConsoleView({
                       <div
                         className={`p-4 rounded-xl border ${
                           buyerReady
-                            ? 'bg-[#E6F4EE]/60 border-[#B7E1CD]'
+                            ? 'bg-[#FFF7ED]/60 border-[#FED7AA]'
                             : 'bg-neutral-50 border-neutral-200 opacity-60 pointer-events-none'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-xs font-bold text-[#0A6640] flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-[#C2410C] flex items-center gap-1.5">
                             <ShieldCheck className="w-4 h-4" />
                             Enter Buyer&apos;s 6-Character Verification Code
                           </span>
@@ -555,13 +555,13 @@ export function AgentConsoleView({
                             }
                             maxLength={6}
                             placeholder="XXXXXX"
-                            className="flex-1 px-4 py-2.5 rounded-lg border-2 border-neutral-300 bg-white text-center font-mono text-xl font-bold tracking-[0.35em] uppercase focus:outline-none focus:border-[#0A6640]"
+                            className="flex-1 px-4 py-2.5 rounded-lg border-2 border-neutral-300 bg-white text-center font-mono text-xl font-bold tracking-[0.35em] uppercase focus:outline-none focus:border-[#EA580C]"
                           />
                           <button
                             type="button"
                             disabled={!buyerReady || busyId === d.order_item_id}
                             onClick={() => handleSubmitCode(d.order_item_id)}
-                            className="px-5 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             {busyId === d.order_item_id ? 'Verifying...' : 'Submit Code'}
                           </button>
@@ -589,7 +589,7 @@ export function AgentConsoleView({
                   )}
 
                   {isDelivered && (
-                    <div className="p-3.5 rounded-xl bg-[#E6F4EE] border border-[#B7E1CD] text-xs font-semibold text-[#0A6640] flex items-center gap-2">
+                    <div className="p-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C] flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4" />
                       Delivery verified and completed.
                     </div>

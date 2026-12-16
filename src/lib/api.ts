@@ -88,7 +88,7 @@ export const STATUS_LABELS: Record<string, string> = {
 export function statusBadgeStyle(status: string): string {
   switch (status) {
     case 'delivered':
-      return 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]';
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     case 'on_the_way':
     case 'picked_up':
     case 'shipped':
@@ -104,3 +104,28 @@ export function statusBadgeStyle(status: string): string {
       return 'bg-neutral-100 text-neutral-700 border-neutral-200';
   }
 }
+
+export function getSafeTikTokUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'tiktok.com' && !host.endsWith('.tiktok.com')) return null;
+    parsed.protocol = 'https:';
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function extractTikTokVideoId(raw?: string | null): string | null {
+  const safe = getSafeTikTokUrl(raw);
+  if (!safe) return null;
+  const match = safe.match(/\/(?:video|v)\/(\d{8,25})/i);
+  return match ? match[1] : null;
+}
+

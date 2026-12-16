@@ -32,6 +32,11 @@ export function Navbar({
   onOpenAccount,
 }: NavbarProps) {
   const { lang, setLang, t, languages } = useI18n();
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.id === 'admin') return user?.role === 'admin';
+    if (item.id === 'agent') return user?.role === 'agent' || user?.role === 'admin';
+    return true;
+  });
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-neutral-200">
@@ -40,14 +45,14 @@ export function Navbar({
         <button
           type="button"
           onClick={() => onNavigate('shop')}
-          className="font-display text-xl font-bold tracking-tight text-[#0A6640] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0A6640]"
+          className="font-display text-xl font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EA580C] cursor-pointer"
         >
-          iSaw market
+          iSaw <span className="text-[#EA580C]">market</span>
         </button>
 
-        {/* Zone 2: 5 concise single-line text nav links */}
+        {/* Zone 2: Concise single-line text nav links */}
         <nav className="hidden md:flex items-center gap-5 lg:gap-6">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = activeView === item.id;
             return (
               <button
@@ -56,13 +61,13 @@ export function Navbar({
                 onClick={() => onNavigate(item.id)}
                 className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'text-[#0A6640] font-semibold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'text-[#C2410C] font-semibold'
+                    : 'text-slate-600 hover:text-[#0F172A]'
                 }`}
               >
                 {t(item.labelKey)}
                 {isActive && (
-                  <span className="absolute inset-x-0 -bottom-[1px] h-0.5 bg-[#0A6640]" />
+                  <span className="absolute inset-x-0 -bottom-[1px] h-0.5 bg-[#EA580C]" />
                 )}
               </button>
             );
@@ -73,7 +78,7 @@ export function Navbar({
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div className="relative inline-flex items-center shrink-0">
             <Globe
-              className="w-3.5 h-3.5 text-[#0A6640] absolute left-2.5 pointer-events-none"
+              className="w-3.5 h-3.5 text-[#EA580C] absolute left-2.5 pointer-events-none"
               aria-hidden="true"
             />
             <select
@@ -81,7 +86,7 @@ export function Navbar({
               onChange={(e) => setLang(e.target.value as LanguageCode)}
               aria-label={t('nav.language')}
               title={t('nav.language')}
-              className="pl-7 pr-2 sm:pr-2.5 py-2 min-h-[38px] rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#0A6640] focus:outline-none focus:border-[#0A6640] cursor-pointer max-w-[116px] sm:max-w-[140px]"
+              className="pl-7 pr-2 sm:pr-2.5 py-2 min-h-[38px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-[#EA580C] focus:outline-none focus:border-[#EA580C] cursor-pointer max-w-[116px] sm:max-w-[140px]"
             >
               {languages.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -94,11 +99,11 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-sm font-medium text-neutral-800 hover:border-[#0A6640] hover:text-[#0A6640] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium text-[#0F172A] hover:border-[#EA580C] hover:text-[#C2410C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">{t('nav.bag')}</span>
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#0A6640]">
+            <span className="font-mono text-xs font-semibold tabular-nums text-[#C2410C]">
               ({cartCount})
             </span>
           </button>
@@ -106,7 +111,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg bg-[#0A6640] text-white text-sm font-medium hover:bg-[#085233] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-sm font-medium hover:bg-[#C2410C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {unreadNotifications > 0 ? (
               <Bell className="w-4 h-4 shrink-0" />
@@ -126,8 +131,8 @@ export function Navbar({
       </div>
 
       {/* Compact Mobile Navigation Row */}
-      <div className="md:hidden border-t border-neutral-100 px-3 py-1 flex items-center gap-1 overflow-x-auto">
-        {NAV_ITEMS.map((item) => {
+      <div className="md:hidden border-t border-slate-100 px-3 py-1 flex items-center gap-1 overflow-x-auto">
+        {visibleNavItems.map((item) => {
           const isActive = activeView === item.id;
           return (
             <button
@@ -136,8 +141,8 @@ export function Navbar({
               onClick={() => onNavigate(item.id)}
               className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                 isActive
-                  ? 'bg-[#E6F4EE] text-[#0A6640] font-semibold'
-                  : 'text-neutral-600'
+                  ? 'bg-[#FFF7ED] text-[#C2410C] font-semibold'
+                  : 'text-slate-600'
               }`}
             >
               {t(item.labelKey)}

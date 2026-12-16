@@ -203,7 +203,7 @@ export function AdminControlView({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="px-6 py-2.5 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer"
           >
             Sign In as Admin
           </button>
@@ -544,7 +544,7 @@ export function AdminControlView({
           <button
             type="button"
             onClick={handleExportSql}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#0A6640] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Export SQL
@@ -552,7 +552,7 @@ export function AdminControlView({
           <button
             type="button"
             onClick={handleScanStale}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#0A6640] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer"
           >
             <Clock className="w-3.5 h-3.5" />
             Scan Stale Deliveries
@@ -560,7 +560,7 @@ export function AdminControlView({
           <button
             type="button"
             onClick={loadAll}
-            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] cursor-pointer"
+            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -571,7 +571,7 @@ export function AdminControlView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Platform GMV</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {formatETB(ordersData?.summary.gross_gmv_etb ?? 0)}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
@@ -650,7 +650,7 @@ export function AdminControlView({
         <div className="space-y-4">
           {pendingApprovals.length === 0 ? (
             <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center text-sm text-neutral-500">
-              <ShieldCheck className="w-9 h-9 text-[#0A6640] mx-auto mb-2" />
+              <ShieldCheck className="w-9 h-9 text-[#C2410C] mx-auto mb-2" />
               No pending handoff code approvals.
             </div>
           ) : (
@@ -697,7 +697,7 @@ export function AdminControlView({
 
                       <div
                         className={`text-xs font-semibold flex items-center gap-1.5 ${
-                          isMatch ? 'text-[#0A6640]' : 'text-red-600'
+                          isMatch ? 'text-[#C2410C]' : 'text-red-600'
                         }`}
                       >
                         {isMatch ? (
@@ -720,7 +720,7 @@ export function AdminControlView({
                       type="button"
                       disabled={!isMatch}
                       onClick={() => handleApproveCode(p.order_item_id)}
-                      className="px-5 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Approve & Complete
                     </button>
@@ -750,7 +750,7 @@ export function AdminControlView({
               <button
                 type="button"
                 onClick={handleAutoDispatchAll}
-                className="px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
               >
                 Auto-Dispatch Available
               </button>
@@ -816,7 +816,7 @@ export function AdminControlView({
                     <button
                       type="button"
                       onClick={() => handleAssignAgent(item.order_item_id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       Assign
@@ -834,7 +834,7 @@ export function AdminControlView({
         <div className="space-y-4">
           <div className="bg-white border border-neutral-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600">
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#0A6640] shrink-0" />
+              <Lock className="w-4 h-4 text-[#C2410C] shrink-0" />
               <span>
                 <strong className="text-neutral-900">Protected Verification Queue:</strong> Receipts are stored privately outside web roots, buyer phone numbers are masked by default, and every receipt view or decision is logged.
               </span>
@@ -910,7 +910,7 @@ export function AdminControlView({
                               [ord.id]: !prev[ord.id],
                             }))
                           }
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
                         >
                           {contactRevealed ? (
                             <>
@@ -942,7 +942,7 @@ export function AdminControlView({
                         <span>·</span>
                         <span>
                           Expected Total:{' '}
-                          <span className="font-mono font-bold text-[#0A6640] tabular-nums">
+                          <span className="font-mono font-bold text-[#C2410C] tabular-nums">
                             {formatETB(ord.total_amount)}
                           </span>
                         </span>
@@ -1013,13 +1013,13 @@ export function AdminControlView({
                         setRejectReasons((prev) => ({ ...prev, [ord.id]: e.target.value }))
                       }
                       placeholder="Rejection reason (min 5 chars if rejecting)"
-                      className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white w-full focus:outline-none focus:border-[#0A6640]"
+                      className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white w-full focus:outline-none focus:border-[#EA580C]"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openApproveModal(ord)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer whitespace-nowrap shrink-0"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
                         Review &amp; Approve
@@ -1086,7 +1086,7 @@ export function AdminControlView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search order, buyer, agent..."
-                className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-56 focus:outline-none focus:border-[#0A6640]"
+                className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-56 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
           </div>
@@ -1161,7 +1161,7 @@ export function AdminControlView({
                               setReassignItem(row);
                               setReassignAgentId(row.agent_id || '');
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
                             <ArrowRightLeft className="w-3 h-3" />
                             Reassign
@@ -1239,13 +1239,13 @@ export function AdminControlView({
                         <button
                           type="button"
                           onClick={() => handleResolveReport(rep.id)}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                         >
                           Resolve
                         </button>
                       </div>
                     ) : (
-                      <div className="mt-2 text-xs font-semibold text-[#0A6640]">
+                      <div className="mt-2 text-xs font-semibold text-[#C2410C]">
                         Resolved: {rep.resolution_note}
                       </div>
                     )}
@@ -1264,7 +1264,7 @@ export function AdminControlView({
               <button
                 type="button"
                 onClick={() => setShowAddAgent(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 Add Agent
@@ -1281,7 +1281,7 @@ export function AdminControlView({
                     <div className="text-xs text-neutral-500 mt-0.5">
                       <span className="font-mono">{ag.phone}</span> · Zone:{' '}
                       <strong>{ag.region || 'Unassigned'}</strong> ·{' '}
-                      <span className={ag.is_online ? 'text-[#0A6640] font-semibold' : 'text-neutral-400'}>
+                      <span className={ag.is_online ? 'text-[#C2410C] font-semibold' : 'text-neutral-400'}>
                         {ag.is_online ? 'Online' : 'Offline'}
                       </span>
                     </div>
@@ -1297,7 +1297,7 @@ export function AdminControlView({
                         setResetAgentTarget({ id: ag.id, name: ag.name });
                         setResetAgentPassword('');
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                       title="Set new password for agent"
                     >
                       <KeyRound className="w-3 h-3" />
@@ -1429,7 +1429,7 @@ export function AdminControlView({
               <button
                 type="button"
                 onClick={handleConfirmReassign}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
               >
                 Confirm Reassign
               </button>
@@ -1451,7 +1451,7 @@ export function AdminControlView({
             <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-neutral-900 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#0A6640] shrink-0" />
+                  <Lock className="w-4 h-4 text-[#C2410C] shrink-0" />
                   Order #{proofPreview.order.id} · {proofPreview.order.payment_method} Receipt
                 </div>
                 <div className="text-[11px] text-neutral-500 mt-0.5 flex flex-wrap items-center gap-x-2">
@@ -1459,7 +1459,7 @@ export function AdminControlView({
                     Ref {proofPreview.order.payment_reference || '—'}
                   </span>
                   <span>·</span>
-                  <span className="font-mono tabular-nums text-[#0A6640] font-semibold">
+                  <span className="font-mono tabular-nums text-[#C2410C] font-semibold">
                     {formatETB(proofPreview.order.total_amount)}
                   </span>
                   {proofPreview.order.proof_sha256_short && (
@@ -1543,7 +1543,7 @@ export function AdminControlView({
               <div className="p-5 border-t border-neutral-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5 text-[#0A6640]" />
+                    <History className="w-3.5 h-3.5 text-[#C2410C]" />
                     Payment Verification Audit Log
                   </span>
                   <button
@@ -1555,7 +1555,7 @@ export function AdminControlView({
                         setProofAuditLoading
                       )
                     }
-                    className="text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
                   >
                     Refresh Log
                   </button>
@@ -1641,7 +1641,7 @@ export function AdminControlView({
             <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs">
               <div>
                 <div className="text-neutral-500">Expected Order Total</div>
-                <div className="font-mono text-sm font-bold text-[#0A6640] tabular-nums mt-0.5">
+                <div className="font-mono text-sm font-bold text-[#C2410C] tabular-nums mt-0.5">
                   {formatETB(verifyModalOrder.total_amount)}
                 </div>
               </div>
@@ -1664,7 +1664,7 @@ export function AdminControlView({
                   value={verifyAmountInput}
                   onChange={(e) => setVerifyAmountInput(e.target.value)}
                   placeholder={`Enter exact ETB received (e.g. ${verifyModalOrder.total_amount})`}
-                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -1676,7 +1676,7 @@ export function AdminControlView({
                   value={verifyRefInput}
                   onChange={(e) => setVerifyRefInput(e.target.value)}
                   placeholder="Confirm reference from Telebirr / CBE statement"
-                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -1688,7 +1688,7 @@ export function AdminControlView({
                   value={verifyNoteInput}
                   onChange={(e) => setVerifyNoteInput(e.target.value)}
                   placeholder="e.g. Confirmed in CBE corporate app SMS"
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
@@ -1723,7 +1723,7 @@ export function AdminControlView({
                 type="button"
                 disabled={verifyingSubmit}
                 onClick={handleConfirmApprove}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 {verifyingSubmit ? 'Verifying...' : 'Confirm & Release to Dispatch'}
@@ -1886,7 +1886,7 @@ export function AdminControlView({
                 type="button"
                 disabled={addingAgent}
                 onClick={handleCreateAgent}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {addingAgent ? 'Registering...' : 'Create Agent'}
               </button>
@@ -1930,7 +1930,7 @@ export function AdminControlView({
                 type="button"
                 disabled={resettingAgentPwd}
                 onClick={handleResetAgentPassword}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {resettingAgentPwd ? 'Saving...' : 'Update Password'}
               </button>

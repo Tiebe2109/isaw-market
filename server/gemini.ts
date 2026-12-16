@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { GoogleGenAI, ThinkingLevel, Type, type Content } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { db, SUBCITY_FEES, CITY_FEES } from './db.ts';
 
 export type ChatRolePreset = 'advisor' | 'logistics' | 'research' | 'fast';
@@ -23,11 +23,33 @@ export interface ChatResponsePayload {
   searchQueries: string[];
 }
 
+export class GeminiApiError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 502) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+const PRIMARY_MODEL = 'gemini-4-hydrogen';
+const LITE_MODEL = 'gemini-3.5-flash-lite';
+
+// In-memory cache for default product research checks to conserve free-tier quota
+const productResearchCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    data: { summary: string; modelUsed: string; sources: GroundingSource[]; searchQueries: string[] };
+  }
+>();
+const RESEARCH_CACHE_TTL_MS = 15 * 60 * 1000;
+
 function getClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error(
-      'GEMINI_API_KEY is not configured. Please verify your API key in the Settings > Secrets panel.'
+    throw new GeminiApiError(
+      'GEMINI_API_KEY is not configured. Please verify your API key in the Settings > Secrets panel.',
+      503
     );
   }
   return new GoogleGenAI({
@@ -38,6 +60,11 @@ function getClient(): GoogleGenAI {
       },
     },
   });
+}
+
+function isRateLimitError(err: unknown): boolean {
+  const msg = (err as Error)?.message || '';
+  return msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429') || msg.toLowerCase().includes('rate limit') || msg.toLowerCase().includes('quota');
 }
 
 async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {
@@ -57,51 +84,56 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {
         msg.includes('PERMISSION_DENIED') ||
         msg.includes('NOT_FOUND');
       if (isNonRetryable || attempt === maxAttempts) break;
-      await new Promise((r) => setTimeout(r, 400 * attempt));
+      const delayMs = isRateLimitError(err) ? 900 * attempt : 450 * attempt;
+      await new Promise((r) => setTimeout(r, delayMs));
     }
   }
   throw lastErr;
 }
 
-function formatGeminiError(err: unknown): Error {
+function formatGeminiError(err: unknown): GeminiApiError {
+  if (err instanceof GeminiApiError) return err;
   const raw = (err as Error)?.message || 'Gemini request failed.';
   if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
-    return new Error(
-      'Gemini API authentication error. Please check your API key in the Settings > Secrets panel.'
+    return new GeminiApiError(
+      'Gemini API authentication error. Please check your API key in the Settings > Secrets panel.',
+      403
     );
   }
-  if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
-    return new Error(
-      'Gemini rate limit reached (429). Please wait a moment and try again, or switch to Quick Support mode.'
+  if (isRateLimitError(err)) {
+    return new GeminiApiError(
+      'Gemini free-tier rate limit reached (429). Please wait 30–60 seconds and retry, or attach a billing-enabled API key in Settings > Secrets for higher quota.',
+      429
     );
   }
   if (raw.includes('NOT_FOUND') || raw.includes('404')) {
-    return new Error('Requested Gemini model was not found. Using supported model configuration.');
+    return new GeminiApiError(
+      'Requested Gemini model was not found. Please verify model configuration.',
+      404
+    );
   }
-  return new Error(raw);
+  return new GeminiApiError(raw, 502);
 }
 
 function buildStoreContext(userId?: number): string {
   const products = db
     .prepare(
-      `SELECT p.id, p.name_en, p.name_am, p.base_price, p.stock_qty, p.moq, p.unit_label, p.lead_time_days, p.condition, p.category,
+      `SELECT p.id, p.name_en, p.base_price, p.stock_qty, p.moq, p.unit_label, p.lead_time_days, p.category,
               p.delivery_type, p.custom_delivery_fee, u.name AS seller_name, u.role AS seller_role
        FROM products p
        JOIN users u ON p.seller_id = u.id
        WHERE p.is_active = 1
        ORDER BY p.id DESC
-       LIMIT 25`
+       LIMIT 15`
     )
     .all() as Array<{
     id: number;
     name_en: string;
-    name_am: string | null;
     base_price: number;
     stock_qty: number;
     moq: number;
     unit_label: string;
     lead_time_days: number;
-    condition: string;
     category: string;
     delivery_type: string;
     custom_delivery_fee: number | null;
@@ -117,27 +149,27 @@ function buildStoreContext(userId?: number): string {
       .all(p.id) as Array<{ min_qty: number; max_qty: number | null; discount_percent: number }>;
     const discStr =
       discounts.length > 0
-        ? ` | Bulk: ${discounts
-            .map((d) => `${d.min_qty}${d.max_qty ? '-' + d.max_qty : '+'}=${d.discount_percent}% off`)
-            .join(', ')}`
+        ? ` | Tiers: ${discounts
+            .map((d) => `${d.min_qty}${d.max_qty ? '-' + d.max_qty : '+'}=${d.discount_percent}%`)
+            .join(',')}`
         : '';
-    const handler = p.seller_role === 'admin' ? 'Platform Fleet' : `Verified Supplier (${p.seller_name})`;
+    const handler = p.seller_role === 'admin' ? 'Platform' : p.seller_name;
     const delInfo =
       p.delivery_type === 'custom'
-        ? `custom (${p.custom_delivery_fee ?? 0} ETB)`
+        ? `${p.custom_delivery_fee ?? 0} ETB`
         : p.delivery_type;
-    return `- [#${p.id}] ${p.name_en}${p.name_am ? ` (${p.name_am})` : ''}: ${p.base_price} ETB/${p.unit_label || 'piece'}, MOQ: ${p.moq || 1}, Lead time: ${p.lead_time_days || 3}d, Stock: ${p.stock_qty}, Category: ${p.category}, Condition: ${p.condition}, Delivery: ${delInfo}, Supplier: ${handler}${discStr}`;
+    return `- #${p.id} ${p.name_en}: ${p.base_price} ETB/${p.unit_label || 'pc'}, MOQ ${p.moq || 1}, Stock ${p.stock_qty}, ${p.category}, Del:${delInfo}, Seller:${handler}${discStr}`;
   });
 
   const subcityLines = Object.entries(SUBCITY_FEES)
     .filter(([k]) => k !== 'Gullele')
-    .map(([k, v]) => `${k}: ${v} ETB`)
+    .map(([k, v]) => `${k}:${v}`)
     .join(', ');
   const regionalLines = Object.entries(CITY_FEES)
-    .map(([k, v]) => `${k}: ${v} ETB`)
+    .map(([k, v]) => `${k}:${v}`)
     .join(', ');
 
-  let userOrderSection = 'User is browsing as a guest or has no recent orders.';
+  let userOrderSection = 'User: Guest';
   if (userId) {
     const user = db
       .prepare(`SELECT name, role, region FROM users WHERE id = ?`)
@@ -145,13 +177,13 @@ function buildStoreContext(userId?: number): string {
 
     const orders = db
       .prepare(
-        `SELECT o.id, o.total_amount, o.payment_method, o.payment_status, o.status, o.created_at,
+        `SELECT o.id, o.total_amount, o.payment_method, o.payment_status, o.status,
                 a.city, a.subcity_region
          FROM orders o
          JOIN addresses a ON o.address_id = a.id
          WHERE o.user_id = ?
          ORDER BY o.id DESC
-         LIMIT 5`
+         LIMIT 3`
       )
       .all(userId) as Array<{
       id: number;
@@ -159,7 +191,6 @@ function buildStoreContext(userId?: number): string {
       payment_method: string;
       payment_status: string;
       status: string;
-      created_at: string;
       city: string;
       subcity_region: string | null;
     }>;
@@ -167,125 +198,113 @@ function buildStoreContext(userId?: number): string {
     const orderLines = orders.map((o) => {
       const items = db
         .prepare(
-          `SELECT oi.id, p.name_en, oi.quantity, oi.delivery_handler, oi.item_status, oi.buyer_accepted,
-                  oi.tracking_number, oi.carrier_name, u_agent.name AS agent_name
+          `SELECT p.name_en, oi.quantity, oi.item_status, oi.tracking_number
            FROM order_items oi
            JOIN products p ON oi.product_id = p.id
-           LEFT JOIN deliveries d ON d.order_item_id = oi.id
-           LEFT JOIN users u_agent ON d.agent_id = u_agent.id
            WHERE oi.order_id = ?`
         )
         .all(o.id) as Array<{
-        id: number;
         name_en: string;
         quantity: number;
-        delivery_handler: string;
         item_status: string;
-        buyer_accepted: number;
         tracking_number: string | null;
-        carrier_name: string | null;
-        agent_name: string | null;
       }>;
       const itemSummary = items
-        .map(
-          (it) =>
-            `${it.name_en} (x${it.quantity}, ${it.delivery_handler}, status=${it.item_status}${
-              it.agent_name ? `, agent=${it.agent_name}` : ''
-            }${it.tracking_number ? `, tracking=${it.carrier_name || ''} ${it.tracking_number}` : ''})`
-        )
+        .map((it) => `${it.name_en} x${it.quantity} (${it.item_status}${it.tracking_number ? ` #${it.tracking_number}` : ''})`)
         .join('; ');
-      return `- Order #${o.id} (${o.city}${o.subcity_region ? ', ' + o.subcity_region : ''}): ${o.total_amount} ETB, ${o.payment_method} (${o.payment_status}), Status: ${o.status} -> Items: [${itemSummary}]`;
+      return `- Order #${o.id} (${o.city}${o.subcity_region ? '/' + o.subcity_region : ''}): ${o.total_amount} ETB, ${o.payment_method}/${o.payment_status}, ${o.status} -> ${itemSummary}`;
     });
 
-    userOrderSection = `Signed-in user: ${user?.name || 'Customer'} (role: ${user?.role || 'customer'}${
-      user?.region ? `, zone: ${user.region}` : ''
-    }).\nRecent Orders:\n${orderLines.length > 0 ? orderLines.join('\n') : 'No orders placed yet.'}`;
+    userOrderSection = `User: ${user?.name || 'Customer'} (${user?.role || 'customer'}${
+      user?.region ? `, ${user.region}` : ''
+    }). Orders:\n${orderLines.length > 0 ? orderLines.join('\n') : 'None yet.'}`;
   }
 
   return [
-    'ISAW MARKET LIVE WHOLESALE CATALOG:',
+    'ISAW MARKET LIVE CATALOG:',
     catalogLines.join('\n'),
     '',
-    'B2B WHOLESALE & TRADE ASSURANCE RULES:',
-    `- Addis Ababa Subcities: ${subcityLines}`,
-    `- Regional Cities: ${regionalLines}`,
-    '- MOQ & Bulk Pricing: Every listing specifies a Minimum Order Quantity (MOQ), unit label, lead time, and optional wholesale quantity discount tiers.',
-    '- Request for Quotation (RFQ) & Inquiries: Buyers can submit RFQs for custom bulk sourcing and message suppliers directly.',
-    '- Dual-Track Fulfillment & Trade Assurance: Flagship/admin listings are delivered by iSaw market Fleet Agents with a 6-character buyer confirmation code generated via "I Accept This Delivery" and approved by Admin. Verified third-party supplier listings ship directly with carrier tracking under Telebirr/CBE Trade Assurance escrow.',
-    '- Payment Gate: Cash on Delivery (COD) is available ONLY for Admin Flagship items; third-party supplier orders require upfront Telebirr or CBE Trade Assurance escrow payment verified by Admin before dispatch.',
-    '',
+    `ADDIS SUBCITY FEES (ETB): ${subcityLines}`,
+    `REGIONAL FEES (ETB): ${regionalLines}`,
+    'RULES: COD is for Flagship listings only; 3rd-party supplier orders use upfront Telebirr/CBE Escrow until 6-char delivery handoff code verification. RFQs & direct supplier chat available.',
     userOrderSection,
   ].join('\n');
 }
 
 function getSystemInstruction(preset: ChatRolePreset, storeContext: string): string {
   const sharedRules =
-    'Be accurate, concise, and practical. Format responses cleanly with short paragraphs or bullet lists. Support both English and Amharic (አማርኛ) if the user writes in Amharic. Never invent iSaw market order IDs, prices, MOQs, or stock numbers outside the provided live context. If you use Google Search, cite facts cleanly.';
+    'Be accurate, concise, and practical. Format cleanly with short paragraphs or bullets. Support English and Amharic (አማርኛ) if requested. Never invent order IDs, prices, MOQs, or stock outside the provided live context.';
 
   switch (preset) {
     case 'logistics':
       return [
-        'You are the iSaw market Trade Assurance & Dispatch Concierge.',
-        'Your specialty is guiding wholesale buyers, suppliers, and fleet couriers through iSaw market’s dual-track logistics: Addis Ababa subcity fees vs regional rates, Telebirr/CBE Trade Assurance payment-gate verification before pickup, zone-based auto-dispatch, the 6-character secret handoff code, supplier direct shipping tracking, and pre-pickup cancellation rules.',
+        'You are the iSaw market Trade Assurance & Dispatch Concierge for Ethiopian wholesale & retail delivery.',
         sharedRules,
-        '',
         storeContext,
       ].join('\n');
     case 'research':
       return [
-        'You are the iSaw market Live Web & Hardware Researcher.',
-        'Use Google Search grounding to look up up-to-date product specifications, benchmarks, real-world reviews, compatibility, and current Ethiopian wholesale/shipping context, then compare them directly against items in the iSaw market catalog.',
+        'You are the iSaw market Live Web & Hardware Researcher. Compare real-world specifications with items in the iSaw market catalog.',
         sharedRules,
-        '',
         storeContext,
       ].join('\n');
     case 'fast':
       return [
-        'You are the iSaw market Quick Support Assistant.',
-        'Provide fast, crisp, direct answers (2–5 sentences or tight bullets) about catalog availability, MOQs, bulk discount tiers, RFQs, delivery zone fees, and checkout steps.',
+        'You are the iSaw market Quick Support Assistant. Give crisp 2-5 sentence answers on catalog availability, MOQs, bulk tiers, fees, and checkout.',
         sharedRules,
-        '',
         storeContext,
       ].join('\n');
     case 'advisor':
     default:
       return [
-        'You are the iSaw market Wholesale Sourcing & Price Advisor.',
-        'Help buyers choose the right hardware, tools, and wholesale stock from the live iSaw market catalog, calculate exact bulk-tier savings and MOQ requirements, recommend submitting an RFQ when custom quantities are needed, compare delivery handlers (iSaw market Fleet vs. Verified Supplier Direct), and use Google Search when up-to-date external specs help.',
+        'You are the iSaw market Wholesale Sourcing & Price Advisor. Help buyers pick stock, compute bulk tier savings, and plan delivery.',
         sharedRules,
-        '',
         storeContext,
       ].join('\n');
   }
 }
 
-function extractGrounding(response: {
-  candidates?: Array<{
-    groundingMetadata?: {
-      groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
-      webSearchQueries?: string[];
-    };
+function extractInteractionSources(interaction: {
+  steps?: Array<{
+    type?: string;
+    content?: Array<{
+      type?: string;
+      annotations?: Array<{ type?: string; url?: string; title?: string }>;
+    }>;
   }>;
-}): { sources: GroundingSource[]; searchQueries: string[] } {
-  const meta = response.candidates?.[0]?.groundingMetadata;
-  const rawChunks = meta?.groundingChunks ?? [];
+}): GroundingSource[] {
   const seen = new Set<string>();
   const sources: GroundingSource[] = [];
 
-  for (const chunk of rawChunks) {
-    const uri = chunk.web?.uri;
-    if (!uri || seen.has(uri)) continue;
-    seen.add(uri);
-    sources.push({
-      uri,
-      title: chunk.web?.title || uri,
-    });
+  for (const step of interaction.steps ?? []) {
+    if (step.type === 'model_output' && Array.isArray(step.content)) {
+      for (const block of step.content) {
+        if (block.type === 'text' && Array.isArray(block.annotations)) {
+          for (const ann of block.annotations) {
+            if (ann.type === 'url_citation' && ann.url && !seen.has(ann.url)) {
+              seen.add(ann.url);
+              sources.push({
+                uri: ann.url,
+                title: ann.title || ann.url,
+              });
+            }
+          }
+        }
+      }
+    }
   }
+  return sources;
+}
 
-  return {
-    sources,
-    searchQueries: meta?.webSearchQueries ?? [],
-  };
+function formatConversationInput(history: ChatTurnInput[], message: string): string {
+  const recent = history
+    .filter((t) => t.text && t.text.trim().length > 0)
+    .slice(-6);
+  if (recent.length === 0) return message;
+  const transcript = recent
+    .map((t) => `${t.role === 'model' ? 'Assistant' : 'User'}: ${t.text.trim()}`)
+    .join('\n');
+  return `Recent conversation:\n${transcript}\n\nCurrent User message:\n${message}`;
 }
 
 export async function runMarketplaceChat(params: {
@@ -299,55 +318,72 @@ export async function runMarketplaceChat(params: {
   const ai = getClient();
   const storeContext = buildStoreContext(userId);
   const systemInstruction = getSystemInstruction(rolePreset, storeContext);
+  const inputPrompt = formatConversationInput(history, message);
 
-  // Google Search Grounding requires gemini-4-hydrogen.
-  // Quick support without search uses gemini-3.1-flash-lite for lowest latency.
   const searchEnabled = rolePreset === 'research' || useSearch;
-  const model =
-    !searchEnabled && rolePreset === 'fast' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
-
-  let thinkingLevel: ThinkingLevel = ThinkingLevel.MEDIUM;
-  if (model === 'gemini-3.1-flash-lite') {
-    thinkingLevel = ThinkingLevel.MINIMAL;
-  } else if (rolePreset === 'logistics' || rolePreset === 'research') {
-    thinkingLevel = ThinkingLevel.HIGH;
-  }
-
-  const formattedHistory: Content[] = history
-    .filter((t) => t.text && t.text.trim().length > 0)
-    .slice(-16)
-    .map((t) => ({
-      role: t.role === 'model' ? 'model' : 'user',
-      parts: [{ text: t.text }],
-    }));
+  const primaryModel = !searchEnabled && rolePreset === 'fast' ? LITE_MODEL : PRIMARY_MODEL;
+  const primaryThinking: 'minimal' | 'low' | 'medium' =
+    primaryModel === LITE_MODEL
+      ? 'minimal'
+      : rolePreset === 'logistics' || rolePreset === 'research'
+      ? 'medium'
+      : 'low';
 
   try {
-    const response = await withRetry(async () => {
-      const chat = ai.chats.create({
-        model,
-        history: formattedHistory,
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel },
-          ...(searchEnabled ? { tools: [{ googleSearch: {} }] } : {}),
-        },
-      });
-      return chat.sendMessage({ message });
-    });
+    const interaction = await withRetry(() =>
+      ai.interactions.create({
+        model: primaryModel,
+        input: inputPrompt,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: primaryThinking },
+        ...(searchEnabled ? { tools: [{ type: 'google_search' as const }] } : {}),
+        store: false,
+      })
+    );
 
-    const reply = response.text?.trim() || 'I could not generate a response. Please try rephrasing.';
-    const { sources, searchQueries } = extractGrounding(response);
+    const reply =
+      interaction.output_text?.trim() || 'I could not generate a response. Please try rephrasing.';
+    const sources = extractInteractionSources(interaction);
 
     return {
       reply,
-      modelUsed: model,
+      modelUsed: primaryModel,
       rolePreset,
       searchUsed: searchEnabled,
       sources,
-      searchQueries,
+      searchQueries: [],
     };
-  } catch (err) {
-    throw formatGeminiError(err);
+  } catch (primaryErr) {
+    // If primary model / search hit 429, fall back to the lightweight free-tier model without search
+    if (isRateLimitError(primaryErr) && (primaryModel !== LITE_MODEL || searchEnabled)) {
+      try {
+        const fallbackInteraction = await withRetry(
+          () =>
+            ai.interactions.create({
+              model: LITE_MODEL,
+              input: inputPrompt,
+              system_instruction: systemInstruction,
+              generation_config: { thinking_level: 'minimal' },
+              store: false,
+            }),
+          2
+        );
+        const reply =
+          fallbackInteraction.output_text?.trim() ||
+          'I could not generate a response. Please try rephrasing.';
+        return {
+          reply,
+          modelUsed: LITE_MODEL,
+          rolePreset,
+          searchUsed: false,
+          sources: [],
+          searchQueries: [],
+        };
+      } catch (fallbackErr) {
+        throw formatGeminiError(fallbackErr);
+      }
+    }
+    throw formatGeminiError(primaryErr);
   }
 }
 
@@ -357,33 +393,78 @@ export async function runProductSearchResearch(params: {
   priceEtb: number;
   question?: string;
 }): Promise<{ summary: string; modelUsed: string; sources: GroundingSource[]; searchQueries: string[] }> {
+  const customQ = params.question?.trim() || '';
+  const cacheKey = `${params.productName}::${params.category}`;
+  if (!customQ) {
+    const cached = productResearchCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
   const ai = getClient();
-  const prompt = params.question?.trim()
-    ? `Product on iSaw market: "${params.productName}" (Category: ${params.category}, Listed Price: ${params.priceEtb} ETB). User question: ${params.question.trim()}`
+  const prompt = customQ
+    ? `Product on iSaw market: "${params.productName}" (Category: ${params.category}, Listed Price: ${params.priceEtb} ETB). User question: ${customQ}`
     : `Provide concise, verified technical highlights, typical real-world pros/cons, and buyer suitability tips for "${params.productName}" (${params.category}). Mention how it fits wholesale buyers in Ethiopia or general professional use. Keep it under 160 words in crisp bullet points.`;
 
+  const sysInstr =
+    'You are a wholesale product specialist for iSaw market. Verify accurate hardware and product specifications. Be concise and factual.';
+
   try {
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction:
-            'You are a wholesale product specialist for iSaw market. Use Google Search to verify accurate, up-to-date hardware and product specifications. Be concise and factual.',
-          tools: [{ googleSearch: {} }],
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
+    const interaction = await withRetry(() =>
+      ai.interactions.create({
+        model: PRIMARY_MODEL,
+        input: prompt,
+        system_instruction: sysInstr,
+        tools: [{ type: 'google_search' as const }],
+        generation_config: { thinking_level: 'low' },
+        store: false,
       })
     );
 
-    const { sources, searchQueries } = extractGrounding(response);
-    return {
-      summary: response.text?.trim() || 'No specification summary available.',
-      modelUsed: 'gemini-4-hydrogen',
+    const sources = extractInteractionSources(interaction);
+    const result = {
+      summary: interaction.output_text?.trim() || 'No specification summary available.',
+      modelUsed: PRIMARY_MODEL,
       sources,
-      searchQueries,
+      searchQueries: [],
     };
+    if (!customQ) {
+      productResearchCache.set(cacheKey, {
+        expiresAt: Date.now() + RESEARCH_CACHE_TTL_MS,
+        data: result,
+      });
+    }
+    return result;
   } catch (err) {
+    if (isRateLimitError(err)) {
+      try {
+        const fallback = await withRetry(() =>
+          ai.interactions.create({
+            model: LITE_MODEL,
+            input: prompt,
+            system_instruction: sysInstr,
+            generation_config: { thinking_level: 'minimal' },
+            store: false,
+          })
+        );
+        const result = {
+          summary: fallback.output_text?.trim() || 'No specification summary available.',
+          modelUsed: LITE_MODEL,
+          sources: [],
+          searchQueries: [],
+        };
+        if (!customQ) {
+          productResearchCache.set(cacheKey, {
+            expiresAt: Date.now() + RESEARCH_CACHE_TTL_MS,
+            data: result,
+          });
+        }
+        return result;
+      } catch (fallbackErr) {
+        throw formatGeminiError(fallbackErr);
+      }
+    }
     throw formatGeminiError(err);
   }
 }
@@ -417,31 +498,59 @@ export async function draftProductListing(params: {
     .filter(Boolean)
     .join('\n');
 
-  try {
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              name_en: { type: Type.STRING },
-              name_am: { type: Type.STRING },
-              description_en: { type: Type.STRING },
-              description_am: { type: Type.STRING },
-              category: { type: Type.STRING },
-              condition: { type: Type.STRING },
-            },
-            required: ['name_en', 'name_am', 'description_en', 'description_am', 'category', 'condition'],
-          },
-        },
-      })
-    );
+  const responseFormat = {
+    type: 'text' as const,
+    mime_type: 'application/json' as const,
+    schema: {
+      type: 'object',
+      properties: {
+        name_en: { type: 'string' },
+        name_am: { type: 'string' },
+        description_en: { type: 'string' },
+        description_am: { type: 'string' },
+        category: { type: 'string' },
+        condition: { type: 'string' },
+      },
+      required: [
+        'name_en',
+        'name_am',
+        'description_en',
+        'description_am',
+        'category',
+        'condition',
+      ],
+    },
+  };
 
-    const parsed = JSON.parse((response.text ?? '{}').trim()) as Partial<ProductDraftSuggestion>;
+  try {
+    let interaction;
+    try {
+      interaction = await withRetry(() =>
+        ai.interactions.create({
+          model: LITE_MODEL,
+          input: prompt,
+          generation_config: { thinking_level: 'minimal' },
+          response_format: responseFormat,
+          store: false,
+        })
+      );
+    } catch (firstErr) {
+      if (isRateLimitError(firstErr)) {
+        interaction = await withRetry(() =>
+          ai.interactions.create({
+            model: PRIMARY_MODEL,
+            input: prompt,
+            generation_config: { thinking_level: 'low' },
+            response_format: responseFormat,
+            store: false,
+          })
+        );
+      } else {
+        throw firstErr;
+      }
+    }
+
+    const parsed = JSON.parse((interaction.output_text ?? '{}').trim()) as Partial<ProductDraftSuggestion>;
     return {
       name_en: parsed.name_en || params.titleHint,
       name_am: parsed.name_am || '',

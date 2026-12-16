@@ -61,7 +61,7 @@ const STATUS_DOT_COLORS: Record<string, string> = {
   awaiting_payment: '#D97706',
   waiting_seller_shipment: '#EA580C',
   in_fleet: '#0F766E',
-  delivered: '#0A6640',
+  delivered: '#059669',
   cancelled: '#DC2626',
 };
 
@@ -275,7 +275,7 @@ export function SellerDashboardTab({
 
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Delivered Revenue</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1.5">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1.5">
             {formatETB(summary.delivered_revenue)}
           </div>
           <div className="text-xs text-neutral-500 mt-1.5 tabular-nums">
@@ -324,7 +324,7 @@ export function SellerDashboardTab({
               <button
                 type="button"
                 onClick={() => onDaysChange(30)}
-                className="px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer whitespace-nowrap"
+                className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
               >
                 View 30-Day History
               </button>
@@ -332,7 +332,7 @@ export function SellerDashboardTab({
               <button
                 type="button"
                 onClick={onCreateProduct}
-                className="px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer whitespace-nowrap"
+                className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
               >
                 Create Product Listing
               </button>
@@ -348,7 +348,7 @@ export function SellerDashboardTab({
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-[#0A6640]" />
+                <TrendingUp className="w-4 h-4 text-[#C2410C]" />
                 Sales Revenue Trend
               </h2>
               {activeSalesPoint ? (
@@ -400,8 +400,8 @@ export function SellerDashboardTab({
             >
               <defs>
                 <linearGradient id="ethioSalesFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0A6640" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#0A6640" stopOpacity="0.01" />
+                  <stop offset="0%" stopColor="#EA580C" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#EA580C" stopOpacity="0.01" />
                 </linearGradient>
               </defs>
 
@@ -437,7 +437,7 @@ export function SellerDashboardTab({
                     <path
                       d={salesLinePath}
                       fill="none"
-                      stroke="#0A6640"
+                      stroke="#EA580C"
                       strokeWidth="2.25"
                       strokeLinejoin="round"
                       strokeLinecap="round"
@@ -453,7 +453,7 @@ export function SellerDashboardTab({
                             y1={padT}
                             x2={pt.cx}
                             y2={padT + plotH}
-                            stroke="#0A6640"
+                            stroke="#EA580C"
                             strokeOpacity="0.35"
                             strokeDasharray="3 3"
                           />
@@ -463,7 +463,7 @@ export function SellerDashboardTab({
                             cx={pt.cx}
                             cy={pt.cy}
                             r={isHover ? 4.5 : 3}
-                            fill="#0A6640"
+                            fill="#EA580C"
                             stroke="#FFFFFF"
                             strokeWidth="1.5"
                           />
@@ -499,7 +499,7 @@ export function SellerDashboardTab({
                           width={barWidth}
                           height={Math.max(2, delH)}
                           rx={d.pending_etb > 0 ? 0 : 2}
-                          fill="#0A6640"
+                          fill="#EA580C"
                         />
                       )}
                       {d.pending_etb > 0 && (
@@ -558,7 +558,7 @@ export function SellerDashboardTab({
               {salesMode === 'split' ? (
                 <>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-[#0A6640]" />
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#EA580C]" />
                     Delivered ({formatETB(summary.delivered_revenue)})
                   </span>
                   <span className="inline-flex items-center gap-1.5">
@@ -568,7 +568,7 @@ export function SellerDashboardTab({
                 </>
               ) : (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#0A6640]" />
+                  <span className="w-2.5 h-2.5 rounded-sm bg-[#EA580C]" />
                   Daily Gross Sales (ETB)
                 </span>
               )}
@@ -604,7 +604,7 @@ export function SellerDashboardTab({
             <button
               type="button"
               onClick={() => onGoToShipments('waiting')}
-              className="text-xs font-semibold text-[#0A6640] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               Open Queue →
             </button>
@@ -656,7 +656,7 @@ export function SellerDashboardTab({
                 <path
                   d={deliveredOrdersPath}
                   fill="none"
-                  stroke="#0A6640"
+                  stroke="#EA580C"
                   strokeWidth="2"
                   strokeDasharray="4 3"
                   strokeLinejoin="round"
@@ -696,7 +696,7 @@ export function SellerDashboardTab({
                         cx={pt.cx}
                         cy={pt.yDelivered}
                         r={isHover ? 4 : 2.75}
-                        fill="#0A6640"
+                        fill="#EA580C"
                         stroke="#FFFFFF"
                         strokeWidth="1.5"
                       />
@@ -758,7 +758,7 @@ export function SellerDashboardTab({
                 Pending Orders
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 border-t-2 border-dashed border-[#0A6640]" />
+                <span className="w-3 border-t-2 border-dashed border-[#EA580C]" />
                 Delivered Orders
               </span>
             </div>
@@ -823,7 +823,7 @@ export function SellerDashboardTab({
                       <button
                         type="button"
                         onClick={() => onGoToShipments('waiting')}
-                        className="text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer shrink-0"
+                        className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer shrink-0"
                       >
                         Pack now →
                       </button>
@@ -879,7 +879,7 @@ export function SellerDashboardTab({
             <button
               type="button"
               onClick={onGoToProducts}
-              className="text-xs font-semibold text-[#0A6640] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               All Products →
             </button>
@@ -931,7 +931,7 @@ export function SellerDashboardTab({
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-neutral-100 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#0A6640]"
+                        className="h-full rounded-full bg-[#EA580C]"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>

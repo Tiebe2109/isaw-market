@@ -5,7 +5,8 @@ import {
   Plus,
   Package,
   X,
-  ArrowRight,
+  ArrowUpDown,
+  RotateCcw,
   ShieldCheck,
   Truck,
   MapPin,
@@ -21,16 +22,27 @@ import {
   CheckCircle2,
   Building2,
   ShieldAlert,
+  Video,
+  ShoppingBag,
+  ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 import type {
   Address,
+  CartItem,
   GroundingSource,
   Product,
   RfqItem,
   Shop,
   SupplierInquiry,
 } from '../types';
-import { apiFetch, formatETB, DELIVERY_TYPE_LABELS } from '../lib/api';
+import {
+  apiFetch,
+  formatETB,
+  DELIVERY_TYPE_LABELS,
+  getSafeTikTokUrl,
+  extractTikTokVideoId,
+} from '../lib/api';
 import { useI18n } from '../lib/i18n';
 
 type StoreTab = 'products' | 'suppliers' | 'rfqs' | 'workspace';
@@ -39,14 +51,22 @@ interface StorefrontViewProps {
   products: Product[];
   loading: boolean;
   wishlistIds: number[];
+  cartItems?: CartItem[];
   currentUserId?: number | null;
   syncTick?: number;
   activeDestination?: Address | null;
   onOpenAccount?: () => void;
   onOpenDestinationPrompt?: () => void;
   onToggleWishlist: (productId: number) => void;
-  onAddToCart: (productId: number, quantity?: number, rfqQuoteId?: number) => Promise<void>;
-  onGoTrack: () => void;
+  onAddToCart: (
+    productId: number,
+    quantity?: number,
+    rfqQuoteId?: number,
+    openBagImmediately?: boolean
+  ) => Promise<void>;
+  onUpdateCartQty?: (cartItemId: number, newQuantity: number) => Promise<void>;
+  onRemoveCartItem?: (cartItemId: number) => Promise<void>;
+  onOpenCart?: () => void;
   onAskAssistant?: (prompt: string) => void;
 }
 
@@ -72,6 +92,7 @@ export function StorefrontView({
   products,
   loading,
   wishlistIds,
+  cartItems = [],
   currentUserId = null,
   syncTick = 0,
   activeDestination = null,
@@ -79,7 +100,9 @@ export function StorefrontView({
   onOpenDestinationPrompt,
   onToggleWishlist,
   onAddToCart,
-  onGoTrack,
+  onUpdateCartQty,
+  onRemoveCartItem,
+  onOpenCart,
   onAskAssistant,
 }: StorefrontViewProps) {
   const { lang, t, translateCategory, getProductName, getProductDescription } = useI18n();
@@ -95,6 +118,7 @@ export function StorefrontView({
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [deliveryFilter, setDeliveryFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'featured' | 'price_asc' | 'price_desc' | 'moq_asc'>('featured');
   const [wishlistOnly, setWishlistOnly] = useState(false);
   const [shopFilter, setShopFilter] = useState<{
     shopId: number | null;
@@ -106,8 +130,10 @@ export function StorefrontView({
   const [activeImage, setActiveImage] = useState<string>('');
   const [detailQty, setDetailQty] = useState(1);
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [buyingNowId, setBuyingNowId] = useState<number | null>(null);
   const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({});
   const [showAmharic, setShowAmharic] = useState(false);
+  const [showTikTokEmbed, setShowTikTokEmbed] = useState(false);
   const [rates, setRates] = useState<DeliveryRates | null>(null);
   const [previewZone, setPreviewZone] = useState<string>('Bole');
   const [researchLoading, setResearchLoading] = useState(false);
@@ -228,7 +254,7 @@ export function StorefrontView({
   }, [activeDestination]);
 
   const filtered = useMemo(() => {
-    return products.filter((p) => {
+    const base = products.filter((p) => {
       if (wishlistOnly && !wishlistIds.includes(p.id)) return false;
       if (category !== 'All' && p.category !== category) return false;
       if (deliveryFilter !== 'all' && p.delivery_type !== deliveryFilter) return false;
@@ -250,7 +276,35 @@ export function StorefrontView({
       }
       return true;
     });
-  }, [products, category, deliveryFilter, search, wishlistOnly, wishlistIds, shopFilter]);
+
+    if (sortBy === 'price_asc') {
+      return [...base].sort((a, b) => a.base_price - b.base_price);
+    }
+    if (sortBy === 'price_desc') {
+      return [...base].sort((a, b) => b.base_price - a.base_price);
+    }
+    if (sortBy === 'moq_asc') {
+      return [...base].sort((a, b) => Math.max(1, a.moq || 1) - Math.max(1, b.moq || 1));
+    }
+    return base;
+  }, [products, category, deliveryFilter, search, wishlistOnly, wishlistIds, shopFilter, sortBy]);
+
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    category !== 'All' ||
+    deliveryFilter !== 'all' ||
+    wishlistOnly ||
+    sortBy !== 'featured' ||
+    shopFilter !== null;
+
+  const resetCatalogFilters = () => {
+    setSearch('');
+    setCategory('All');
+    setDeliveryFilter('all');
+    setWishlistOnly(false);
+    setSortBy('featured');
+    setShopFilter(null);
+  };
 
   const filteredShops = useMemo(() => {
     const q = supplierSearch.trim().toLowerCase();
@@ -264,14 +318,23 @@ export function StorefrontView({
     );
   }, [shops, supplierSearch]);
 
-  const handleQuickAdd = async (product: Product, qty?: number) => {
+  const handleQuickAdd = async (
+    product: Product,
+    qty?: number,
+    openBagImmediately = false
+  ) => {
     const minOrder = Math.max(1, product.moq || 1);
     const desiredQty = qty != null ? Math.max(minOrder, qty) : minOrder;
-    setAddingId(product.id);
+    if (openBagImmediately) {
+      setBuyingNowId(product.id);
+    } else {
+      setAddingId(product.id);
+    }
     try {
-      await onAddToCart(product.id, desiredQty);
+      await onAddToCart(product.id, desiredQty, undefined, openBagImmediately);
     } finally {
       setAddingId(null);
+      setBuyingNowId(null);
     }
   };
 
@@ -281,6 +344,7 @@ export function StorefrontView({
     setActiveImage(p.main_image);
     setDetailQty(p.stock_qty > 0 ? Math.min(p.stock_qty, moq) : moq);
     setShowAmharic(lang === 'am' && !!p.description_am);
+    setShowTikTokEmbed(false);
     setResearchData(null);
     setResearchLoading(false);
   };
@@ -525,15 +589,6 @@ export function StorefrontView({
     return { unitPrice, bestDiscount };
   };
 
-  const computePriceRange = (p: Product) => {
-    const maxPct = (p.discounts || []).reduce(
-      (max, d) => (d.discount_percent > max ? d.discount_percent : max),
-      0
-    );
-    const minPrice = Math.round(p.base_price * (1 - maxPct / 100) * 100) / 100;
-    return { minPrice, maxPrice: p.base_price, hasRange: maxPct > 0 };
-  };
-
   const computePreviewDeliveryFee = (p: Product) => {
     if (p.delivery_type === 'free') return 0;
     if (p.delivery_type === 'custom' && p.custom_delivery_fee != null) {
@@ -546,168 +601,99 @@ export function StorefrontView({
   };
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 space-y-10">
-      {/* Hero Split */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-2xl p-8 sm:p-10 flex flex-col justify-between">
-          <div>
-            <p className="text-xs font-semibold tracking-wide text-[#0A6640] uppercase mb-3">
-              {t('hero.eyebrow')}
-            </p>
-            <h1 className="font-display text-3xl sm:text-5xl font-bold text-neutral-900 tracking-tight leading-[1.12] text-balance">
-              {t('hero.title')}
-            </h1>
-            <p className="mt-4 text-base text-neutral-600 leading-relaxed max-w-xl">
-              {t('hero.subtitle')}
-            </p>
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+      {/* Horizontal Search & Tools Toolbar */}
+      <section
+        aria-label="Marketplace search and tools"
+        className="bg-white border border-neutral-200 rounded-xl p-3 sm:p-4 space-y-3"
+      >
+        {/* Row 1: Primary Horizontal Search + Filter/Sort/Action Tools */}
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                if (storeTab !== 'products') setStoreTab('products');
+              }}
+              placeholder={t('store.searchPlaceholder')}
+              className="w-full pl-10 pr-9 py-2.5 min-h-[42px] text-sm rounded-lg border border-neutral-200 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a
-              href="#catalog"
-              onClick={() => setStoreTab('products')}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] transition-colors whitespace-nowrap"
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 lg:pb-0 shrink-0">
+            <select
+              value={deliveryFilter}
+              onChange={(e) => {
+                setDeliveryFilter(e.target.value);
+                if (storeTab !== 'products') setStoreTab('products');
+              }}
+              aria-label={t('store.allDeliveryModes')}
+              className="px-3 py-2 min-h-[42px] text-xs font-medium rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 focus:outline-none focus:border-[#EA580C] cursor-pointer whitespace-nowrap shrink-0"
             >
-              {t('hero.ctaSource')}
-              <ArrowRight className="w-4 h-4" />
-            </a>
+              <option value="all">{t('store.allDeliveryModes')}</option>
+              <option value="free">{t('store.freeDelivery')}</option>
+              <option value="platform">{t('store.standardFleet')}</option>
+              <option value="custom">{t('store.customFlatRate')}</option>
+              <option value="cod_only">{t('store.codOnly')}</option>
+            </select>
+
+            <div className="relative inline-flex items-center shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500 absolute left-3 pointer-events-none" />
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(
+                    e.target.value as 'featured' | 'price_asc' | 'price_desc' | 'moq_asc'
+                  );
+                  if (storeTab !== 'products') setStoreTab('products');
+                }}
+                aria-label={t('store.sortFeatured')}
+                className="pl-8 pr-3 py-2 min-h-[42px] text-xs font-medium rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 focus:outline-none focus:border-[#EA580C] cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <option value="featured">{t('store.sortFeatured')}</option>
+                <option value="price_asc">{t('store.sortPriceAsc')}</option>
+                <option value="price_desc">{t('store.sortPriceDesc')}</option>
+                <option value="moq_asc">{t('store.sortMoqAsc')}</option>
+              </select>
+            </div>
+
             <button
               type="button"
-              onClick={() => openRfqModal()}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[#0A6640] bg-[#E6F4EE]/60 text-[#0A6640] text-sm font-semibold hover:bg-[#E6F4EE] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <FileText className="w-4 h-4" />
-              {t('hero.ctaRfq')}
-            </button>
-            <button
-              type="button"
-              onClick={onGoTrack}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-neutral-300 bg-white text-neutral-800 text-sm font-semibold hover:border-neutral-900 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {t('hero.ctaTrack')}
-            </button>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 bg-neutral-900 rounded-2xl overflow-hidden relative min-h-[280px] border border-neutral-200">
-          <img
-            src="/assets/aistudio/prod_1772914194176_394064124_7b077c3f.webp"
-            alt="iSaw market Flagship Wholesale Supply"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-6">
-            <p className="text-xs text-neutral-300 font-medium">
-              {t('hero.flagshipTag')}
-            </p>
-            <p className="font-display text-lg font-bold text-white mt-1">
-              ROG Zephyrus G16 Studio Edition
-            </p>
-            <p className="font-mono text-sm text-amber-300 font-semibold tabular-nums mt-1">
-              ETB 142,000 · {t('hero.bulkAvailable')}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4-Column Alibaba B2B Trade Assurance Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">{t('vp.escrowLabel')}</div>
-          <div className="font-display text-xl font-bold text-[#0A6640] mt-1">
-            {t('vp.escrowTitle')}
-          </div>
-          <p className="text-xs text-neutral-600 mt-1.5">
-            {t('vp.escrowDesc')}
-          </p>
-        </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">{t('vp.rfqLabel')}</div>
-          <div className="font-display text-xl font-bold text-neutral-900 mt-1">
-            {t('vp.rfqTitle')}
-          </div>
-          <p className="text-xs text-neutral-600 mt-1.5">
-            {t('vp.rfqDesc')}
-          </p>
-        </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">{t('vp.logisticsLabel')}</div>
-          <div className="font-mono text-xl font-bold text-neutral-900 tabular-nums mt-1">
-            ETB 40 – 350
-          </div>
-          <p className="text-xs text-neutral-600 mt-1.5">
-            {t('vp.logisticsDesc')}
-          </p>
-        </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">{t('vp.chatLabel')}</div>
-          <div className="font-display text-xl font-bold text-neutral-900 mt-1">
-            {t('vp.chatTitle')}
-          </div>
-          <p className="text-xs text-neutral-600 mt-1.5">
-            {t('vp.chatDesc')}
-          </p>
-        </div>
-      </section>
-
-      {/* Main Alibaba Sourcing Switcher + Workspace */}
-      <section id="catalog" className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 pb-4">
-          <div className="flex items-center gap-1.5 p-1 bg-neutral-100 rounded-xl w-fit max-w-full overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setStoreTab('products')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                storeTab === 'products'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
+              onClick={() => {
+                setWishlistOnly((v) => !v);
+                if (storeTab !== 'products') setStoreTab('products');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[42px] rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                wishlistOnly
+                  ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
+                  : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
               }`}
             >
-              {t('store.tabProducts', { count: filtered.length })}
+              <Heart
+                className={`w-3.5 h-3.5 ${wishlistOnly ? 'fill-[#EA580C] text-[#C2410C]' : ''}`}
+              />
+              <span>{t('store.saved', { count: wishlistIds.length })}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setStoreTab('suppliers')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                storeTab === 'suppliers'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              {t('store.tabSuppliers', { count: shops.length })}
-            </button>
-            <button
-              type="button"
-              onClick={() => setStoreTab('rfqs')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                storeTab === 'rfqs'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              {t('store.tabRfqs')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setStoreTab('workspace')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                storeTab === 'workspace'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              {t('store.tabWorkspace', { count: myRfqs.length + inquiries.length })}
-            </button>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
             {onOpenDestinationPrompt && (
               <button
                 type="button"
                 onClick={onOpenDestinationPrompt}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[42px] text-xs font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <MapPin className="w-3.5 h-3.5 text-[#0A6640] shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
                 <span>
                   {activeDestination
                     ? t('store.shipTo', {
@@ -721,23 +707,109 @@ export function StorefrontView({
                 </span>
               </button>
             )}
+
             <button
               type="button"
               onClick={() => openRfqModal()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[42px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              {t('store.postRfq')}
+              <span>{t('store.postRfq')}</span>
             </button>
           </div>
         </div>
 
+        {/* Row 2: Horizontal Marketplace Tabs + Category Filters */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pt-3 border-t border-neutral-100">
+          <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg w-fit max-w-full overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setStoreTab('products')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                storeTab === 'products'
+                  ? 'bg-white text-neutral-900 shadow-sm'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              {t('store.tabProducts', { count: filtered.length })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoreTab('suppliers')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                storeTab === 'suppliers'
+                  ? 'bg-white text-neutral-900 shadow-sm'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              {t('store.tabSuppliers', { count: shops.length })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoreTab('rfqs')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                storeTab === 'rfqs'
+                  ? 'bg-white text-neutral-900 shadow-sm'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              {t('store.tabRfqs')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoreTab('workspace')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                storeTab === 'workspace'
+                  ? 'bg-white text-neutral-900 shadow-sm'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              {t('store.tabWorkspace', { count: myRfqs.length + inquiries.length })}
+            </button>
+          </div>
+
+          {storeTab === 'products' && (
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg max-w-full overflow-x-auto">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      category === cat
+                        ? 'bg-white text-[#C2410C] shadow-sm'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    {translateCategory(cat)}
+                  </button>
+                ))}
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetCatalogFilters}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:text-neutral-900 hover:border-neutral-300 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>{t('store.resetFilters')}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Main Catalog & Sourcing List */}
+      <section id="catalog" className="space-y-5">
         {b2bBanner && (
           <div
             className={`px-4 py-3 rounded-xl text-xs font-medium flex items-center justify-between gap-3 border ${
               b2bBanner.type === 'err'
                 ? 'bg-red-50 border-red-200 text-red-800'
-                : 'bg-[#F3FAF6] border-[#B7E1CD] text-[#0A6640]'
+                : 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]'
             }`}
           >
             <span>{b2bBanner.text}</span>
@@ -753,80 +825,12 @@ export function StorefrontView({
 
         {/* TAB 1: PRODUCTS CATALOG */}
         {storeTab === 'products' && (
-          <div className="space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div>
-                <h2 className="font-display text-2xl font-bold text-neutral-900">
-                  {t('store.catalogHeading')}
-                </h2>
-                <p className="text-sm text-neutral-500 mt-0.5">
-                  {t('store.catalogSubheading', { count: filtered.length })}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
-                  <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={t('store.searchPlaceholder')}
-                    className="pl-9 pr-4 py-2 text-sm rounded-lg border border-neutral-200 bg-white w-60 focus:outline-none focus:border-[#0A6640]"
-                  />
-                </div>
-
-                <select
-                  value={deliveryFilter}
-                  onChange={(e) => setDeliveryFilter(e.target.value)}
-                  className="px-3 py-2 text-sm rounded-lg border border-neutral-200 bg-white text-neutral-700 focus:outline-none focus:border-[#0A6640]"
-                >
-                  <option value="all">{t('store.allDeliveryModes')}</option>
-                  <option value="free">{t('store.freeDelivery')}</option>
-                  <option value="platform">{t('store.standardFleet')}</option>
-                  <option value="custom">{t('store.customFlatRate')}</option>
-                  <option value="cod_only">{t('store.codOnly')}</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 p-1 bg-neutral-100 rounded-xl w-fit max-w-full overflow-x-auto">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategory(cat)}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      category === cat
-                        ? 'bg-white text-neutral-900 shadow-sm'
-                        : 'text-neutral-600 hover:text-neutral-900'
-                    }`}
-                  >
-                    {translateCategory(cat)}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setWishlistOnly((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  wishlistOnly
-                    ? 'border-[#0A6640] bg-[#E6F4EE] text-[#0A6640]'
-                    : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
-                }`}
-              >
-                <Heart
-                  className={`w-3.5 h-3.5 ${wishlistOnly ? 'fill-[#0A6640] text-[#0A6640]' : ''}`}
-                />
-                {t('store.saved', { count: wishlistIds.length })}
-              </button>
-            </div>
+          <div className="space-y-5">
 
             {shopFilter && (
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#F3FAF6] border border-[#B7E1CD] text-xs">
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-xs">
                 <div className="flex items-center gap-2 text-neutral-700">
-                  <Store className="w-4 h-4 text-[#0A6640]" />
+                  <Store className="w-4 h-4 text-[#C2410C]" />
                   <span>
                     Showing listings from supplier:{' '}
                     <strong className="text-neutral-900">{shopFilter.name}</strong>
@@ -835,7 +839,7 @@ export function StorefrontView({
                 <button
                   type="button"
                   onClick={() => setShopFilter(null)}
-                  className="inline-flex items-center gap-1 font-semibold text-[#0A6640] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:underline cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                   All Suppliers
@@ -844,11 +848,11 @@ export function StorefrontView({
             )}
 
             {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                   <div
                     key={n}
-                    className="bg-white border border-neutral-200 rounded-xl h-96 animate-pulse"
+                    className="bg-white border border-neutral-200 rounded-xl h-88 animate-pulse"
                   />
                 ))}
               </div>
@@ -862,13 +866,13 @@ export function StorefrontView({
                 <button
                   type="button"
                   onClick={() => openRfqModal({ title: search })}
-                  className="px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                 >
                   {t('hero.ctaRfq')}
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {filtered.map((product) => {
                   const isWished = wishlistIds.includes(product.id);
                   const isPlatform = product.seller_role === 'admin';
@@ -877,12 +881,16 @@ export function StorefrontView({
                   const moq = Math.max(1, product.moq || 1);
                   const unitLabel = product.unit_label || 'piece';
                   const leadDays = Math.max(1, product.lead_time_days || 3);
-                  const { minPrice, maxPrice, hasRange } = computePriceRange(product);
+                  const inBagItem = cartItems.find((c) => c.product_id === product.id) || null;
+                  const canAddMore = product.stock_qty >= moq && !isOwnItem;
+                  const isCardBusy = addingId === product.id || buyingNowId === product.id;
 
                   return (
                     <article
                       key={product.id}
-                      className="bg-white border border-neutral-200 rounded-xl overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                      className={`bg-white border rounded-xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                        inBagItem ? 'border-[#EA580C]/60' : 'border-neutral-200'
+                      }`}
                     >
                       <div
                         onClick={() => openDetail(product)}
@@ -920,14 +928,20 @@ export function StorefrontView({
                         </button>
                       </div>
 
-                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
                         <div>
                           <div className="text-xs text-neutral-500 flex items-center gap-1.5 flex-wrap">
                             <span>{translateCategory(product.category)}</span>
                             <span aria-hidden="true">·</span>
                             <span>{product.condition}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#0A6640] font-medium">
+                            <span
+                              className={
+                                product.delivery_type === 'free'
+                                  ? 'text-[#059669] font-semibold'
+                                  : 'text-neutral-600 font-medium'
+                              }
+                            >
                               {product.delivery_type === 'free'
                                 ? t('store.freeDelivery')
                                 : product.delivery_type === 'cod_only'
@@ -940,7 +954,7 @@ export function StorefrontView({
 
                           <h3
                             onClick={() => openDetail(product)}
-                            className="font-display text-base font-semibold text-neutral-900 mt-1.5 cursor-pointer hover:text-[#0A6640] line-clamp-2"
+                            className="font-display text-base font-semibold text-[#0F172A] mt-1.5 cursor-pointer hover:text-[#C2410C] line-clamp-2"
                           >
                             {getProductName(product)}
                           </h3>
@@ -961,12 +975,12 @@ export function StorefrontView({
                                   name: shopLabel,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 font-medium hover:text-[#0A6640] cursor-pointer min-w-0"
+                              className="inline-flex items-center gap-1.5 font-medium hover:text-[#C2410C] cursor-pointer min-w-0"
                             >
-                              <Store className="w-3 h-3 text-[#0A6640] shrink-0" />
+                              <Store className="w-3 h-3 text-[#0F172A] shrink-0" />
                               <span className="truncate">{shopLabel}</span>
                               {(product.shop_verified || isPlatform) && (
-                                <ShieldCheck className="w-3 h-3 text-[#0A6640] shrink-0" />
+                                <ShieldCheck className="w-3 h-3 text-[#059669] shrink-0" />
                               )}
                             </button>
                             <span className="text-neutral-400 shrink-0">
@@ -976,52 +990,56 @@ export function StorefrontView({
                         </div>
 
                         <div className="pt-3 border-t border-neutral-100 space-y-3">
-                          <div className="flex items-end justify-between gap-3">
-                            <div>
-                              <div className="font-mono text-base font-bold text-neutral-900 tabular-nums">
-                                {hasRange
-                                  ? `${formatETB(minPrice)} – ${maxPrice.toLocaleString()}`
-                                  : formatETB(product.base_price)}
-                                <span className="text-[11px] font-sans font-normal text-neutral-500">
-                                  {' '}
-                                  / {unitLabel}
-                                </span>
-                              </div>
-                              <div className="text-[11px] text-neutral-600 mt-0.5 flex items-center gap-2">
-                                <span className="font-semibold text-neutral-800">
-                                  {t('store.minOrder', {
-                                    moq,
-                                    unit: `${unitLabel}${moq > 1 && lang === 'en' ? 's' : ''}`,
-                                  })}
-                                </span>
-                                <span>·</span>
-                                <span>{t('store.leadDays', { days: leadDays })}</span>
-                              </div>
+                          <div>
+                            <div className="font-mono text-base font-bold text-[#0F172A] tabular-nums">
+                              {formatETB(product.base_price)}
+                              <span className="text-[11px] font-sans font-normal text-neutral-500">
+                                {' '}
+                                / {unitLabel}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-neutral-600 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-neutral-800">
+                                {t('store.minOrder', {
+                                  moq,
+                                  unit: `${unitLabel}${moq > 1 && lang === 'en' ? 's' : ''}`,
+                                })}
+                              </span>
+                              <span>·</span>
+                              <span>{t('store.leadDays', { days: leadDays })}</span>
+                              {getSafeTikTokUrl(product.tiktok_url) && (
+                                <>
+                                  <span>·</span>
+                                  <span className="inline-flex items-center gap-1 text-neutral-700 font-medium">
+                                    <Video className="w-3 h-3" />
+                                    TikTok
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={
-                                addingId === product.id || product.stock_qty < moq || isOwnItem
-                              }
-                              onClick={() => handleQuickAdd(product, moq)}
-                              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                            >
-                              {!isOwnItem && <Plus className="w-3.5 h-3.5" />}
-                              {isOwnItem
-                                ? t('store.yourShopItem')
-                                : product.stock_qty < moq
-                                ? t('store.insufficientStock')
-                                : addingId === product.id
-                                ? t('store.adding')
-                                : t('store.addToBagQty', {
-                                    qty: moq,
-                                    unit: `${unitLabel}${moq > 1 && lang === 'en' ? 's' : ''}`,
-                                  })}
-                            </button>
-                            {!isOwnItem && (
+                          {/* Clean Card Footer Actions */}
+                          {isOwnItem ? (
+                            <div className="px-3 py-2 rounded-lg bg-neutral-100 text-neutral-500 text-xs font-semibold text-center">
+                              {t('store.yourShopItem')}
+                            </div>
+                          ) : product.stock_qty < moq ? (
+                            <div className="px-3 py-2 rounded-lg bg-neutral-100 text-neutral-500 text-xs font-semibold text-center">
+                              {t('store.insufficientStock')}
+                            </div>
+                          ) : inBagItem ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onOpenCart?.()}
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#EA580C] transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  In Bag ({inBagItem.quantity}) · Checkout
+                                </span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1033,12 +1051,46 @@ export function StorefrontView({
                                   })
                                 }
                                 title={t('store.contactSupplier')}
-                                className="px-3 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer whitespace-nowrap"
+                                className="px-3 py-2 min-h-[38px] rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
                               >
                                 {t('store.chat')}
                               </button>
-                            )}
-                          </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isCardBusy || !canAddMore}
+                                onClick={() => handleQuickAdd(product, moq)}
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                              >
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {addingId === product.id
+                                    ? t('store.adding')
+                                    : t('store.addToBagQty', {
+                                        qty: moq,
+                                        unit: `${unitLabel}${moq > 1 && lang === 'en' ? 's' : ''}`,
+                                      })}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openContactModal({
+                                    sellerId: product.seller_id,
+                                    supplierName: shopLabel,
+                                    productId: product.id,
+                                    productName: product.name_en,
+                                  })
+                                }
+                                title={t('store.contactSupplier')}
+                                className="px-3 py-2 min-h-[38px] rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
+                              >
+                                {t('store.chat')}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </article>
@@ -1067,7 +1119,7 @@ export function StorefrontView({
                   value={supplierSearch}
                   onChange={(e) => setSupplierSearch(e.target.value)}
                   placeholder={t('store.filterSupplierPlaceholder')}
-                  className="pl-9 pr-4 py-2 text-sm rounded-lg border border-neutral-200 bg-white w-64 focus:outline-none focus:border-[#0A6640]"
+                  className="pl-9 pr-4 py-2 text-sm rounded-lg border border-neutral-200 bg-white w-64 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
@@ -1102,7 +1154,7 @@ export function StorefrontView({
                               className="w-12 h-12 rounded-xl object-cover border border-neutral-200 shrink-0"
                             />
                           ) : (
-                            <div className="w-12 h-12 rounded-xl bg-[#E6F4EE] text-[#0A6640] flex items-center justify-center shrink-0">
+                            <div className="w-12 h-12 rounded-xl bg-[#FFF7ED] text-[#C2410C] flex items-center justify-center shrink-0">
                               <Store className="w-5 h-5" />
                             </div>
                           )}
@@ -1110,7 +1162,7 @@ export function StorefrontView({
                             <h3 className="font-display text-base font-bold text-neutral-900 flex items-center gap-1.5">
                               <span className="truncate">{shop.shop_name}</span>
                               {Boolean(shop.is_verified) && (
-                                <ShieldCheck className="w-4 h-4 text-[#0A6640] shrink-0" />
+                                <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
                               )}
                             </h3>
                             <p className="text-xs text-neutral-500 mt-0.5">
@@ -1143,7 +1195,7 @@ export function StorefrontView({
                           </div>
                           <div>
                             <div className="text-[10px] text-neutral-500 uppercase">Orders</div>
-                            <div className="font-mono font-bold text-[#0A6640] tabular-nums mt-0.5">
+                            <div className="font-mono font-bold text-[#C2410C] tabular-nums mt-0.5">
                               {shop.order_count ?? 0}
                             </div>
                           </div>
@@ -1161,7 +1213,7 @@ export function StorefrontView({
                             });
                             setStoreTab('products');
                           }}
-                          className="flex-1 py-2 px-3 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                          className="flex-1 py-2 px-3 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                         >
                           {t('store.browseSupplierStore')}
                         </button>
@@ -1174,7 +1226,7 @@ export function StorefrontView({
                                 supplierName: shop.shop_name,
                               })
                             }
-                            className="py-2 px-3 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                            className="py-2 px-3 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
                             {t('store.contactSupplier')}
                           </button>
@@ -1203,7 +1255,7 @@ export function StorefrontView({
               <button
                 type="button"
                 onClick={() => openRfqModal()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer w-fit"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer w-fit"
               >
                 <FileText className="w-4 h-4" />
                 {t('store.submitNewRfq')}
@@ -1221,7 +1273,7 @@ export function StorefrontView({
                 <button
                   type="button"
                   onClick={() => onOpenAccount?.()}
-                  className="px-5 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                 >
                   {t('store.signInRegister')}
                 </button>
@@ -1246,7 +1298,7 @@ export function StorefrontView({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-[11px] font-semibold text-[#0A6640]">
+                        <div className="text-[11px] font-semibold text-[#C2410C]">
                           RFQ #{rfq.id} · {rfq.category} · Ship to {rfq.destination_city}
                         </div>
                         <h3 className="font-display text-base font-bold text-neutral-900 mt-1">
@@ -1266,7 +1318,7 @@ export function StorefrontView({
                           Qty: {rfq.quantity} {rfq.unit_label}
                         </span>
                         {rfq.target_unit_price && (
-                          <span className="font-mono text-[#0A6640] tabular-nums">
+                          <span className="font-mono text-[#C2410C] tabular-nums">
                             Target: {formatETB(rfq.target_unit_price)}/{rfq.unit_label}
                           </span>
                         )}
@@ -1293,7 +1345,7 @@ export function StorefrontView({
                 <button
                   type="button"
                   onClick={() => onOpenAccount?.()}
-                  className="px-5 py-2.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -1314,7 +1366,7 @@ export function StorefrontView({
                     <button
                       type="button"
                       onClick={() => openRfqModal()}
-                      className="px-3.5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                      className="px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                     >
                       + Post RFQ
                     </button>
@@ -1377,7 +1429,7 @@ export function StorefrontView({
                                     key={q.id}
                                     className={`p-3.5 rounded-xl border text-xs space-y-2 ${
                                       q.status === 'accepted'
-                                        ? 'border-[#0A6640] bg-[#F3FAF6]'
+                                        ? 'border-[#EA580C] bg-[#FFF7ED]'
                                         : q.status === 'rejected'
                                         ? 'border-neutral-200 bg-neutral-50 opacity-60'
                                         : 'border-neutral-200 bg-white'
@@ -1388,7 +1440,7 @@ export function StorefrontView({
                                         <div className="font-semibold text-neutral-900 flex items-center gap-1">
                                           <span>{q.shop_name || q.seller_name}</span>
                                           {Boolean(q.shop_verified) && (
-                                            <ShieldCheck className="w-3.5 h-3.5 text-[#0A6640]" />
+                                            <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
                                           )}
                                         </div>
                                         <div className="text-[11px] text-neutral-500">
@@ -1396,7 +1448,7 @@ export function StorefrontView({
                                           {q.lead_time_days}d
                                         </div>
                                       </div>
-                                      <div className="text-right font-mono font-bold text-[#0A6640] tabular-nums">
+                                      <div className="text-right font-mono font-bold text-[#C2410C] tabular-nums">
                                         {formatETB(q.quoted_unit_price)}/{rfq.unit_label}
                                       </div>
                                     </div>
@@ -1418,7 +1470,7 @@ export function StorefrontView({
                                           type="button"
                                           disabled={acceptingQuoteId === q.id}
                                           onClick={() => handleAcceptQuote(rfq, q.id)}
-                                          className="px-3 py-1.5 rounded-lg bg-[#0A6640] text-white font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                                          className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                                         >
                                           {acceptingQuoteId === q.id
                                             ? 'Accepting...'
@@ -1428,7 +1480,7 @@ export function StorefrontView({
                                         </button>
                                       )}
                                       {q.status === 'accepted' && (
-                                        <span className="inline-flex items-center gap-1 font-semibold text-[#0A6640]">
+                                        <span className="inline-flex items-center gap-1 font-semibold text-[#C2410C]">
                                           <CheckCircle2 className="w-3.5 h-3.5" />
                                           Accepted Quote
                                         </span>
@@ -1443,7 +1495,7 @@ export function StorefrontView({
                                               q.id
                                             )
                                           }
-                                          className="px-2.5 py-1 rounded-lg border border-[#0A6640] text-[#0A6640] font-semibold hover:bg-[#E6F4EE] cursor-pointer"
+                                          className="px-2.5 py-1 rounded-lg border border-[#EA580C] text-[#C2410C] font-semibold hover:bg-[#FFF7ED] cursor-pointer"
                                         >
                                           Order Quoted Deal in Bag
                                         </button>
@@ -1554,7 +1606,7 @@ export function StorefrontView({
                                   key={m.id}
                                   className={`p-3 rounded-xl text-xs max-w-[85%] ${
                                     isMine
-                                      ? 'ml-auto bg-[#E6F4EE] text-neutral-900'
+                                      ? 'ml-auto bg-[#FFF7ED] text-neutral-900'
                                       : 'bg-neutral-100 text-neutral-800'
                                   }`}
                                 >
@@ -1580,13 +1632,13 @@ export function StorefrontView({
                                 }
                               }}
                               placeholder="Write a reply..."
-                              className="flex-1 px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                              className="flex-1 px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                             />
                             <button
                               type="button"
                               disabled={sendingReplyId === thread.id}
                               onClick={() => handleSendReply(thread.id)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                             >
                               <Send className="w-3.5 h-3.5" />
                               Send
@@ -1655,7 +1707,7 @@ export function StorefrontView({
                             onClick={() => setActiveImage(imgUrl)}
                             className={`w-16 h-12 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer ${
                               (activeImage || selectedProduct.main_image) === imgUrl
-                                ? 'border-[#0A6640]'
+                                ? 'border-[#EA580C]'
                                 : 'border-neutral-200 opacity-75 hover:opacity-100'
                             }`}
                           >
@@ -1679,7 +1731,7 @@ export function StorefrontView({
                             className="w-9 h-9 rounded-lg object-cover border border-neutral-200 shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-lg bg-[#E6F4EE] text-[#0A6640] flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-lg bg-[#FFF7ED] text-[#C2410C] flex items-center justify-center shrink-0">
                             <Store className="w-4 h-4" />
                           </div>
                         )}
@@ -1688,7 +1740,7 @@ export function StorefrontView({
                             <span>{shopLabel}</span>
                             {(selectedProduct.shop_verified ||
                               selectedProduct.seller_role === 'admin') && (
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#0A6640] shrink-0" />
+                              <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
                             )}
                           </div>
                           <div className="text-[11px] text-neutral-500 truncate">
@@ -1711,7 +1763,7 @@ export function StorefrontView({
                           setStoreTab('products');
                           setSelectedProduct(null);
                         }}
-                        className="text-[11px] font-semibold text-[#0A6640] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        className="text-[11px] font-semibold text-[#C2410C] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         View Store
                       </button>
@@ -1721,17 +1773,17 @@ export function StorefrontView({
                     <div className="border border-neutral-200 rounded-xl p-3.5 bg-neutral-50/70 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-semibold text-neutral-700 flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-[#0A6640]" />
+                          <MapPin className="w-3.5 h-3.5 text-[#C2410C]" />
                           Estimate Delivery Fee
                         </span>
-                        <span className="font-mono font-bold text-[#0A6640] tabular-nums">
+                        <span className="font-mono font-bold text-[#C2410C] tabular-nums">
                           {previewFee === 0 ? 'FREE' : formatETB(previewFee)}
                         </span>
                       </div>
                       <select
                         value={previewZone}
                         onChange={(e) => setPreviewZone(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                       >
                         <optgroup label="Addis Ababa Subcities">
                           {(rates?.addis_subcities || ['Bole', 'Kirkos', 'Yeka', 'Arada']).map(
@@ -1753,6 +1805,55 @@ export function StorefrontView({
                         </optgroup>
                       </select>
                     </div>
+
+                    {(() => {
+                      const safeTikTokUrl = getSafeTikTokUrl(selectedProduct.tiktok_url);
+                      if (!safeTikTokUrl) return null;
+                      const videoId = extractTikTokVideoId(safeTikTokUrl);
+                      return (
+                        <div className="border border-neutral-200 rounded-xl p-3.5 bg-neutral-50/70 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-xs font-semibold text-neutral-800 inline-flex items-center gap-1.5">
+                              <Video className="w-3.5 h-3.5 text-[#C2410C]" />
+                              <span>{t('store.tiktokVideo')}</span>
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {videoId && (
+                                <button
+                                  type="button"
+                                  onClick={() => setShowTikTokEmbed((v) => !v)}
+                                  className="px-2.5 py-1 rounded-lg border border-neutral-200 bg-white text-[11px] font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
+                                >
+                                  {showTikTokEmbed
+                                    ? t('store.hideVideo')
+                                    : t('store.previewVideo')}
+                                </button>
+                              )}
+                              <a
+                                href={safeTikTokUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EA580C] text-white text-[11px] font-semibold hover:bg-[#C2410C] whitespace-nowrap"
+                              >
+                                <span>{t('store.watchOnTikTok')}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </div>
+
+                          {showTikTokEmbed && videoId && (
+                            <div className="rounded-lg overflow-hidden border border-neutral-200 bg-black aspect-[9/16] max-h-[420px] mx-auto">
+                              <iframe
+                                src={`https://www.tiktok.com/embed/v2/${videoId}`}
+                                title={`${selectedProduct.name_en} TikTok Video`}
+                                allow="encrypted-media; fullscreen"
+                                className="w-full h-full border-0"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex flex-col justify-between gap-5">
@@ -1765,7 +1866,7 @@ export function StorefrontView({
                       )}
 
                       <div className="mt-4 flex items-baseline gap-2.5 flex-wrap">
-                        <span className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums">
+                        <span className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums">
                           {formatETB(unitPrice)}
                         </span>
                         <span className="text-xs text-neutral-500">/ {unitLabel}</span>
@@ -1775,7 +1876,7 @@ export function StorefrontView({
                           </span>
                         )}
                         {bestDiscount > 0 && (
-                          <span className="text-xs font-semibold text-[#0A6640]">
+                          <span className="text-xs font-semibold text-[#C2410C]">
                             {bestDiscount}% bulk discount applied
                           </span>
                         )}
@@ -1852,48 +1953,6 @@ export function StorefrontView({
                           : getProductDescription(selectedProduct)}
                       </p>
 
-                      {selectedProduct.discounts.length > 0 && (
-                        <div className="mt-5 border border-neutral-200 rounded-xl overflow-hidden">
-                          <div className="bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-700 border-b border-neutral-200">
-                            Bulk Quantity Tiers (Click to select)
-                          </div>
-                          <div className="divide-y divide-neutral-100">
-                            {selectedProduct.discounts.map((d, idx) => {
-                              const isTierActive =
-                                detailQty >= d.min_qty &&
-                                (d.max_qty == null || detailQty <= d.max_qty);
-                              return (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => {
-                                    const targetQty = Math.max(moq, d.min_qty);
-                                    if (selectedProduct.stock_qty > 0) {
-                                      setDetailQty(Math.min(selectedProduct.stock_qty, targetQty));
-                                    }
-                                  }}
-                                  className={`w-full text-left px-3.5 py-2 flex items-center justify-between text-xs cursor-pointer hover:bg-[#E6F4EE]/40 transition-colors ${
-                                    isTierActive ? 'bg-[#E6F4EE]/70 font-semibold' : ''
-                                  }`}
-                                >
-                                  <span className="font-mono text-neutral-700">
-                                    {d.min_qty}
-                                    {d.max_qty ? `–${d.max_qty}` : '+'} {unitLabel}s
-                                  </span>
-                                  <span className="font-semibold text-[#0A6640]">
-                                    {d.discount_percent}% off (
-                                    {formatETB(
-                                      selectedProduct.base_price * (1 - d.discount_percent / 100)
-                                    )}
-                                    /{unitLabel})
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
                       {/* Direct Supplier Actions */}
                       {!isOwnItem && (
                         <div className="mt-4 grid grid-cols-2 gap-2">
@@ -1909,7 +1968,7 @@ export function StorefrontView({
                                 productName: prod.name_en,
                               });
                             }}
-                            className="py-2 px-3 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-800 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                            className="py-2 px-3 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-800 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
                             {t('store.contactSupplier')}
                           </button>
@@ -1926,7 +1985,7 @@ export function StorefrontView({
                                 targetPrice: prod.base_price,
                               });
                             }}
-                            className="py-2 px-3 rounded-lg border border-[#0A6640] text-xs font-semibold text-[#0A6640] hover:bg-[#E6F4EE] cursor-pointer"
+                            className="py-2 px-3 rounded-lg border border-[#EA580C] text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] cursor-pointer"
                           >
                             {t('store.requestBulkQuote')}
                           </button>
@@ -1940,7 +1999,7 @@ export function StorefrontView({
                             type="button"
                             disabled={researchLoading}
                             onClick={() => handleProductSearchCheck(selectedProduct)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A6640] hover:underline cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer disabled:opacity-50"
                           >
                             {researchLoading ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1962,7 +2021,7 @@ export function StorefrontView({
                                 setSelectedProduct(null);
                                 onAskAssistant(prompt);
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 hover:text-[#0A6640] cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 hover:text-[#C2410C] cursor-pointer"
                             >
                               <MessageSquare className="w-3.5 h-3.5" />
                               Ask Assistant
@@ -1987,7 +2046,7 @@ export function StorefrontView({
                                         href={src.uri}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0A6640] hover:underline max-w-[200px] truncate"
+                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] hover:underline max-w-[200px] truncate"
                                       >
                                         <ExternalLink className="w-3 h-3 shrink-0" />
                                         <span className="truncate">{src.title}</span>
@@ -2002,51 +2061,221 @@ export function StorefrontView({
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-neutral-200 space-y-2">
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center border border-neutral-200 rounded-lg">
-                          <button
-                            type="button"
-                            disabled={detailQty <= moq}
-                            onClick={() => setDetailQty((q) => Math.max(moq, q - 1))}
-                            className="px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                          >
-                            −
-                          </button>
-                          <span className="px-3 font-mono text-sm font-semibold tabular-nums">
-                            {detailQty}
+                    <div className="pt-4 border-t border-neutral-200 space-y-3">
+                      {/* Wholesale Quick-Roll Quantity Selector */}
+                      <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-neutral-200 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-neutral-700">
+                            Order Quantity ({unitLabel}s)
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDetailQty((q) => Math.min(selectedProduct.stock_qty, q + 1))
-                            }
-                            className="px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer"
-                          >
-                            +
-                          </button>
+                          <span className="text-[11px] font-mono text-neutral-500 tabular-nums">
+                            {selectedProduct.stock_qty} available
+                          </span>
                         </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center border border-neutral-200 rounded-lg bg-white overflow-hidden">
+                            <button
+                              type="button"
+                              disabled={detailQty <= moq}
+                              onClick={() => setDetailQty((q) => Math.max(moq, q - 1))}
+                              className="px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                            >
+                              −
+                            </button>
+                            <input
+                              type="number"
+                              min={moq}
+                              max={selectedProduct.stock_qty}
+                              value={detailQty}
+                              onChange={(e) => {
+                                const val = Math.floor(Number(e.target.value));
+                                if (!Number.isFinite(val)) return;
+                                setDetailQty(
+                                  Math.max(moq, Math.min(selectedProduct.stock_qty, val))
+                                );
+                              }}
+                              aria-label="Detail order quantity"
+                              className="w-16 text-center font-mono text-sm font-semibold tabular-nums py-2 border-x border-neutral-200 focus:outline-none focus:bg-[#FFF7ED]"
+                            />
+                            <button
+                              type="button"
+                              disabled={detailQty >= selectedProduct.stock_qty}
+                              onClick={() =>
+                                setDetailQty((q) => Math.min(selectedProduct.stock_qty, q + 1))
+                              }
+                              className="px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          {[5, 10, 25].map((step) => (
+                            <button
+                              key={step}
+                              type="button"
+                              disabled={detailQty >= selectedProduct.stock_qty}
+                              onClick={() =>
+                                setDetailQty((q) => Math.min(selectedProduct.stock_qty, q + step))
+                              }
+                              className="px-2.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer disabled:opacity-40"
+                            >
+                              +{step}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Bulk Quantity Tiers inside Ordering Box */}
+                        {selectedProduct.discounts.length > 0 && (
+                          <div className="border border-neutral-200 rounded-lg overflow-hidden bg-white">
+                            <div className="bg-neutral-50 px-3 py-1.5 text-[11px] font-semibold text-neutral-700 border-b border-neutral-200">
+                              Bulk Quantity Tiers (Click to select)
+                            </div>
+                            <div className="divide-y divide-neutral-100">
+                              {selectedProduct.discounts.map((d, idx) => {
+                                const isTierActive =
+                                  detailQty >= d.min_qty &&
+                                  (d.max_qty == null || detailQty <= d.max_qty);
+                                return (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => {
+                                      const targetQty = Math.max(moq, d.min_qty);
+                                      if (selectedProduct.stock_qty > 0) {
+                                        setDetailQty(Math.min(selectedProduct.stock_qty, targetQty));
+                                      }
+                                    }}
+                                    className={`w-full text-left px-3 py-1.5 flex items-center justify-between text-xs cursor-pointer hover:bg-[#FFF7ED]/50 transition-colors ${
+                                      isTierActive ? 'bg-[#FFF7ED] font-semibold' : ''
+                                    }`}
+                                  >
+                                    <span className="font-mono text-neutral-700">
+                                      {d.min_qty}
+                                      {d.max_qty ? `–${d.max_qty}` : '+'} {unitLabel}s
+                                    </span>
+                                    <span className="font-semibold text-[#C2410C]">
+                                      {d.discount_percent}% off (
+                                      {formatETB(
+                                        selectedProduct.base_price * (1 - d.discount_percent / 100)
+                                      )}
+                                      /{unitLabel})
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Next Bulk Tier Nudge */}
+                        {(() => {
+                          const nextTier = [...(selectedProduct.discounts || [])]
+                            .filter(
+                              (d) =>
+                                d.min_qty > detailQty &&
+                                d.min_qty <= selectedProduct.stock_qty &&
+                                d.discount_percent > bestDiscount
+                            )
+                            .sort((a, b) => a.min_qty - b.min_qty)[0];
+                          if (!nextTier) return null;
+                          return (
+                            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px]">
+                              <span className="text-neutral-700 inline-flex items-center gap-1">
+                                <Sparkles className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                                Add{' '}
+                                <strong className="font-mono text-[#C2410C]">
+                                  {nextTier.min_qty - detailQty}
+                                </strong>{' '}
+                                more for{' '}
+                                <strong className="text-[#C2410C]">
+                                  {nextTier.discount_percent}% off
+                                </strong>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setDetailQty(nextTier.min_qty)}
+                                className="px-2 py-0.5 rounded bg-[#EA580C] text-white font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
+                              >
+                                Jump to {nextTier.min_qty}
+                              </button>
+                            </div>
+                          );
+                        })()}
+
+                        {/* Live Subtotal + Delivery Summary */}
+                        <div className="pt-2 border-t border-neutral-200 space-y-1 text-xs">
+                          <div className="flex justify-between text-neutral-600">
+                            <span>
+                              Items ({detailQty} × {formatETB(unitPrice)})
+                            </span>
+                            <span className="font-mono font-semibold text-neutral-900 tabular-nums">
+                              {formatETB(unitPrice * detailQty)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-neutral-600">
+                            <span>Est. Delivery ({previewZone})</span>
+                            <span className="font-mono tabular-nums">
+                              {previewFee === 0 ? 'FREE' : formatETB(previewFee)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between font-bold text-sm text-neutral-900 pt-1">
+                            <span>Estimated Total</span>
+                            <span className="font-mono text-[#C2410C] tabular-nums">
+                              {formatETB(unitPrice * detailQty + previewFee)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Dual Sticky-Friendly Buy Actions */}
+                      <div className="sticky bottom-0 bg-white pt-2 pb-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          disabled={
+                            selectedProduct.stock_qty < moq ||
+                            addingId === selectedProduct.id ||
+                            buyingNowId === selectedProduct.id ||
+                            isOwnItem
+                          }
+                          onClick={async () => {
+                            await handleQuickAdd(selectedProduct, detailQty, false);
+                            setSelectedProduct(null);
+                          }}
+                          className="py-2.5 px-4 min-h-[42px] rounded-xl border-2 border-[#EA580C] bg-white text-[#C2410C] text-sm font-semibold hover:bg-[#FFF7ED] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isOwnItem
+                            ? 'Your Shop Listing'
+                            : selectedProduct.stock_qty < moq
+                            ? `Insufficient Stock (MOQ ${moq})`
+                            : addingId === selectedProduct.id
+                            ? 'Adding...'
+                            : 'Add to Bag'}
+                        </button>
 
                         <button
                           type="button"
                           disabled={
                             selectedProduct.stock_qty < moq ||
                             addingId === selectedProduct.id ||
+                            buyingNowId === selectedProduct.id ||
                             isOwnItem
                           }
                           onClick={async () => {
-                            await handleQuickAdd(selectedProduct, detailQty);
+                            await handleQuickAdd(selectedProduct, detailQty, true);
                             setSelectedProduct(null);
                           }}
-                          className="flex-1 py-2.5 px-5 rounded-lg bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="py-2.5 px-4 min-h-[42px] rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                         >
-                          {isOwnItem
-                            ? 'Your Shop Listing'
-                            : selectedProduct.stock_qty < moq
-                            ? `Insufficient Stock (MOQ ${moq})`
-                            : `Add to Bag · ${formatETB(unitPrice * detailQty)}`}
+                          <span>
+                            {buyingNowId === selectedProduct.id
+                              ? 'Opening Checkout...'
+                              : `Buy Now · ${formatETB(unitPrice * detailQty)}`}
+                          </span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
                         </button>
                       </div>
+
                       <p className="text-[11px] text-neutral-500">
                         Protected by iSaw market Trade Assurance · Minimum order {moq} {unitLabel}
                         {moq > 1 ? 's' : ''}.
@@ -2099,7 +2328,7 @@ export function StorefrontView({
                   value={rfqTitle}
                   onChange={(e) => setRfqTitle(e.target.value)}
                   placeholder="e.g. 25x Studio Headphones for Addis Office"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -2187,11 +2416,11 @@ export function StorefrontView({
                   value={rfqDetails}
                   onChange={(e) => setRfqDetails(e.target.value)}
                   placeholder="Describe specs, warranty expectations, packaging, or required delivery timeline..."
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
-              <div className="p-3 rounded-lg bg-[#F3FAF6] border border-[#B7E1CD] text-[11px] text-[#0A6640] flex items-start gap-2">
+              <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Trade Assurance Guard: Do not include phone numbers, bank accounts, or external chat links in your RFQ. Pay through iSaw market Escrow to keep 6-character handoff protection.
@@ -2209,7 +2438,7 @@ export function StorefrontView({
                 <button
                   type="submit"
                   disabled={rfqSubmitting}
-                  className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                 >
                   {rfqSubmitting ? 'Publishing...' : 'Publish Buying Request'}
                 </button>
@@ -2256,7 +2485,7 @@ export function StorefrontView({
                   required
                   value={contactSubject}
                   onChange={(e) => setContactSubject(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
@@ -2269,10 +2498,10 @@ export function StorefrontView({
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   placeholder="Ask about bulk pricing, stock availability, lead time, or custom packaging..."
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
-              <div className="p-3 rounded-lg bg-[#F3FAF6] border border-[#B7E1CD] text-[11px] text-[#0A6640] flex items-start gap-2">
+              <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Keep all negotiations and payments inside iSaw market Escrow. Sharing phone numbers, CBE accounts, or Telegram/WhatsApp handles before checkout is blocked.
@@ -2289,7 +2518,7 @@ export function StorefrontView({
                 <button
                   type="submit"
                   disabled={contactSending}
-                  className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                 >
                   {contactSending ? 'Sending...' : 'Send Inquiry'}
                 </button>
@@ -2369,7 +2598,7 @@ export function StorefrontView({
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}
                   placeholder="Briefly describe what happened..."
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 

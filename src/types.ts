@@ -77,6 +77,7 @@ export interface Product {
   category: string;
   main_image: string;
   gallery_images: string[];
+  tiktok_url?: string | null;
   delivery_type: 'platform' | 'free' | 'custom' | 'cod_only';
   custom_delivery_fee: number | null;
   is_active: number;
@@ -347,6 +348,11 @@ export interface ChatMessage {
   sources?: GroundingSource[];
   searchQueries?: string[];
   error?: boolean;
+  retryPayload?: {
+    text: string;
+    preset: ChatRolePreset;
+    search: boolean;
+  };
 }
 
 export interface SellerAnalyticsDayPoint {

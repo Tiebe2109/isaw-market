@@ -242,7 +242,7 @@ export function SecureProofImage({
                 onClick={() => applyZoom(preset)}
                 className={`px-2 py-1 rounded text-[11px] font-mono tabular-nums cursor-pointer whitespace-nowrap ${
                   Math.abs(scale - preset) < 0.05
-                    ? 'bg-[#0A6640] text-white font-semibold'
+                    ? 'bg-[#EA580C] text-white font-semibold'
                     : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
                 }`}
               >

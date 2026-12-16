@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Send,
   ShieldAlert,
+  Video,
 } from 'lucide-react';
 import type {
   BulkDiscount,
@@ -39,6 +40,7 @@ import {
   STATUS_LABELS,
   statusBadgeStyle,
   DELIVERY_TYPE_LABELS,
+  getSafeTikTokUrl,
 } from '../lib/api';
 import { SellerDashboardTab } from './SellerDashboardTab';
 import { SellerPayoutsTab } from './SellerPayoutsTab';
@@ -132,6 +134,7 @@ interface DraftFormState {
   delivery_type: 'platform' | 'free' | 'custom' | 'cod_only';
   custom_delivery_fee: string;
   images: string[];
+  tiktok_url: string;
   discounts: Array<{ min_qty: string; max_qty: string; discount_percent: string }>;
 }
 
@@ -151,6 +154,7 @@ const emptyFormState = (): DraftFormState => ({
   delivery_type: 'platform',
   custom_delivery_fee: '100',
   images: [PRESET_PRODUCT_IMAGES[0].url],
+  tiktok_url: '',
   discounts: [],
 });
 
@@ -439,7 +443,7 @@ export function SellerHubView({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="px-6 py-2.5 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer"
           >
             Sign In to Open Your Shop
           </button>
@@ -513,7 +517,7 @@ export function SellerHubView({
         <div className="bg-white border border-neutral-200 rounded-2xl p-7 sm:p-9 space-y-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 pb-5">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#0A6640]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#C2410C]">
                 <Store className="w-4 h-4" />
                 One Account · Buy &amp; Sell
               </span>
@@ -527,21 +531,21 @@ export function SellerHubView({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-[#F3FAF6] border border-[#B7E1CD] space-y-1">
-              <div className="font-semibold text-[#0A6640] flex items-center gap-1.5">
+            <div className="p-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] space-y-1">
+              <div className="font-semibold text-[#C2410C] flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Single Sign-In
               </div>
               <p className="text-neutral-600">Keep buying as a customer and manage your own shop without a second phone number.</p>
             </div>
             <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
               <div className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-[#0A6640]" /> Fleet Pickup
+                <Truck className="w-3.5 h-3.5 text-[#C2410C]" /> Fleet Pickup
               </div>
               <p className="text-neutral-600">Couriers collect packed orders directly from your store pickup address.</p>
             </div>
             <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
               <div className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0A6640]" /> Escrow &amp; Anti-Bypass
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" /> Escrow &amp; Anti-Bypass
               </div>
               <p className="text-neutral-600">Prepaid Telebirr/CBE payments verify before dispatch and buyer handoff uses a 6-char code.</p>
             </div>
@@ -561,7 +565,7 @@ export function SellerHubView({
                 </div>
               )}
               <div className="space-y-1.5">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0A6640] text-xs font-semibold text-[#0A6640] hover:bg-[#E6F4EE] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EA580C] text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] cursor-pointer">
                   {uploadingLogo ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
@@ -589,7 +593,7 @@ export function SellerHubView({
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
                   placeholder="e.g. Addis Tech & Tools"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -600,7 +604,7 @@ export function SellerHubView({
                 <select
                   value={shopCategory}
                   onChange={(e) => setShopCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 >
                   {PRODUCT_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -617,7 +621,7 @@ export function SellerHubView({
                 <select
                   value={shopCity}
                   onChange={(e) => setShopCity(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 >
                   {CITIES.map((c) => (
                     <option key={c} value={c}>
@@ -635,7 +639,7 @@ export function SellerHubView({
                   <select
                     value={shopSubcity}
                     onChange={(e) => setShopSubcity(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                   >
                     {ADDIS_SUBCITIES.map((s) => (
                       <option key={s} value={s}>
@@ -648,7 +652,7 @@ export function SellerHubView({
                     value={shopSubcity}
                     onChange={(e) => setShopSubcity(e.target.value)}
                     placeholder="Area or Kebele"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 )}
               </div>
@@ -663,7 +667,7 @@ export function SellerHubView({
                   value={shopPickupAddress}
                   onChange={(e) => setShopPickupAddress(e.target.value)}
                   placeholder="e.g. Bole, Edna Mall Area, 2F Shop #14"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
@@ -674,7 +678,7 @@ export function SellerHubView({
                   value={shopContactPhone}
                   onChange={(e) => setShopContactPhone(e.target.value)}
                   placeholder="0912345678"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
@@ -688,7 +692,7 @@ export function SellerHubView({
                 onChange={(e) => setShopDescription(e.target.value)}
                 rows={2}
                 placeholder="Tell buyers what your shop specializes in, warranty terms, or business hours..."
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
 
@@ -703,7 +707,7 @@ export function SellerHubView({
                 type="button"
                 disabled={savingShop}
                 onClick={handleCreateShop}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0A6640] text-white text-sm font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Store className="w-4 h-4" />
                 {savingShop ? 'Creating Shop...' : 'Launch My Shop'}
@@ -744,6 +748,7 @@ export function SellerHubView({
       delivery_type: user.role !== 'admin' && p.delivery_type === 'cod_only' ? 'platform' : p.delivery_type,
       custom_delivery_fee: p.custom_delivery_fee != null ? String(p.custom_delivery_fee) : '100',
       images: gallery,
+      tiktok_url: p.tiktok_url || '',
       discounts: (p.discounts || []).map((d) => ({
         min_qty: String(d.min_qty),
         max_qty: d.max_qty != null ? String(d.max_qty) : '',
@@ -1005,6 +1010,13 @@ export function SellerHubView({
     const imagesList =
       form.images.length > 0 ? form.images : [PRESET_PRODUCT_IMAGES[0].url];
 
+    const rawTikTok = form.tiktok_url.trim();
+    const safeTikTok = rawTikTok ? getSafeTikTokUrl(rawTikTok) : null;
+    if (rawTikTok && !safeTikTok) {
+      onToast('Enter a valid TikTok URL (e.g. https://www.tiktok.com/@shop/video/...)', 'err');
+      return;
+    }
+
     setSavingProduct(true);
     try {
       const payload = {
@@ -1022,6 +1034,7 @@ export function SellerHubView({
         category: form.category,
         main_image: imagesList[0],
         gallery_images: imagesList,
+        tiktok_url: safeTikTok,
         delivery_type: form.delivery_type,
         custom_delivery_fee:
           form.delivery_type === 'custom' ? Number(form.custom_delivery_fee) || 0 : null,
@@ -1110,7 +1123,7 @@ export function SellerHubView({
               className="w-12 h-12 rounded-xl object-cover border border-neutral-200 shrink-0"
             />
           ) : (
-            <div className="w-12 h-12 rounded-xl bg-[#E6F4EE] text-[#0A6640] flex items-center justify-center shrink-0 border border-[#B7E1CD]">
+            <div className="w-12 h-12 rounded-xl bg-[#FFF7ED] text-[#C2410C] flex items-center justify-center shrink-0 border border-[#FED7AA]">
               <Store className="w-6 h-6" />
             </div>
           )}
@@ -1121,7 +1134,7 @@ export function SellerHubView({
               </h1>
               {user.shop && (
                 user.shop.is_verified ? (
-                  <span className="px-2 py-0.5 rounded bg-[#E6F4EE] text-[#0A6640] text-[11px] font-semibold inline-flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded bg-[#FFF7ED] text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" /> Verified Shop
                   </span>
                 ) : (
@@ -1222,7 +1235,7 @@ export function SellerHubView({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             Create Product
@@ -1231,7 +1244,7 @@ export function SellerHubView({
           <button
             type="button"
             onClick={loadData}
-            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#0A6640] cursor-pointer shrink-0"
+            className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer shrink-0"
             title="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -1263,7 +1276,7 @@ export function SellerHubView({
                 onClick={() => setFilter(f)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                   filter === f
-                    ? 'bg-[#0A6640] text-white border-[#0A6640]'
+                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
                     : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
                 }`}
               >
@@ -1289,7 +1302,7 @@ export function SellerHubView({
                         Order #{order.id}
                       </span>
                       {order.privacy_protected ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#E6F4EE] border border-[#B7E1CD] text-[11px] font-semibold text-[#0A6640]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-semibold text-[#C2410C]">
                           <ShieldCheck className="w-3 h-3" />
                           Buyer Identity Protected
                         </span>
@@ -1309,7 +1322,7 @@ export function SellerHubView({
 
                   <div className="px-5 py-2.5 bg-neutral-50/40 border-b border-neutral-100 text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#0A6640] shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
                       {order.privacy_protected ? (
                         <span>
                           Destination Zone:{' '}
@@ -1356,7 +1369,7 @@ export function SellerHubView({
                                 {STATUS_LABELS[item.item_status] || item.item_status}
                               </span>
                               {item.agent_name && (
-                                <span className="inline-flex items-center gap-1 text-[#0A6640] font-semibold">
+                                <span className="inline-flex items-center gap-1 text-[#C2410C] font-semibold">
                                   · Fleet Agent: {item.agent_name}
                                 </span>
                               )}
@@ -1379,7 +1392,7 @@ export function SellerHubView({
                                 onClick={() =>
                                   handleOpenPickupModal(order.id, item.id, item.product_name, item.quantity)
                                 }
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                               >
                                 <Truck className="w-3.5 h-3.5" />
                                 Ready for Fleet Pickup
@@ -1431,6 +1444,7 @@ export function SellerHubView({
                             <div className="text-xs text-neutral-500">
                               {p.category} · MOQ {p.moq || 1} {p.unit_label || 'piece'} · Lead {p.lead_time_days || 3}d
                               {p.discounts.length > 0 ? ` · ${p.discounts.length} bulk tier(s)` : ''}
+                              {p.tiktok_url ? ' · TikTok video' : ''}
                             </div>
                           </div>
                         </div>
@@ -1481,7 +1495,7 @@ export function SellerHubView({
                         <span
                           className={`inline-block px-2 py-0.5 rounded border text-xs font-semibold ${
                             p.is_active
-                              ? 'bg-emerald-50 text-[#0A6640] border-emerald-200'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : 'bg-neutral-100 text-neutral-500 border-neutral-200'
                           }`}
                         >
@@ -1493,7 +1507,7 @@ export function SellerHubView({
                           <button
                             type="button"
                             onClick={() => openEditModal(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                             Edit
@@ -1554,7 +1568,7 @@ export function SellerHubView({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-[11px] font-semibold text-[#0A6640]">
+                      <div className="text-[11px] font-semibold text-[#C2410C]">
                         RFQ #{rfq.id} · {rfq.category} · Ship to {rfq.destination_city}
                       </div>
                       <h3 className="font-display text-base font-bold text-neutral-900 mt-0.5">
@@ -1578,8 +1592,8 @@ export function SellerHubView({
                   <p className="text-xs text-neutral-600 leading-relaxed">{rfq.details}</p>
 
                   {rfq.my_quote && (
-                    <div className="p-3 rounded-lg bg-[#F3FAF6] border border-[#B7E1CD] text-xs space-y-1">
-                      <div className="font-semibold text-[#0A6640] flex items-center justify-between">
+                    <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs space-y-1">
+                      <div className="font-semibold text-[#C2410C] flex items-center justify-between">
                         <span>Your Quote ({rfq.my_quote.status})</span>
                         <span className="font-mono">
                           {formatETB(rfq.my_quote.quoted_unit_price)}/{rfq.unit_label}
@@ -1598,7 +1612,7 @@ export function SellerHubView({
                         <button
                           type="button"
                           onClick={() => openQuoteModal(rfq)}
-                          className="px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer"
+                          className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                         >
                           {rfq.my_quote ? 'Update Quote' : 'Submit Wholesale Quote'}
                         </button>
@@ -1675,7 +1689,7 @@ export function SellerHubView({
                           key={m.id}
                           className={`p-3 rounded-xl text-xs max-w-[85%] ${
                             isMine
-                              ? 'ml-auto bg-[#E6F4EE] text-neutral-900'
+                              ? 'ml-auto bg-[#FFF7ED] text-neutral-900'
                               : 'bg-neutral-100 text-neutral-800'
                           }`}
                         >
@@ -1701,13 +1715,13 @@ export function SellerHubView({
                         }
                       }}
                       placeholder="Reply to buyer..."
-                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                     />
                     <button
                       type="button"
                       disabled={sendingReplyId === thread.id}
                       onClick={() => handleReplyInquiry(thread.id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
                       Send
@@ -1742,7 +1756,7 @@ export function SellerHubView({
               <select
                 value={shopStatus}
                 onChange={(e) => setShopStatus(e.target.value === 'paused' ? 'paused' : 'active')}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
               >
                 <option value="active">Active (Live in Marketplace)</option>
                 <option value="paused">Paused (Hide Storefront Listings)</option>
@@ -1763,7 +1777,7 @@ export function SellerHubView({
               </div>
             )}
             <div className="space-y-1.5">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0A6640] text-xs font-semibold text-[#0A6640] hover:bg-[#E6F4EE] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EA580C] text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] cursor-pointer">
                 {uploadingLogo ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
@@ -1798,7 +1812,7 @@ export function SellerHubView({
               <input
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
 
@@ -1809,7 +1823,7 @@ export function SellerHubView({
               <select
                 value={shopCategory}
                 onChange={(e) => setShopCategory(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
               >
                 {PRODUCT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -1826,7 +1840,7 @@ export function SellerHubView({
               <select
                 value={shopCity}
                 onChange={(e) => setShopCity(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
               >
                 {CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -1844,7 +1858,7 @@ export function SellerHubView({
                 <select
                   value={shopSubcity}
                   onChange={(e) => setShopSubcity(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 >
                   {ADDIS_SUBCITIES.map((s) => (
                     <option key={s} value={s}>
@@ -1856,7 +1870,7 @@ export function SellerHubView({
                 <input
                   value={shopSubcity}
                   onChange={(e) => setShopSubcity(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               )}
             </div>
@@ -1868,7 +1882,7 @@ export function SellerHubView({
               <input
                 value={shopPickupAddress}
                 onChange={(e) => setShopPickupAddress(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
 
@@ -1879,7 +1893,7 @@ export function SellerHubView({
               <input
                 value={shopContactPhone}
                 onChange={(e) => setShopContactPhone(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
           </div>
@@ -1892,7 +1906,7 @@ export function SellerHubView({
               value={shopDescription}
               onChange={(e) => setShopDescription(e.target.value)}
               rows={3}
-              className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
 
@@ -1907,7 +1921,7 @@ export function SellerHubView({
               type="button"
               disabled={savingShop}
               onClick={handleSaveShopProfile}
-              className="px-5 py-2.5 rounded-xl bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
             >
               {savingShop ? 'Saving...' : 'Save Shop Settings'}
             </button>
@@ -1937,7 +1951,7 @@ export function SellerHubView({
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#E6F4EE]/70 border border-[#B7E1CD] text-xs text-[#0A6640] flex items-start gap-2">
+            <div className="p-3 rounded-xl bg-[#FFF7ED]/70 border border-[#FED7AA] text-xs text-[#C2410C] flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 An iSaw market Fleet Agent will collect this parcel from your store and deliver it directly to the buyer using secret-code verification.
@@ -1953,7 +1967,7 @@ export function SellerHubView({
                   value={pickupAddress}
                   onChange={(e) => setPickupAddress(e.target.value)}
                   placeholder="e.g. Kirkos, Africa Ave, Tech Plaza 2F Shop #14"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
@@ -1965,7 +1979,7 @@ export function SellerHubView({
                   onChange={(e) => setPickupNote(e.target.value)}
                   rows={2}
                   placeholder="e.g. Package sealed at front desk, ask for store manager"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
@@ -1982,7 +1996,7 @@ export function SellerHubView({
                 type="button"
                 disabled={pickupBusy}
                 onClick={handleConfirmReadyForPickup}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {pickupBusy ? 'Dispatching Fleet...' : 'Confirm Ready for Pickup'}
               </button>
@@ -2003,7 +2017,7 @@ export function SellerHubView({
                 <p className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5">
                   {isPlatformSeller ? (
                     <>
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#0A6640]" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
                       Dispatches via iSaw market Platform Fleet (6-char secret code)
                     </>
                   ) : (
@@ -2030,7 +2044,7 @@ export function SellerHubView({
                   <label className="text-xs font-semibold text-neutral-700">
                     Product Photos (first photo is primary)
                   </label>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0A6640] text-xs font-semibold text-[#0A6640] hover:bg-[#E6F4EE] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EA580C] text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] cursor-pointer">
                     {uploadingImg ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
@@ -2053,7 +2067,7 @@ export function SellerHubView({
                     <div
                       key={`${url}-${idx}`}
                       className={`relative w-20 h-16 rounded-lg overflow-hidden border-2 bg-neutral-100 group ${
-                        idx === 0 ? 'border-[#0A6640]' : 'border-neutral-200'
+                        idx === 0 ? 'border-[#EA580C]' : 'border-neutral-200'
                       }`}
                     >
                       <img
@@ -2072,7 +2086,7 @@ export function SellerHubView({
                         title={idx === 0 ? 'Primary photo' : 'Click to make primary'}
                       />
                       {idx === 0 && (
-                        <span className="absolute bottom-0 inset-x-0 bg-[#0A6640]/90 text-white text-[9px] font-semibold text-center py-0.5">
+                        <span className="absolute bottom-0 inset-x-0 bg-[#EA580C]/90 text-white text-[9px] font-semibold text-center py-0.5">
                           Main
                         </span>
                       )}
@@ -2110,7 +2124,7 @@ export function SellerHubView({
                             : [preset.url, ...prev.images].slice(0, 5),
                         }))
                       }
-                      className="px-2 py-1 rounded border border-neutral-200 text-[11px] text-neutral-600 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                      className="px-2 py-1 rounded border border-neutral-200 text-[11px] text-neutral-600 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                     >
                       {preset.label}
                     </button>
@@ -2127,11 +2141,45 @@ export function SellerHubView({
                   <button
                     type="button"
                     onClick={handleAddImageUrl}
-                    className="px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer"
                   >
                     Add URL
                   </button>
                 </div>
+              </div>
+
+              {/* Optional TikTok Video Link */}
+              <div className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-neutral-700 inline-flex items-center gap-1.5">
+                    <Video className="w-3.5 h-3.5 text-[#C2410C]" />
+                    <span>TikTok Product Video Link (optional)</span>
+                  </label>
+                  {form.tiktok_url && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, tiktok_url: '' }))}
+                      className="text-[11px] font-medium text-neutral-500 hover:text-red-600 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="url"
+                  value={form.tiktok_url}
+                  onChange={(e) => setForm((f) => ({ ...f, tiktok_url: e.target.value }))}
+                  placeholder="https://www.tiktok.com/@yourshop/video/..."
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
+                />
+                <p className="text-[11px] text-neutral-500">
+                  Attach a TikTok demo or showcase link so buyers can watch product details on the listing page.
+                </p>
+                {form.tiktok_url.trim() && !getSafeTikTokUrl(form.tiktok_url) && (
+                  <p className="text-[11px] font-medium text-red-600">
+                    Please enter a valid TikTok URL (tiktok.com or vm.tiktok.com).
+                  </p>
+                )}
               </div>
 
               {/* Names + AI Bilingual Auto-Draft */}
@@ -2144,7 +2192,7 @@ export function SellerHubView({
                     type="button"
                     disabled={draftingAi}
                     onClick={handleAutoDraftAi}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#E6F4EE] border border-[#B7E1CD] text-[11px] font-semibold text-[#0A6640] hover:bg-[#d6ede3] cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-semibold text-[#C2410C] hover:bg-[#FFEDD5] cursor-pointer disabled:opacity-50"
                   >
                     {draftingAi ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -2160,13 +2208,13 @@ export function SellerHubView({
                     value={form.name_en}
                     onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))}
                     placeholder="Product Name (English) *"
-                    className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                    className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                   <input
                     value={form.name_am}
                     onChange={(e) => setForm((f) => ({ ...f, name_am: e.target.value }))}
                     placeholder="Product Name (አማርኛ — optional)"
-                    className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                    className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
@@ -2175,7 +2223,7 @@ export function SellerHubView({
                   onChange={(e) => setForm((f) => ({ ...f, description_en: e.target.value }))}
                   placeholder="English specifications, warranty, and included accessories *"
                   rows={3}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
 
                 <textarea
@@ -2183,7 +2231,7 @@ export function SellerHubView({
                   onChange={(e) => setForm((f) => ({ ...f, description_am: e.target.value }))}
                   placeholder="Amharic description (የምርት ዝርዝር መግለጫ — optional)"
                   rows={2}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
@@ -2361,7 +2409,7 @@ export function SellerHubView({
                   <button
                     type="button"
                     onClick={handleAddDiscountTier}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs font-semibold text-[#0A6640] hover:border-[#0A6640] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs font-semibold text-[#C2410C] hover:border-[#EA580C] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Add Tier
@@ -2425,7 +2473,7 @@ export function SellerHubView({
                           />
                           <span className="text-neutral-500">% off</span>
                           {previewUnit > 0 && (
-                            <span className="font-mono text-[#0A6640] font-semibold">
+                            <span className="font-mono text-[#C2410C] font-semibold">
                               ({formatETB(previewUnit)}/ea)
                             </span>
                           )}
@@ -2462,7 +2510,7 @@ export function SellerHubView({
                 type="button"
                 disabled={savingProduct}
                 onClick={handleSaveProduct}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {savingProduct
                   ? 'Saving...'
@@ -2575,7 +2623,7 @@ export function SellerHubView({
                 />
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#F3FAF6] border border-[#B7E1CD] text-[11px] text-[#0A6640] flex items-start gap-2">
+              <div className="p-2.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Keep payouts protected in iSaw market Escrow — quotes containing phone numbers, bank accounts, or Telegram handles are automatically blocked.
@@ -2595,7 +2643,7 @@ export function SellerHubView({
                 type="button"
                 disabled={submittingQuote}
                 onClick={handleSubmitQuote}
-                className="px-5 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {submittingQuote ? 'Submitting...' : 'Submit Quote'}
               </button>

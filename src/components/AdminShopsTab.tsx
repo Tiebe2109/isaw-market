@@ -32,7 +32,7 @@ interface AdminShopsTabProps {
 }
 
 const SHOP_STATUS_STYLE: Record<string, { label: string; cls: string }> = {
-  active: { label: 'Active', cls: 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]' },
+  active: { label: 'Active', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
   paused: { label: 'Paused', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
   suspended: { label: 'Suspended', cls: 'bg-red-50 text-red-700 border-red-200' },
 };
@@ -221,7 +221,7 @@ export function AdminShopsTab({
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Verified Merchants</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {summary.verified_shops}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
@@ -263,7 +263,7 @@ export function AdminShopsTab({
                 onClick={() => setFilter(f.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   filter === f.id
-                    ? 'bg-[#0A6640] text-white border-[#0A6640]'
+                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
                     : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300'
                 }`}
               >
@@ -278,7 +278,7 @@ export function AdminShopsTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search shop, owner, phone, city..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
@@ -318,7 +318,7 @@ export function AdminShopsTab({
                           className="w-12 h-12 rounded-xl object-cover border border-neutral-200 shrink-0"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-xl bg-[#E6F4EE] text-[#0A6640] border border-[#B7E1CD] flex items-center justify-center shrink-0">
+                        <div className="w-12 h-12 rounded-xl bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] flex items-center justify-center shrink-0">
                           <Store className="w-5 h-5" />
                         </div>
                       )}
@@ -334,7 +334,7 @@ export function AdminShopsTab({
                             {badge.label}
                           </span>
                           {Number(shop.is_verified) === 1 ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E6F4EE] border border-[#B7E1CD] text-[#0A6640] text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-[11px] font-semibold">
                               <CheckCircle2 className="w-3 h-3" /> Verified
                             </span>
                           ) : (
@@ -408,7 +408,7 @@ export function AdminShopsTab({
                           </div>
                           <div>
                             <span className="text-neutral-400">Escrow Held/Ready: </span>
-                            <span className="font-mono font-semibold text-[#0A6640] tabular-nums">
+                            <span className="font-mono font-semibold text-[#C2410C] tabular-nums">
                               {formatETB(Number(shop.held_escrow_etb || 0) + Number(shop.ready_escrow_etb || 0))}
                             </span>
                           </div>
@@ -436,7 +436,7 @@ export function AdminShopsTab({
                       <button
                         type="button"
                         onClick={() => handleOpenProducts(shop)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                       >
                         <Package className="w-3.5 h-3.5" />
                         Listings ({shop.product_count})
@@ -457,7 +457,7 @@ export function AdminShopsTab({
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-50 ${
                           Number(shop.is_verified) === 1
                             ? 'border-neutral-200 text-neutral-700 hover:border-neutral-400'
-                            : 'border-[#B7E1CD] bg-[#F3FAF6] text-[#0A6640] hover:bg-[#E6F4EE]'
+                            : 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFF7ED]'
                         }`}
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
@@ -475,7 +475,7 @@ export function AdminShopsTab({
                               `Shop "${shop.shop_name}" restored to Active`
                             )
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                         >
                           <PlayCircle className="w-3.5 h-3.5" />
                           Activate
@@ -667,7 +667,7 @@ export function AdminShopsTab({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleResolveBypassReport(rep.id, 'resolve')}
-                        className="px-3 py-1.5 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                       >
                         Mark Resolved
                       </button>
@@ -797,7 +797,7 @@ export function AdminShopsTab({
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                               p.is_active
-                                ? 'bg-[#E6F4EE] text-[#0A6640]'
+                                ? 'bg-[#FFF7ED] text-[#C2410C]'
                                 : 'bg-neutral-100 text-neutral-600'
                             }`}
                           >
@@ -817,7 +817,7 @@ export function AdminShopsTab({
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 ${
                         p.is_active
                           ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                          : 'border-[#B7E1CD] bg-[#F3FAF6] text-[#0A6640] hover:bg-[#E6F4EE]'
+                          : 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFF7ED]'
                       }`}
                     >
                       {p.is_active ? (

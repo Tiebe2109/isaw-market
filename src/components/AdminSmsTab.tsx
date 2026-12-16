@@ -34,7 +34,7 @@ interface AdminSmsTabProps {
 }
 
 const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
-  sent: { label: 'Sent to Handset', cls: 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]' },
+  sent: { label: 'Sent to Handset', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
   logged_only: { label: 'Outbox Logged', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
   queued: { label: 'Queued', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
   failed: { label: 'Failed', cls: 'bg-red-50 text-red-700 border-red-200' },
@@ -405,7 +405,7 @@ export function AdminSmsTab({
       <div className="bg-white border border-neutral-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1 max-w-2xl">
           <div className="flex items-center gap-2 text-sm font-bold text-neutral-900">
-            <SlidersHorizontal className="w-4 h-4 text-[#0A6640]" />
+            <SlidersHorizontal className="w-4 h-4 text-[#C2410C]" />
             Channel Routing: Bulk SMS vs. Telegram Bot Automation
           </div>
           <p className="text-xs text-neutral-600 leading-relaxed">
@@ -415,7 +415,7 @@ export function AdminSmsTab({
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isBulkSmsOnly ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E6F4EE] border border-[#B7E1CD] text-xs font-semibold text-[#0A6640]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C]">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Bulk SMS Only Active
             </span>
@@ -424,7 +424,7 @@ export function AdminSmsTab({
               type="button"
               disabled={applyingBulkPreset}
               onClick={handleBulkSmsOnlyPreset}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
             >
               <MessageSquare className="w-3.5 h-3.5" />
               {applyingBulkPreset ? 'Applying...' : 'Set SMS to Bulk Broadcasts Only'}
@@ -446,7 +446,7 @@ export function AdminSmsTab({
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
           <div className="text-xs font-medium text-neutral-500">Telegram Bot Pushes</div>
-          <div className="font-mono text-2xl font-bold text-[#0A6640] tabular-nums mt-1">
+          <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {tgSummary.total}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
@@ -474,7 +474,7 @@ export function AdminSmsTab({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
           <div>
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#0A6640]" />
+              <Users className="w-4 h-4 text-[#C2410C]" />
               Bulk Share &amp; SMS Broadcast
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
@@ -482,7 +482,7 @@ export function AdminSmsTab({
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono text-neutral-600">
-            <span className="tabular-nums font-semibold text-[#0A6640]">
+            <span className="tabular-nums font-semibold text-[#C2410C]">
               {parsedRecipients.valid.length}
             </span>
             <span>valid recipient{parsedRecipients.valid.length === 1 ? '' : 's'}</span>
@@ -513,7 +513,7 @@ export function AdminSmsTab({
               value={broadcastPhonesRaw}
               onChange={(e) => setBroadcastPhonesRaw(e.target.value)}
               placeholder={'0911223344\n0922334455, 0711223344\n+251933445566'}
-              className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-neutral-200 focus:outline-none focus:border-[#0A6640] resize-y"
+              className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-neutral-200 focus:outline-none focus:border-[#EA580C] resize-y"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="text-neutral-500">
@@ -546,7 +546,7 @@ export function AdminSmsTab({
                         e.target.value = '';
                       }
                     }}
-                    className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 focus:outline-none focus:border-[#0A6640]"
+                    className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 focus:outline-none focus:border-[#EA580C]"
                   >
                     <option value="">Insert product highlight...</option>
                     {catalogProducts.map((p) => (
@@ -559,7 +559,7 @@ export function AdminSmsTab({
                 <button
                   type="button"
                   onClick={() => setBroadcastMessage(defaultInviteMessage)}
-                  className="text-[11px] font-semibold text-[#0A6640] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   Reset link
                 </button>
@@ -571,7 +571,7 @@ export function AdminSmsTab({
               maxLength={480}
               value={broadcastMessage}
               onChange={(e) => setBroadcastMessage(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-[#0A6640] resize-y"
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-[#EA580C] resize-y"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
@@ -595,7 +595,7 @@ export function AdminSmsTab({
                   type="button"
                   disabled={sendingBroadcast || parsedRecipients.valid.length === 0}
                   onClick={handleSendBroadcast}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {sendingBroadcast
@@ -613,7 +613,7 @@ export function AdminSmsTab({
               Broadcast Complete ({broadcastOutcome.total_valid} valid recipients)
             </div>
             <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
-              <span className="text-[#0A6640] font-semibold">
+              <span className="text-[#C2410C] font-semibold">
                 Sent: {broadcastOutcome.sent}
               </span>
               <span className="text-amber-700 font-semibold">
@@ -632,7 +632,7 @@ export function AdminSmsTab({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
           <div>
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-              <Bot className="w-4 h-4 text-[#0A6640]" />
+              <Bot className="w-4 h-4 text-[#C2410C]" />
               Telegram Bot Automation (Repetitive Operational Tasks)
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
@@ -642,7 +642,7 @@ export function AdminSmsTab({
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
               tgConfig?.bot_configured
-                ? 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]'
+                ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
                 : 'bg-amber-50 text-amber-800 border-amber-200'
             }`}
           >
@@ -683,7 +683,7 @@ export function AdminSmsTab({
                 value={tgAdminChatIds}
                 onChange={(e) => setTgAdminChatIds(e.target.value)}
                 placeholder="e.g. 123456789, -1001234567890 (group or personal chat ID)"
-                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
               <p className="text-[11px] text-neutral-500 mt-1">
                 Any Admin who links their account in Profile (or below) automatically receives Admin bot alerts and can run <span className="font-mono">/pending</span> and <span className="font-mono">/verify</span>.
@@ -696,7 +696,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={tgEnabled}
                   onChange={(e) => setTgEnabled(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Enable Telegram Bot Alerts</div>
@@ -709,7 +709,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={tgNotifyAdmin}
                   onChange={(e) => setTgNotifyAdmin(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Admin Order, RFQ &amp; Bypass Alerts</div>
@@ -722,7 +722,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={tgNotifyBuyer}
                   onChange={(e) => setTgNotifyBuyer(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Buyer Updates &amp; 6-Char Codes</div>
@@ -735,7 +735,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={tgNotifySeller}
                   onChange={(e) => setTgNotifySeller(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Seller Pack, Inquiry &amp; Payout Alerts</div>
@@ -752,7 +752,7 @@ export function AdminSmsTab({
                 type="button"
                 disabled={savingTg}
                 onClick={handleSaveTelegramSettings}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
                 {savingTg ? 'Saving...' : 'Save Telegram Rules'}
@@ -772,7 +772,7 @@ export function AdminSmsTab({
                 type="button"
                 disabled={generatingTgLink}
                 onClick={handleGenerateTgLink}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-neutral-200 text-xs font-semibold text-neutral-800 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-neutral-200 text-xs font-semibold text-neutral-800 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Bot className="w-3.5 h-3.5" />
                 {generatingTgLink ? 'Generating...' : 'Generate Admin Link Token'}
@@ -785,7 +785,7 @@ export function AdminSmsTab({
                       href={tgLinkInfo.deep_link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-[#0A6640] hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:underline"
                     >
                       Open in Telegram <ExternalLink className="w-3 h-3" />
                     </a>
@@ -814,7 +814,7 @@ export function AdminSmsTab({
                   value={tgTestChatId}
                   onChange={(e) => setTgTestChatId(e.target.value)}
                   placeholder="Uses your linked chat if blank"
-                  className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#0A6640]"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
@@ -823,7 +823,7 @@ export function AdminSmsTab({
               type="button"
               disabled={sendingTgTest}
               onClick={handleSendTelegramTest}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#0A6640] bg-[#F3FAF6] text-[#0A6640] text-xs font-semibold hover:bg-[#E6F4EE] cursor-pointer disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] text-xs font-semibold hover:bg-[#FFF7ED] cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               {sendingTgTest ? 'Sending...' : 'Send Test Telegram'}
@@ -903,7 +903,7 @@ export function AdminSmsTab({
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
             <div>
               <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#0A6640]" />
+                <MessageSquare className="w-4 h-4 text-[#C2410C]" />
                 Order SMS Alert Rules
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5">
@@ -913,7 +913,7 @@ export function AdminSmsTab({
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
                 config?.gateway_configured
-                  ? 'bg-[#E6F4EE] text-[#0A6640] border-[#B7E1CD]'
+                  ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
                   : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}
             >
@@ -956,7 +956,7 @@ export function AdminSmsTab({
                     ? `Default: ${config.fallback_admin_phones.join(', ')} (or enter 0949497301)`
                     : 'e.g. 0949497301, 0911000001'
                 }
-                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
               <p className="text-[11px] text-neutral-500 mt-1">
                 Leave blank to alert active Operations Admin phone(s):{' '}
@@ -972,7 +972,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={smsEnabled}
                   onChange={(e) => setSmsEnabled(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Master SMS Switch</div>
@@ -985,7 +985,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={notifyAdminOrder}
                   onChange={(e) => setNotifyAdminOrder(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Admin SMS on New Order</div>
@@ -998,7 +998,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={notifyBuyerOrder}
                   onChange={(e) => setNotifyBuyerOrder(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Buyer Order Confirmation</div>
@@ -1011,7 +1011,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={notifyBuyerStatus}
                   onChange={(e) => setNotifyBuyerStatus(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Buyer Delivery Milestones</div>
@@ -1024,7 +1024,7 @@ export function AdminSmsTab({
                   type="checkbox"
                   checked={notifySellerOrder}
                   onChange={(e) => setNotifySellerOrder(e.target.checked)}
-                  className="mt-0.5 accent-[#0A6640]"
+                  className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
                   <div className="font-semibold text-neutral-900">Merchant SMS on Verified Orders</div>
@@ -1038,7 +1038,7 @@ export function AdminSmsTab({
                 type="button"
                 disabled={savingSettings}
                 onClick={handleSaveSettings}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0A6640] text-white text-xs font-semibold hover:bg-[#085233] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
                 {savingSettings ? 'Saving...' : 'Save SMS Settings'}
@@ -1051,7 +1051,7 @@ export function AdminSmsTab({
         <div className="bg-white border border-neutral-200 rounded-2xl p-5 sm:p-6 space-y-4 flex flex-col justify-between">
           <div className="space-y-3">
             <h3 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
-              <Phone className="w-4 h-4 text-[#0A6640]" />
+              <Phone className="w-4 h-4 text-[#C2410C]" />
               Send Test SMS
             </h3>
             <p className="text-xs text-neutral-500">
@@ -1065,7 +1065,7 @@ export function AdminSmsTab({
                 value={testPhone}
                 onChange={(e) => setTestPhone(e.target.value)}
                 placeholder="0949497301 or +2519..."
-                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
           </div>
@@ -1074,7 +1074,7 @@ export function AdminSmsTab({
             type="button"
             disabled={sendingTest}
             onClick={handleSendTest}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#0A6640] bg-[#F3FAF6] text-[#0A6640] text-xs font-semibold hover:bg-[#E6F4EE] cursor-pointer disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] text-xs font-semibold hover:bg-[#FFF7ED] cursor-pointer disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
             {sendingTest ? 'Dispatching...' : 'Send Test SMS'}
@@ -1105,7 +1105,7 @@ export function AdminSmsTab({
                 onClick={() => setRoleFilter(f.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   roleFilter === f.id
-                    ? 'bg-[#0A6640] text-white border-[#0A6640]'
+                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
                     : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300'
                 }`}
               >
@@ -1120,7 +1120,7 @@ export function AdminSmsTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search phone, order #, message..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#0A6640]"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
@@ -1187,7 +1187,7 @@ export function AdminSmsTab({
                             type="button"
                             disabled={retryingId === log.id}
                             onClick={() => handleRetry(log.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#0A6640] hover:text-[#0A6640] cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer disabled:opacity-50"
                           >
                             <RefreshCw
                               className={`w-3 h-3 ${retryingId === log.id ? 'animate-spin' : ''}`}
