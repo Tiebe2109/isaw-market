@@ -39,7 +39,7 @@ export interface User {
   pickup_address?: string | null;
   is_online?: number;
   status?: string;
-  auth_provider?: 'local' | 'google' | string | null;
+  auth_provider?: 'local' | 'google' | 'firebase' | string | null;
   avatar_url?: string | null;
   shop?: Shop | null;
 }

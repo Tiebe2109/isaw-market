@@ -355,7 +355,9 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
     setSelectedService(service);
     setFullName(user?.name || '');
     const cleanUserPhone =
-      user?.phone && !user.phone.startsWith('google:') ? user.phone : '';
+      user?.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
+        ? user.phone
+        : '';
     setPhone(cleanUserPhone);
     setPreferredMode(
       service.supportsOnsiteVisit ? 'In-Person Visit' : 'Online via Telegram/WhatsApp'

@@ -26,7 +26,13 @@ import type {
   TelegramLinkTokenResponse,
 } from '../types';
 import { apiFetch, formatDateTime, saveSession, clearSession, getStoredToken } from '../lib/api';
-import { signInWithGooglePopup, signOutFirebase } from '../lib/firebase';
+import {
+  signInWithFirebaseEmail,
+  registerWithFirebaseEmail,
+  sendFirebasePasswordReset,
+  FirebaseAuthActionError,
+  signOutFirebase,
+} from '../lib/firebase';
 import { useI18n, type LanguageCode } from '../lib/i18n';
 import type { AppView } from './Navbar';
 
@@ -105,7 +111,7 @@ export function AccountModal({
   const [newPassword, setNewPassword] = useState('');
 
   const [busy, setBusy] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Telegram Linking State
@@ -129,7 +135,11 @@ export function AccountModal({
     if (user) {
       setUserTab('notifications');
       setProfName(user.name || '');
-      setProfPhone(user.phone && !user.phone.startsWith('google:') ? user.phone : '');
+      setProfPhone(
+        user.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
+          ? user.phone
+          : ''
+      );
       setProfEmail(user.email || '');
       setProfRegion(user.region || 'Bole');
       setProfPickupAddress(user.pickup_address || '');
@@ -154,16 +164,48 @@ export function AccountModal({
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!identifier.trim() || !loginPassword) {
+    const idTrimmed = identifier.trim();
+    if (!idTrimmed || !loginPassword) {
       setFormError('Enter your phone number or email and password.');
       return;
     }
     setBusy(true);
     try {
+      if (idTrimmed.includes('@')) {
+        try {
+          const { idToken } = await signInWithFirebaseEmail(idTrimmed, loginPassword);
+          const res = await apiFetch<{ success: boolean; token: string; user: User }>(
+            '/api/auth/firebase',
+            {
+              method: 'POST',
+              body: JSON.stringify({ idToken }),
+            }
+          );
+          saveSession(res.token, res.user);
+          onAuthChange(res.user);
+          onToast(`Signed in as ${res.user.name}`);
+          setLoginPassword('');
+          navigateForRole(res.user.role);
+          onClose();
+          return;
+        } catch (fbErr) {
+          const code = fbErr instanceof FirebaseAuthActionError ? fbErr.code : '';
+          // Fall back to local/MySQL email+password login for legacy or unmigrated accounts
+          const canFallback =
+            code === 'auth/user-not-found' ||
+            code === 'auth/invalid-credential' ||
+            code === 'auth/wrong-password' ||
+            code === 'auth/operation-not-allowed';
+          if (!canFallback) {
+            throw fbErr;
+          }
+        }
+      }
+
       const res = await apiFetch<{ success: boolean; token: string; user: User }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
-          identifier: identifier.trim(),
+          identifier: idTrimmed,
           password: loginPassword,
         }),
       });
@@ -180,6 +222,24 @@ export function AccountModal({
     }
   };
 
+  const handlePasswordReset = async () => {
+    setFormError(null);
+    const idTrimmed = identifier.trim();
+    if (!idTrimmed || !idTrimmed.includes('@')) {
+      setFormError('Enter your email address in the field above first to receive a password reset link.');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      await sendFirebasePasswordReset(idTrimmed);
+      onToast(`Password reset email sent to ${idTrimmed}`);
+    } catch (err) {
+      setFormError((err as Error).message);
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -187,8 +247,18 @@ export function AccountModal({
       setFormError('Full name (at least 2 characters) is required.');
       return;
     }
-    if (!/^(09|07)\d{8}$/.test(regPhone.trim())) {
+    const cleanPhone = regPhone.trim();
+    const cleanEmail = regEmail.trim().toLowerCase();
+    if (!cleanPhone && !cleanEmail) {
+      setFormError('Enter your Ethiopian phone number (09/07) or an email address.');
+      return;
+    }
+    if (cleanPhone && !/^(09|07)\d{8}$/.test(cleanPhone)) {
       setFormError('Phone number must be 10 digits starting with 09 or 07.');
+      return;
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setFormError('Enter a valid email address.');
       return;
     }
     if (regPassword.length < 6) {
@@ -201,18 +271,33 @@ export function AccountModal({
     }
     setBusy(true);
     try {
-      const res = await apiFetch<{ success: boolean; token: string; user: User }>('/api/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: regName.trim(),
-          phone: regPhone.trim(),
-          email: regEmail.trim() || undefined,
-          password: regPassword,
-          role: regRole,
-          region: regRole === 'agent' ? regRegion : undefined,
-          pickup_address: regRole === 'seller' ? regPickupAddress.trim() || undefined : undefined,
-        }),
-      });
+      let res: { success: boolean; token: string; user: User };
+      if (cleanEmail) {
+        const { idToken } = await registerWithFirebaseEmail(cleanEmail, regPassword, regName.trim());
+        res = await apiFetch<{ success: boolean; token: string; user: User }>('/api/auth/firebase', {
+          method: 'POST',
+          body: JSON.stringify({
+            idToken,
+            name: regName.trim(),
+            phone: cleanPhone || undefined,
+            role: regRole,
+            region: regRole === 'agent' ? regRegion : undefined,
+            pickup_address: regRole === 'seller' ? regPickupAddress.trim() || undefined : undefined,
+          }),
+        });
+      } else {
+        res = await apiFetch<{ success: boolean; token: string; user: User }>('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: regName.trim(),
+            phone: cleanPhone,
+            password: regPassword,
+            role: regRole,
+            region: regRole === 'agent' ? regRegion : undefined,
+            pickup_address: regRole === 'seller' ? regPickupAddress.trim() || undefined : undefined,
+          }),
+        });
+      }
       saveSession(res.token, res.user);
       onAuthChange(res.user);
       onToast(`Account created — welcome, ${res.user.name}`);
@@ -224,38 +309,6 @@ export function AccountModal({
       setFormError((err as Error).message);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const handleGoogleAuth = async () => {
-    setFormError(null);
-    setGoogleBusy(true);
-    try {
-      const { idToken } = await signInWithGooglePopup();
-      const res = await apiFetch<{
-        success: boolean;
-        token: string;
-        user: User;
-        is_new_user: boolean;
-        needs_destination: boolean;
-      }>('/api/auth/google', {
-        method: 'POST',
-        body: JSON.stringify({ idToken }),
-      });
-      saveSession(res.token, res.user);
-      onAuthChange(res.user);
-      onToast(`Signed in with Google as ${res.user.name}`);
-      navigateForRole(res.user.role);
-      onClose();
-      onGoogleSignedIn?.({
-        user: res.user,
-        needsDestination: res.needs_destination,
-        isNewUser: res.is_new_user,
-      });
-    } catch (err) {
-      setFormError((err as Error).message);
-    } finally {
-      setGoogleBusy(false);
     }
   };
 
@@ -559,7 +612,14 @@ export function AccountModal({
                       <label className="block text-xs font-semibold text-neutral-700">
                         {t('auth.password')}
                       </label>
-                      <span className="text-[11px] text-neutral-400">{t('auth.min6Chars')}</span>
+                      <button
+                        type="button"
+                        disabled={resetBusy || busy}
+                        onClick={handlePasswordReset}
+                        className="text-[11px] font-medium text-[#C2410C] hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        {resetBusy ? 'Sending reset link...' : 'Forgot password?'}
+                      </button>
                     </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -584,7 +644,7 @@ export function AccountModal({
 
                   <button
                     type="submit"
-                    disabled={busy || googleBusy}
+                    disabled={busy}
                     className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <Lock className="w-4 h-4 shrink-0" />
@@ -610,14 +670,14 @@ export function AccountModal({
 
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        {t('auth.phoneLabel')}
+                        Phone Number (09... / 07...)
                       </label>
                       <input
                         type="tel"
                         autoComplete="tel"
                         value={regPhone}
                         onChange={(e) => setRegPhone(e.target.value)}
-                        placeholder="0912345678"
+                        placeholder="0912345678 (optional if email given)"
                         className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
@@ -626,14 +686,14 @@ export function AccountModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        {t('auth.emailOptional')}
+                        Email Address (Firebase Auth)
                       </label>
                       <input
                         type="email"
                         autoComplete="email"
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="you@example.com"
+                        placeholder="you@example.com (optional if phone given)"
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
@@ -737,7 +797,7 @@ export function AccountModal({
 
                   <button
                     type="submit"
-                    disabled={busy || googleBusy}
+                    disabled={busy}
                     className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <UserCheck className="w-4 h-4 shrink-0" />
@@ -745,44 +805,6 @@ export function AccountModal({
                   </button>
                 </form>
               )}
-
-              {/* Google Auth Separator & Button */}
-              <div className="space-y-3 pt-1">
-                <div className="relative flex items-center">
-                  <div className="flex-grow border-t border-neutral-200" />
-                  <span className="shrink mx-3 text-[11px] font-medium text-neutral-400">
-                    {t('auth.orContinueWith')}
-                  </span>
-                  <div className="flex-grow border-t border-neutral-200" />
-                </div>
-
-                <button
-                  type="button"
-                  disabled={busy || googleBusy}
-                  onClick={handleGoogleAuth}
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-neutral-200 bg-white text-sm font-semibold text-neutral-800 hover:bg-neutral-50 hover:border-neutral-300 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="#4285F4"
-                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                    />
-                  </svg>
-                  <span>{googleBusy ? t('auth.connectingGoogle') : t('auth.continueGoogle')}</span>
-                </button>
-              </div>
             </div>
 
             <div className="pt-5 mt-5 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-500">
@@ -826,7 +848,9 @@ export function AccountModal({
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5 truncate">
                 {`${user.role.toUpperCase()} · ${
-                  user.phone && !user.phone.startsWith('google:') ? user.phone : 'Phone not added yet'
+                  user.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
+                    ? user.phone
+                    : 'Phone not added yet'
                 }${user.email ? ` · ${user.email}` : ''}`}
               </p>
             </div>
@@ -953,15 +977,17 @@ export function AccountModal({
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-500">Registered Phone</span>
                   <span className="font-mono font-semibold text-neutral-900">
-                    {user.phone && !user.phone.startsWith('google:')
+                    {user.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
                       ? user.phone
                       : 'Not set yet'}
                   </span>
                 </div>
-                {user.auth_provider === 'google' && (
+                {(user.auth_provider === 'google' || user.auth_provider === 'firebase') && (
                   <div className="flex items-center justify-between">
                     <span className="text-neutral-500">Sign-In Method</span>
-                    <span className="font-semibold text-[#C2410C]">Google Account</span>
+                    <span className="font-semibold text-[#C2410C]">
+                      {user.auth_provider === 'google' ? 'Google Account' : 'Firebase Email'}
+                    </span>
                   </div>
                 )}
               </div>

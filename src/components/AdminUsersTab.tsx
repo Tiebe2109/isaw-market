@@ -243,7 +243,11 @@ export function AdminUsersTab({
                         </div>
                         <div className="text-neutral-500">
                           <span className="font-mono">
-                            {u.phone && !u.phone.startsWith('google:') ? u.phone : 'Google Sign-In'}
+                            {u.phone && !u.phone.startsWith('google:') && !u.phone.startsWith('firebase:')
+                              ? u.phone
+                              : u.phone?.startsWith('firebase:')
+                              ? 'Firebase Email'
+                              : 'Google Sign-In'}
                           </span>
                           {u.email ? ` · ${u.email}` : ''}
                         </div>

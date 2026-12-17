@@ -217,13 +217,20 @@ export function CartDrawer({
     if (open && user) {
       loadAddresses();
       setNewFullName(user.name);
-      setNewPhone(user.phone && !user.phone.startsWith('google:') ? user.phone : '');
+      setNewPhone(
+        user.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
+          ? user.phone
+          : ''
+      );
     }
   }, [open, user, loadAddresses]);
 
   const selectedItems = items.filter((i) => selectedIds.includes(i.cart_id));
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || null;
-  const userRealPhone = user?.phone && !user.phone.startsWith('google:') ? user.phone : '';
+  const userRealPhone =
+    user?.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
+      ? user.phone
+      : '';
   const smsRecipientPhone = selectedAddress?.phone_number || userRealPhone;
   const hasThirdPartySelected = selectedItems.some((i) => i.seller_role !== 'admin');
   const hasCodOnlySelected = selectedItems.some((i) => i.delivery_type === 'cod_only');

@@ -709,26 +709,38 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ success: true, token, user: { ...safeUser, shop: (await getUserShop(row.id)) || null } });
 });
 
-app.post('/api/auth/google', async (req, res) => {
-  const { idToken } = req.body as { idToken?: string };
+async function handleFirebaseAuth(req: express.Request, res: express.Response) {
+  const { idToken, name, phone, role, region, pickup_address } = req.body as {
+    idToken?: string;
+    name?: string;
+    phone?: string;
+    role?: string;
+    region?: string;
+    pickup_address?: string;
+  };
   if (!idToken || typeof idToken !== 'string') {
-    res.status(400).json({ error: 'Google sign-in token is required.' });
+    res.status(400).json({ error: 'Firebase sign-in token is required.' });
     return;
   }
 
   const adminAuth = getFirebaseAdminAuth();
   if (!adminAuth) {
-    res.status(503).json({ error: 'Google sign-in is not configured on the server.' });
+    res.status(503).json({ error: 'Firebase authentication is not configured on the server.' });
     return;
   }
 
   try {
     const decoded = await adminAuth.verifyIdToken(idToken, false);
     const firebaseUid = decoded.uid;
+    const signInProvider = decoded.firebase?.sign_in_provider || '';
+    const authProvider: 'google' | 'firebase' =
+      signInProvider === 'google.com' ? 'google' : 'firebase';
     const cleanEmail = decoded.email?.trim().toLowerCase() || null;
     const emailVerified = decoded.email_verified === true;
+    const bodyName = typeof name === 'string' && name.trim().length >= 2 ? name.trim() : null;
     const displayName =
       (decoded.name && decoded.name.trim().length >= 2 ? decoded.name.trim() : null) ||
+      bodyName ||
       (cleanEmail ? cleanEmail.split('@')[0] : 'iSaw market Buyer');
     const avatarUrl =
       decoded.picture && isSafeImageUrl(decoded.picture) ? decoded.picture.trim() : null;
@@ -741,12 +753,24 @@ app.post('/api/auth/google', async (req, res) => {
 
     let isNewUser = false;
 
-    if (!userRow && cleanEmail && emailVerified) {
-      userRow = await db.get<AuthedRequest['user']>(
-        `SELECT id, name, phone, email, role, region, pickup_address, is_online, status, auth_provider, avatar_url
+    if (!userRow && cleanEmail) {
+      const existingByEmail = await db.get<
+        NonNullable<AuthedRequest['user']> & { firebase_uid?: string | null }
+      >(
+        `SELECT id, name, phone, email, role, region, pickup_address, is_online, status, auth_provider, avatar_url, firebase_uid
          FROM users WHERE email IS NOT NULL AND lower(email) = lower(?)`,
         cleanEmail
       );
+      if (existingByEmail) {
+        if (!emailVerified && existingByEmail.firebase_uid !== firebaseUid) {
+          res.status(409).json({
+            error:
+              'An account with this email already exists. Please sign in with your existing password or verify your email first.',
+          });
+          return;
+        }
+        userRow = existingByEmail;
+      }
     }
 
     if (userRow) {
@@ -772,14 +796,36 @@ app.post('/api/auth/google', async (req, res) => {
       );
     } else {
       isNewUser = true;
-      const placeholderPhone = `google:${firebaseUid}`;
+      const cleanPhone = typeof phone === 'string' ? normalizeEthiopianPhone(phone.trim()) : '';
+      if (cleanPhone && !/^(09|07)\d{8}$/.test(cleanPhone)) {
+        res.status(400).json({ error: 'Phone must be 10 digits starting with 09 or 07.' });
+        return;
+      }
+      if (cleanPhone) {
+        const phoneInUse = await db.get(`SELECT id FROM users WHERE phone = ?`, cleanPhone);
+        if (phoneInUse) {
+          res.status(409).json({ error: 'An account with this phone number already exists. Please sign in.' });
+          return;
+        }
+      }
+      const safeRole: 'customer' | 'seller' | 'agent' =
+        role === 'seller' || role === 'agent' ? role : 'customer';
+      const resolvedRegion = region?.trim() || (safeRole === 'agent' ? 'Bole' : null);
+      const resolvedPickup = safeRole === 'seller' ? pickup_address?.trim() || null : null;
+      const storedPhone = cleanPhone || `${authProvider}:${firebaseUid}`;
+
       const insert = await db.run(
-        `INSERT INTO users (name, phone, email, password_hash, role, is_online, status, firebase_uid, auth_provider, avatar_url)
-         VALUES (?, ?, ?, NULL, 'customer', 0, 'active', ?, 'google', ?)`,
+        `INSERT INTO users (name, phone, email, password_hash, role, region, pickup_address, is_online, status, firebase_uid, auth_provider, avatar_url)
+         VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'active', ?, ?, ?)`,
         displayName,
-        placeholderPhone,
+        storedPhone,
         cleanEmail,
+        safeRole,
+        resolvedRegion,
+        resolvedPickup,
+        safeRole === 'agent' ? 1 : 0,
         firebaseUid,
+        authProvider,
         avatarUrl
       );
       userRow = await db.get<AuthedRequest['user']>(
@@ -787,6 +833,23 @@ app.post('/api/auth/google', async (req, res) => {
          FROM users WHERE id = ?`,
         insert.lastInsertRowid
       );
+
+      if (safeRole === 'seller' && userRow) {
+        const shopName = displayName;
+        const slug = `${slugifyShopName(shopName)}-${userRow.id}`;
+        await db.run(
+          insertIgnoreSql(
+            `shops (owner_user_id, shop_name, slug, description, category, city, subcity_region, pickup_address, contact_phone, is_verified, status)
+             VALUES (?, ?, ?, ?, 'Electronics', 'Addis Ababa', 'Bole', ?, ?, 1, 'active')`
+          ),
+          userRow.id,
+          shopName,
+          slug,
+          'Verified wholesale supplier fulfilled by iSaw market Fleet.',
+          resolvedPickup || 'Addis Ababa Storefront',
+          storedPhone
+        );
+      }
     }
 
     const addressCountRow = await db.get<{ cnt: number }>(
@@ -805,9 +868,12 @@ app.post('/api/auth/google', async (req, res) => {
       addresses_count: addressCount,
     });
   } catch {
-    res.status(401).json({ error: 'Invalid or expired Google sign-in token.' });
+    res.status(401).json({ error: 'Invalid or expired Firebase sign-in token.' });
   }
-});
+}
+
+app.post('/api/auth/google', handleFirebaseAuth);
+app.post('/api/auth/firebase', handleFirebaseAuth);
 
 app.patch('/api/auth/profile', authenticateToken, async (req: AuthedRequest, res) => {
   const { name, email, phone, region, pickup_address, current_password, new_password } = req.body as {
@@ -1825,8 +1891,11 @@ app.post('/api/user/addresses', authenticateToken, async (req: AuthedRequest, re
     makeDefault
   );
 
-  // If a Google sign-in user hasn't linked an Ethiopian phone number yet, upgrade their account phone safely
-  if (req.user!.phone.startsWith('google:') && /^(09|07)\d{8}$/.test(normalizedPhone)) {
+  // If a Google or Firebase sign-in user hasn't linked an Ethiopian phone number yet, upgrade their account phone safely
+  if (
+    (req.user!.phone.startsWith('google:') || req.user!.phone.startsWith('firebase:')) &&
+    /^(09|07)\d{8}$/.test(normalizedPhone)
+  ) {
     const phoneInUse = await db.get(
       `SELECT id FROM users WHERE phone = ? AND id != ?`,
       normalizedPhone,
