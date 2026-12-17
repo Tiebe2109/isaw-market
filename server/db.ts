@@ -1,4 +1,6 @@
-import { DatabaseSync } from 'node:sqlite';
+import 'dotenv/config';
+import type { DatabaseSync } from 'node:sqlite';
+import mysql from 'mysql2/promise';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -19,15 +21,274 @@ export function verifyPassword(password: string, storedHash?: string | null): bo
   return crypto.timingSafeEqual(actual, expected);
 }
 
-const dataDir = path.join(process.cwd(), 'data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+export function toDbTimestamp(ms = Date.now()): string {
+  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 }
 
-const dbPath = path.join(dataDir, 'ethiomarket.db');
-export const db = new DatabaseSync(dbPath);
-db.exec('PRAGMA foreign_keys = ON;');
-db.exec('PRAGMA journal_mode = WAL;');
+export interface DbRunResult {
+  lastInsertRowid: number;
+  changes: number;
+}
+
+export interface DbQueryRunner {
+  readonly dialect: 'sqlite' | 'mysql';
+  get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T | undefined>;
+  all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T[]>;
+  run(sql: string, ...params: unknown[]): Promise<DbRunResult>;
+  exec(sql: string): Promise<void>;
+}
+
+export interface DbClient extends DbQueryRunner {
+  transaction<T>(fn: (tx: DbQueryRunner) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+function normalizeParams(params: unknown[]): unknown[] {
+  return params.map((p) => (p === undefined ? null : p));
+}
+
+function resolveSslOption(urlObj?: URL): mysql.SslOptions | undefined {
+  const rawCa = (process.env.MYSQL_SSL_CA || '').trim();
+  const rejectUnauthorized =
+    process.env.MYSQL_SSL_REJECT_UNAUTHORIZED === 'true'
+      ? true
+      : process.env.MYSQL_SSL_REJECT_UNAUTHORIZED === 'false'
+      ? false
+      : Boolean(rawCa);
+
+  if (rawCa) {
+    let caContent = rawCa;
+    if (!rawCa.includes('BEGIN CERTIFICATE') && fs.existsSync(rawCa)) {
+      caContent = fs.readFileSync(rawCa, 'utf8');
+    }
+    return { ca: caContent, rejectUnauthorized };
+  }
+
+  const sslMode = (urlObj?.searchParams.get('ssl-mode') || urlObj?.searchParams.get('sslmode') || '').toUpperCase();
+  const sslParam = (urlObj?.searchParams.get('ssl') || '').toLowerCase();
+  const envSsl = (process.env.MYSQL_SSL || '').toLowerCase();
+  const host = urlObj?.hostname || process.env.MYSQL_HOST || '';
+
+  if (
+    sslMode === 'REQUIRED' ||
+    sslMode === 'VERIFY_CA' ||
+    sslMode === 'VERIFY_IDENTITY' ||
+    sslParam === 'true' ||
+    sslParam === '1' ||
+    envSsl === 'true' ||
+    envSsl === '1' ||
+    host.endsWith('.aivencloud.com')
+  ) {
+    return { rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED === 'true' };
+  }
+
+  return undefined;
+}
+
+function createMysqlPoolFromEnv(): mysql.Pool | null {
+  const rawUrl = (process.env.MYSQL_URL || process.env.AIVEN_MYSQL_URL || '').trim();
+  const rawHost = (process.env.MYSQL_HOST || '').trim();
+
+  if (!rawUrl && !rawHost) {
+    return null;
+  }
+
+  if (rawUrl) {
+    const parsed = new URL(rawUrl);
+    const ssl = resolveSslOption(parsed);
+    return mysql.createPool({
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : 3306,
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, '') || 'defaultdb',
+      ssl,
+      waitForConnections: true,
+      connectionLimit: Number(process.env.MYSQL_POOL_SIZE || 10),
+      queueLimit: 0,
+      timezone: 'Z',
+      dateStrings: true,
+      multipleStatements: false,
+    });
+  }
+
+  const ssl = resolveSslOption();
+  return mysql.createPool({
+    host: rawHost,
+    port: Number(process.env.MYSQL_PORT || 3306),
+    user: process.env.MYSQL_USER || 'avnadmin',
+    password: process.env.MYSQL_PASSWORD || '',
+    database: process.env.MYSQL_DATABASE || 'defaultdb',
+    ssl,
+    waitForConnections: true,
+    connectionLimit: Number(process.env.MYSQL_POOL_SIZE || 10),
+    queueLimit: 0,
+    timezone: 'Z',
+    dateStrings: true,
+    multipleStatements: false,
+  });
+}
+
+const mysqlPool = createMysqlPoolFromEnv();
+
+let sqliteInstance: DatabaseSync | null = null;
+let sqliteTxChain: Promise<unknown> = Promise.resolve();
+
+async function getSqliteInstance(): Promise<DatabaseSync> {
+  if (!sqliteInstance) {
+    const { DatabaseSync: SqliteDatabaseSync } = await import('node:sqlite');
+    const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+    const dataDir = isServerless ? path.join('/tmp', 'isawmarket', 'data') : path.join(process.cwd(), 'data');
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const dbPath = path.join(dataDir, 'ethiomarket.db');
+    sqliteInstance = new SqliteDatabaseSync(dbPath);
+    sqliteInstance.exec('PRAGMA foreign_keys = ON;');
+    sqliteInstance.exec('PRAGMA journal_mode = WAL;');
+  }
+  return sqliteInstance;
+}
+
+function createSqliteClient(): DbClient {
+  const runner: DbQueryRunner = {
+    dialect: 'sqlite',
+    async get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T | undefined> {
+      const sdb = await getSqliteInstance();
+      return sdb.prepare(sql).get(...(normalizeParams(params) as any[])) as T | undefined;
+    },
+    async all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T[]> {
+      const sdb = await getSqliteInstance();
+      return sdb.prepare(sql).all(...(normalizeParams(params) as any[])) as T[];
+    },
+    async run(sql: string, ...params: unknown[]): Promise<DbRunResult> {
+      const sdb = await getSqliteInstance();
+      const res = sdb.prepare(sql).run(...(normalizeParams(params) as any[]));
+      return {
+        lastInsertRowid: Number(res.lastInsertRowid || 0),
+        changes: Number(res.changes || 0),
+      };
+    },
+    async exec(sql: string): Promise<void> {
+      const sdb = await getSqliteInstance();
+      sdb.exec(sql);
+    },
+  };
+
+  return {
+    ...runner,
+    async transaction<T>(fn: (tx: DbQueryRunner) => Promise<T>): Promise<T> {
+      const runTx = async () => {
+        const sdb = await getSqliteInstance();
+        sdb.exec('BEGIN IMMEDIATE');
+        try {
+          const result = await fn(runner);
+          sdb.exec('COMMIT');
+          return result;
+        } catch (err) {
+          try {
+            sdb.exec('ROLLBACK');
+          } catch {
+            // ignore rollback error
+          }
+          throw err;
+        }
+      };
+      const next = sqliteTxChain.then(runTx, runTx);
+      sqliteTxChain = next.catch(() => {});
+      return next;
+    },
+    async close(): Promise<void> {
+      if (sqliteInstance) {
+        sqliteInstance.close();
+        sqliteInstance = null;
+      }
+    },
+  };
+}
+
+function createMysqlClient(pool: mysql.Pool): DbClient {
+  const wrapConn = (conn: mysql.Pool | mysql.PoolConnection): DbQueryRunner => ({
+    dialect: 'mysql',
+    async get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T | undefined> {
+      const [rows] = await conn.query(sql, normalizeParams(params));
+      return (rows as T[])[0];
+    },
+    async all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T[]> {
+      const [rows] = await conn.query(sql, normalizeParams(params));
+      return rows as T[];
+    },
+    async run(sql: string, ...params: unknown[]): Promise<DbRunResult> {
+      const [result] = await conn.query(sql, normalizeParams(params));
+      const res = result as mysql.ResultSetHeader;
+      return {
+        lastInsertRowid: Number(res.insertId || 0),
+        changes: Number(res.affectedRows || 0),
+      };
+    },
+    async exec(sql: string): Promise<void> {
+      await conn.query(sql);
+    },
+  });
+
+  const base = wrapConn(pool);
+  return {
+    ...base,
+    async transaction<T>(fn: (tx: DbQueryRunner) => Promise<T>): Promise<T> {
+      const conn = await pool.getConnection();
+      await conn.beginTransaction();
+      const txRunner = wrapConn(conn);
+      try {
+        const result = await fn(txRunner);
+        await conn.commit();
+        return result;
+      } catch (err) {
+        try {
+          await conn.rollback();
+        } catch {
+          // ignore rollback error
+        }
+        throw err;
+      } finally {
+        conn.release();
+      }
+    },
+    async close(): Promise<void> {
+      await pool.end();
+    },
+  };
+}
+
+export const db: DbClient = mysqlPool ? createMysqlClient(mysqlPool) : createSqliteClient();
+export const isMysql = db.dialect === 'mysql';
+
+export function insertIgnoreSql(rest: string): string {
+  return `${db.dialect === 'mysql' ? 'INSERT IGNORE INTO' : 'INSERT OR IGNORE INTO'} ${rest}`;
+}
+
+export async function upsertPlatformSetting(
+  key: string,
+  value: string,
+  runner: DbQueryRunner = db
+): Promise<void> {
+  if (runner.dialect === 'mysql') {
+    await runner.run(
+      'INSERT INTO platform_settings (`key`, `value`, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_at = CURRENT_TIMESTAMP',
+      key,
+      value
+    );
+  } else {
+    await runner.run(
+      'INSERT INTO platform_settings (`key`, `value`, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(`key`) DO UPDATE SET `value` = excluded.`value`, updated_at = CURRENT_TIMESTAMP',
+      key,
+      value
+    );
+  }
+}
+
+export async function getRawSqliteDb(): Promise<DatabaseSync | null> {
+  return mysqlPool ? null : getSqliteInstance();
+}
 
 export const ADDIS_SUBCITIES = [
   'Addis Ketema',
@@ -146,8 +407,8 @@ export function slugifyShopName(name: string): string {
   return base || 'isaw-shop';
 }
 
-export function initDatabase() {
-  db.exec(`
+async function initSqliteSchema() {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -218,7 +479,7 @@ export function initDatabase() {
       unit_label TEXT NOT NULL DEFAULT 'piece',
       lead_time_days INTEGER NOT NULL DEFAULT 3,
       supply_ability TEXT,
-      condition TEXT NOT NULL DEFAULT 'New',
+      \`condition\` TEXT NOT NULL DEFAULT 'New',
       category TEXT NOT NULL,
       main_image TEXT NOT NULL,
       gallery_images TEXT NOT NULL DEFAULT '[]',
@@ -350,8 +611,8 @@ export function initDatabase() {
     );
 
     CREATE TABLE IF NOT EXISTS platform_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL,
+      \`key\` TEXT PRIMARY KEY,
+      \`value\` TEXT NOT NULL,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -507,130 +768,61 @@ export function initDatabase() {
     );
   `);
 
-  const srvCols = db.prepare(`PRAGMA table_info(service_requests)`).all() as Array<{ name: string }>;
-  if (!srvCols.some((c) => c.name === 'sending_method')) {
-    db.exec(`ALTER TABLE service_requests ADD COLUMN sending_method TEXT NOT NULL DEFAULT 'Share via Telegram / WhatsApp / Email'`);
-  }
-  if (!srvCols.some((c) => c.name === 'receiving_method')) {
-    db.exec(`ALTER TABLE service_requests ADD COLUMN receiving_method TEXT NOT NULL DEFAULT 'Status Update via Phone / Telegram / WhatsApp'`);
-  }
-  if (!srvCols.some((c) => c.name === 'attachments_json')) {
-    db.exec(`ALTER TABLE service_requests ADD COLUMN attachments_json TEXT`);
-  }
+  const ensureCol = async (table: string, col: string, definition: string) => {
+    const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
+    if (!cols.some((c) => c.name === col)) {
+      await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${definition}`);
+    }
+  };
 
-  const userCols = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>;
-  if (!userCols.some((c) => c.name === 'password_hash')) {
-    db.exec(`ALTER TABLE users ADD COLUMN password_hash TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'pickup_address')) {
-    db.exec(`ALTER TABLE users ADD COLUMN pickup_address TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'firebase_uid')) {
-    db.exec(`ALTER TABLE users ADD COLUMN firebase_uid TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'auth_provider')) {
-    db.exec(`ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'local'`);
-  }
-  if (!userCols.some((c) => c.name === 'avatar_url')) {
-    db.exec(`ALTER TABLE users ADD COLUMN avatar_url TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'telegram_chat_id')) {
-    db.exec(`ALTER TABLE users ADD COLUMN telegram_chat_id TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'telegram_username')) {
-    db.exec(`ALTER TABLE users ADD COLUMN telegram_username TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'telegram_link_token')) {
-    db.exec(`ALTER TABLE users ADD COLUMN telegram_link_token TEXT`);
-  }
-  if (!userCols.some((c) => c.name === 'telegram_link_expires_at')) {
-    db.exec(`ALTER TABLE users ADD COLUMN telegram_link_expires_at TEXT`);
-  }
-  db.exec(`
+  await ensureCol('service_requests', 'sending_method', `TEXT NOT NULL DEFAULT 'Share via Telegram / WhatsApp / Email'`);
+  await ensureCol('service_requests', 'receiving_method', `TEXT NOT NULL DEFAULT 'Status Update via Phone / Telegram / WhatsApp'`);
+  await ensureCol('service_requests', 'attachments_json', `TEXT`);
+
+  await ensureCol('users', 'password_hash', `TEXT`);
+  await ensureCol('users', 'pickup_address', `TEXT`);
+  await ensureCol('users', 'firebase_uid', `TEXT`);
+  await ensureCol('users', 'auth_provider', `TEXT NOT NULL DEFAULT 'local'`);
+  await ensureCol('users', 'avatar_url', `TEXT`);
+  await ensureCol('users', 'telegram_chat_id', `TEXT`);
+  await ensureCol('users', 'telegram_username', `TEXT`);
+  await ensureCol('users', 'telegram_link_token', `TEXT`);
+  await ensureCol('users', 'telegram_link_expires_at', `TEXT`);
+  await db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_firebase_uid
     ON users(firebase_uid)
     WHERE firebase_uid IS NOT NULL;
   `);
 
-  const orderItemCols = db.prepare(`PRAGMA table_info(order_items)`).all() as Array<{ name: string }>;
-  if (!orderItemCols.some((c) => c.name === 'pickup_source')) {
-    db.exec(`ALTER TABLE order_items ADD COLUMN pickup_source TEXT NOT NULL DEFAULT 'hub'`);
-  }
-  if (!orderItemCols.some((c) => c.name === 'seller_pickup_address')) {
-    db.exec(`ALTER TABLE order_items ADD COLUMN seller_pickup_address TEXT`);
-  }
-  if (!orderItemCols.some((c) => c.name === 'seller_pickup_note')) {
-    db.exec(`ALTER TABLE order_items ADD COLUMN seller_pickup_note TEXT`);
-  }
-  if (!orderItemCols.some((c) => c.name === 'packed_at')) {
-    db.exec(`ALTER TABLE order_items ADD COLUMN packed_at TEXT`);
-  }
+  await ensureCol('order_items', 'pickup_source', `TEXT NOT NULL DEFAULT 'hub'`);
+  await ensureCol('order_items', 'seller_pickup_address', `TEXT`);
+  await ensureCol('order_items', 'seller_pickup_note', `TEXT`);
+  await ensureCol('order_items', 'packed_at', `TEXT`);
 
-  const productCols = db.prepare(`PRAGMA table_info(products)`).all() as Array<{ name: string }>;
-  if (!productCols.some((c) => c.name === 'shop_id')) {
-    db.exec(`ALTER TABLE products ADD COLUMN shop_id INTEGER REFERENCES shops(id) ON DELETE SET NULL`);
-  }
-  if (!productCols.some((c) => c.name === 'moq')) {
-    db.exec(`ALTER TABLE products ADD COLUMN moq INTEGER NOT NULL DEFAULT 1`);
-  }
-  if (!productCols.some((c) => c.name === 'unit_label')) {
-    db.exec(`ALTER TABLE products ADD COLUMN unit_label TEXT NOT NULL DEFAULT 'piece'`);
-  }
-  if (!productCols.some((c) => c.name === 'lead_time_days')) {
-    db.exec(`ALTER TABLE products ADD COLUMN lead_time_days INTEGER NOT NULL DEFAULT 3`);
-  }
-  if (!productCols.some((c) => c.name === 'supply_ability')) {
-    db.exec(`ALTER TABLE products ADD COLUMN supply_ability TEXT`);
-  }
-  if (!productCols.some((c) => c.name === 'tiktok_url')) {
-    db.exec(`ALTER TABLE products ADD COLUMN tiktok_url TEXT`);
-  }
+  await ensureCol('products', 'shop_id', `INTEGER REFERENCES shops(id) ON DELETE SET NULL`);
+  await ensureCol('products', 'moq', `INTEGER NOT NULL DEFAULT 1`);
+  await ensureCol('products', 'unit_label', `TEXT NOT NULL DEFAULT 'piece'`);
+  await ensureCol('products', 'lead_time_days', `INTEGER NOT NULL DEFAULT 3`);
+  await ensureCol('products', 'supply_ability', `TEXT`);
+  await ensureCol('products', 'tiktok_url', `TEXT`);
 
-  const cartCols = db.prepare(`PRAGMA table_info(cart_items)`).all() as Array<{ name: string }>;
-  if (!cartCols.some((c) => c.name === 'quoted_unit_price')) {
-    db.exec(`ALTER TABLE cart_items ADD COLUMN quoted_unit_price REAL`);
-  }
-  if (!cartCols.some((c) => c.name === 'rfq_quote_id')) {
-    db.exec(`ALTER TABLE cart_items ADD COLUMN rfq_quote_id INTEGER`);
-  }
+  await ensureCol('cart_items', 'quoted_unit_price', `REAL`);
+  await ensureCol('cart_items', 'rfq_quote_id', `INTEGER`);
 
-  const shopCols = db.prepare(`PRAGMA table_info(shops)`).all() as Array<{ name: string }>;
-  if (!shopCols.some((c) => c.name === 'payout_method')) {
-    db.exec(`ALTER TABLE shops ADD COLUMN payout_method TEXT NOT NULL DEFAULT 'Telebirr'`);
-  }
-  if (!shopCols.some((c) => c.name === 'payout_account_number')) {
-    db.exec(`ALTER TABLE shops ADD COLUMN payout_account_number TEXT`);
-  }
-  if (!shopCols.some((c) => c.name === 'payout_account_name')) {
-    db.exec(`ALTER TABLE shops ADD COLUMN payout_account_name TEXT`);
-  }
-  if (!shopCols.some((c) => c.name === 'moderation_note')) {
-    db.exec(`ALTER TABLE shops ADD COLUMN moderation_note TEXT`);
-  }
-  if (!shopCols.some((c) => c.name === 'moderated_by_admin_id')) {
-    db.exec(`ALTER TABLE shops ADD COLUMN moderated_by_admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL`);
-  }
-  if (!shopCols.some((c) => c.name === 'moderated_at')) {
-    db.exec(`ALTER TABLE shops ADD COLUMN moderated_at TEXT`);
-  }
+  await ensureCol('shops', 'payout_method', `TEXT NOT NULL DEFAULT 'Telebirr'`);
+  await ensureCol('shops', 'payout_account_number', `TEXT`);
+  await ensureCol('shops', 'payout_account_name', `TEXT`);
+  await ensureCol('shops', 'moderation_note', `TEXT`);
+  await ensureCol('shops', 'moderated_by_admin_id', `INTEGER REFERENCES users(id) ON DELETE SET NULL`);
+  await ensureCol('shops', 'moderated_at', `TEXT`);
 
-  const orderCols = db.prepare(`PRAGMA table_info(orders)`).all() as Array<{ name: string }>;
-  if (!orderCols.some((c) => c.name === 'proof_sha256')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN proof_sha256 TEXT`);
-  }
-  if (!orderCols.some((c) => c.name === 'verified_by_admin_id')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN verified_by_admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL`);
-  }
-  if (!orderCols.some((c) => c.name === 'verified_at')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN verified_at TEXT`);
-  }
-  if (!orderCols.some((c) => c.name === 'verification_note')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN verification_note TEXT`);
-  }
-  if (!orderCols.some((c) => c.name === 'rejection_proof_image')) {
-    db.exec(`ALTER TABLE orders ADD COLUMN rejection_proof_image TEXT`);
-  }
-  db.exec(`
+  await ensureCol('orders', 'proof_sha256', `TEXT`);
+  await ensureCol('orders', 'verified_by_admin_id', `INTEGER REFERENCES users(id) ON DELETE SET NULL`);
+  await ensureCol('orders', 'verified_at', `TEXT`);
+  await ensureCol('orders', 'verification_note', `TEXT`);
+  await ensureCol('orders', 'rejection_proof_image', `TEXT`);
+
+  await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_orders_payment_ref
     ON orders(payment_reference)
     WHERE payment_reference IS NOT NULL;
@@ -642,119 +834,571 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_payment_audit_order
     ON payment_audit_logs(order_id);
   `);
+}
 
-  // Seed default Admin Escrow receiving accounts (Telebirr 0949497301, CBE 1000259612474)
-  const insertSetting = db.prepare(`INSERT OR IGNORE INTO platform_settings (key, value) VALUES (?, ?)`);
-  insertSetting.run('escrow_telebirr_number', '0949497301');
-  insertSetting.run('escrow_telebirr_name', 'iSaw market Escrow (Telebirr)');
-  insertSetting.run('escrow_cbe_account', '1000259612474');
-  insertSetting.run('escrow_cbe_name', 'iSaw market Escrow (CBE)');
+export const MYSQL_SCHEMA_STATEMENTS: string[] = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    phone VARCHAR(64) NOT NULL UNIQUE,
+    email VARCHAR(255) NULL,
+    password_hash VARCHAR(255) NULL,
+    role VARCHAR(32) NOT NULL DEFAULT 'customer',
+    region VARCHAR(128) NULL,
+    pickup_address TEXT NULL,
+    is_online TINYINT(1) NOT NULL DEFAULT 0,
+    otp_code VARCHAR(32) NULL,
+    otp_expiry VARCHAR(64) NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'active',
+    suspended_until VARCHAR(64) NULL,
+    suspend_reason TEXT NULL,
+    firebase_uid VARCHAR(191) NULL UNIQUE,
+    auth_provider VARCHAR(32) NOT NULL DEFAULT 'local',
+    avatar_url TEXT NULL,
+    telegram_chat_id VARCHAR(64) NULL,
+    telegram_username VARCHAR(128) NULL,
+    telegram_link_token VARCHAR(128) NULL,
+    telegram_link_expires_at VARCHAR(64) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-  // Upgrade untouched legacy default labels to iSaw market without altering custom admin edits
-  db.exec(`
-    UPDATE platform_settings
-    SET value = 'iSaw market Escrow (Telebirr)', updated_at = datetime('now')
-    WHERE key = 'escrow_telebirr_name' AND value = 'EthioMarket Escrow (Telebirr)';
+  `CREATE TABLE IF NOT EXISTS addresses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    label VARCHAR(128) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    phone_number VARCHAR(64) NOT NULL,
+    destination_type VARCHAR(32) NOT NULL DEFAULT 'addis_ababa',
+    city VARCHAR(128) NOT NULL,
+    subcity_region VARCHAR(128) NULL,
+    woreda VARCHAR(64) NULL,
+    specific_address TEXT NOT NULL,
+    landmark TEXT NULL,
+    postal_code VARCHAR(32) NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_addresses_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    UPDATE platform_settings
-    SET value = 'iSaw market Escrow (CBE)', updated_at = datetime('now')
-    WHERE key = 'escrow_cbe_name' AND value = 'EthioMarket Escrow (CBE)';
+  `CREATE TABLE IF NOT EXISTS shops (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner_user_id INT NOT NULL UNIQUE,
+    shop_name VARCHAR(255) NOT NULL,
+    slug VARCHAR(191) NOT NULL UNIQUE,
+    description TEXT NULL,
+    category VARCHAR(128) NOT NULL DEFAULT 'Electronics',
+    city VARCHAR(128) NOT NULL DEFAULT 'Addis Ababa',
+    subcity_region VARCHAR(128) NULL,
+    pickup_address TEXT NOT NULL,
+    contact_phone VARCHAR(64) NULL,
+    logo_url MEDIUMTEXT NULL,
+    is_verified TINYINT(1) NOT NULL DEFAULT 1,
+    status VARCHAR(32) NOT NULL DEFAULT 'active',
+    payout_method VARCHAR(64) NOT NULL DEFAULT 'Telebirr',
+    payout_account_number VARCHAR(128) NULL,
+    payout_account_name VARCHAR(255) NULL,
+    moderation_note TEXT NULL,
+    moderated_by_admin_id INT NULL,
+    moderated_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_shops_owner FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_shops_mod_admin FOREIGN KEY (moderated_by_admin_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    UPDATE users
-    SET name = 'iSaw market Operations',
-        pickup_address = CASE
-          WHEN pickup_address = 'EthioMarket Central Hub, Bole Medhanialem' THEN 'iSaw market Central Hub, Bole Medhanialem'
-          ELSE pickup_address
-        END
-    WHERE name = 'EthioMarket Operations';
+  `CREATE TABLE IF NOT EXISTS products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    seller_id INT NOT NULL,
+    shop_id INT NULL,
+    name_en VARCHAR(255) NOT NULL,
+    name_am VARCHAR(255) NULL,
+    description_en TEXT NOT NULL,
+    description_am TEXT NULL,
+    base_price DOUBLE NOT NULL,
+    stock_qty INT NOT NULL DEFAULT 0,
+    moq INT NOT NULL DEFAULT 1,
+    unit_label VARCHAR(64) NOT NULL DEFAULT 'piece',
+    lead_time_days INT NOT NULL DEFAULT 3,
+    supply_ability VARCHAR(255) NULL,
+    \`condition\` VARCHAR(64) NOT NULL DEFAULT 'New',
+    category VARCHAR(128) NOT NULL,
+    main_image MEDIUMTEXT NOT NULL,
+    gallery_images MEDIUMTEXT NOT NULL,
+    tiktok_url VARCHAR(512) NULL,
+    delivery_type VARCHAR(32) NOT NULL DEFAULT 'platform',
+    custom_delivery_fee DOUBLE NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_products_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_products_shop FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    UPDATE shops
-    SET shop_name = 'iSaw market Flagship',
-        description = CASE
-          WHEN description = 'Official EthioMarket flagship hardware & verified electronics hub.'
-            THEN 'Official iSaw market wholesale hardware & verified electronics supplier.'
-          ELSE description
-        END,
-        pickup_address = CASE
-          WHEN pickup_address = 'EthioMarket Central Hub, Bole Medhanialem'
-            THEN 'iSaw market Central Hub, Bole Medhanialem'
-          ELSE pickup_address
-        END
-    WHERE shop_name = 'EthioMarket Flagship';
+  `CREATE TABLE IF NOT EXISTS product_bulk_discounts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    min_qty INT NOT NULL,
+    max_qty INT NULL,
+    discount_percent DOUBLE NOT NULL,
+    CONSTRAINT fk_discounts_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    UPDATE shops
-    SET description = 'Verified partner supplier fulfilled via iSaw market Fleet.'
-    WHERE description = 'Verified partner storefront fulfilled via EthioMarket Fleet.';
+  `CREATE TABLE IF NOT EXISTS cart_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    quoted_unit_price DOUBLE NULL,
+    rfq_quote_id INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_cart_user_product (user_id, product_id),
+    CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    UPDATE products
-    SET supply_ability = '500 units / month'
-    WHERE supply_ability IS NULL OR supply_ability = '';
-  `);
+  `CREATE TABLE IF NOT EXISTS wishlist (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    product_id INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_wishlist_user_product (user_id, product_id),
+    CONSTRAINT fk_wishlist_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_wishlist_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-  // Seed default SMS alert settings (non-secret routing preferences)
-  insertSetting.run('sms_enabled', '1');
-  insertSetting.run('sms_admin_phones', '');
-  insertSetting.run('sms_notify_admin_on_order', '1');
-  insertSetting.run('sms_notify_buyer_on_order', '1');
-  insertSetting.run('sms_notify_buyer_on_status', '1');
-  insertSetting.run('sms_notify_seller_on_order', '1');
+  `CREATE TABLE IF NOT EXISTS orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    address_id INT NOT NULL,
+    items_total DOUBLE NOT NULL,
+    delivery_total DOUBLE NOT NULL,
+    total_amount DOUBLE NOT NULL,
+    payment_method VARCHAR(32) NOT NULL DEFAULT 'COD',
+    payment_status VARCHAR(64) NOT NULL DEFAULT 'COD',
+    payment_reference VARCHAR(191) NULL,
+    proof_image MEDIUMTEXT NULL,
+    proof_sha256 VARCHAR(128) NULL,
+    verified_by_admin_id INT NULL,
+    verified_at DATETIME NULL,
+    verification_note TEXT NULL,
+    rejection_proof_image MEDIUMTEXT NULL,
+    status VARCHAR(64) NOT NULL DEFAULT 'Approved',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_orders_payment_ref (payment_reference),
+    INDEX idx_orders_proof_sha256 (proof_sha256),
+    CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_orders_address FOREIGN KEY (address_id) REFERENCES addresses(id),
+    CONSTRAINT fk_orders_verified_admin FOREIGN KEY (verified_by_admin_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-  // Seed default Telegram bot automation settings (for repetitive tasks & live alerts)
-  insertSetting.run('telegram_enabled', '1');
-  insertSetting.run('telegram_admin_chat_id', '');
-  insertSetting.run('telegram_notify_admin_orders', '1');
-  insertSetting.run('telegram_notify_buyer_updates', '1');
-  insertSetting.run('telegram_notify_seller_updates', '1');
+  `CREATE TABLE IF NOT EXISTS order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL,
+    unit_price DOUBLE NOT NULL,
+    discount_percent DOUBLE NOT NULL DEFAULT 0,
+    price_at_purchase DOUBLE NOT NULL,
+    delivery_handler VARCHAR(32) NOT NULL DEFAULT 'platform',
+    delivery_fee DOUBLE NOT NULL DEFAULT 0,
+    delivery_region VARCHAR(32) NOT NULL DEFAULT 'INSIDE_ADDIS',
+    item_status VARCHAR(64) NOT NULL DEFAULT 'assigned',
+    secret_code VARCHAR(32) NULL,
+    buyer_accepted TINYINT(1) NOT NULL DEFAULT 0,
+    tracking_number VARCHAR(128) NULL,
+    carrier_name VARCHAR(128) NULL,
+    estimated_days VARCHAR(64) NULL,
+    pickup_source VARCHAR(32) NOT NULL DEFAULT 'hub',
+    seller_pickup_address TEXT NULL,
+    seller_pickup_note TEXT NULL,
+    packed_at DATETIME NULL,
+    shipped_at DATETIME NULL,
+    delivered_at DATETIME NULL,
+    CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_order_items_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-  // Ensure seeded/existing seller items mark pickup_source = 'seller' when owned by a non-admin seller
-  db.exec(`
-    UPDATE order_items
-    SET pickup_source = 'seller'
-    WHERE pickup_source = 'hub'
-      AND product_id IN (
-        SELECT p.id FROM products p JOIN users u ON p.seller_id = u.id WHERE u.role != 'admin'
-      );
-  `);
+  `CREATE TABLE IF NOT EXISTS deliveries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_item_id INT NOT NULL UNIQUE,
+    agent_id INT NULL,
+    delivery_fee DOUBLE NOT NULL DEFAULT 0,
+    status VARCHAR(32) NOT NULL DEFAULT 'unassigned',
+    agent_submitted_code VARCHAR(32) NULL,
+    failed_code_attempts INT NOT NULL DEFAULT 0,
+    reject_reason VARCHAR(255) NULL,
+    reject_note TEXT NULL,
+    assigned_at DATETIME NULL,
+    picked_up_at DATETIME NULL,
+    on_the_way_at DATETIME NULL,
+    approved_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_deliveries_item FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE,
+    CONSTRAINT fk_deliveries_agent FOREIGN KEY (agent_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-  // Ensure existing database rows have real hashed passwords and no hardcoded demo OTPs
-  const unhashedUsers = db
-    .prepare(`SELECT id FROM users WHERE password_hash IS NULL OR password_hash = ''`)
-    .all() as Array<{ id: number }>;
-  if (unhashedUsers.length > 0) {
-    const updateHash = db.prepare(
-      `UPDATE users SET password_hash = ?, otp_code = NULL, otp_expiry = NULL WHERE id = ?`
-    );
-    for (const u of unhashedUsers) {
-      updateHash.run(hashPassword(crypto.randomBytes(24).toString('hex')), u.id);
-    }
+  `CREATE TABLE IF NOT EXISTS delivery_reports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_item_id INT NOT NULL,
+    delivery_id INT NULL,
+    agent_id INT NOT NULL,
+    reason VARCHAR(255) NOT NULL,
+    note TEXT NULL,
+    resolved TINYINT(1) NOT NULL DEFAULT 0,
+    resolution_note TEXT NULL,
+    resolved_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_del_reports_item FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE,
+    CONSTRAINT fk_del_reports_del FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE CASCADE,
+    CONSTRAINT fk_del_reports_agent FOREIGN KEY (agent_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS delivery_events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_item_id INT NOT NULL,
+    order_id INT NOT NULL,
+    actor_role VARCHAR(64) NOT NULL,
+    actor_name VARCHAR(255) NOT NULL,
+    event_type VARCHAR(128) NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_del_events_item FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE,
+    CONSTRAINT fk_del_events_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    body TEXT NOT NULL,
+    category VARCHAR(64) NOT NULL DEFAULT 'delivery',
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    link_tab VARCHAR(64) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS platform_settings (
+    \`key\` VARCHAR(191) PRIMARY KEY,
+    \`value\` TEXT NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS seller_payouts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_item_id INT NOT NULL UNIQUE,
+    order_id INT NOT NULL,
+    seller_id INT NOT NULL,
+    shop_id INT NULL,
+    gross_amount DOUBLE NOT NULL,
+    platform_fee DOUBLE NOT NULL DEFAULT 0,
+    net_payout_amount DOUBLE NOT NULL,
+    buyer_payment_method VARCHAR(64) NOT NULL,
+    buyer_payment_reference VARCHAR(191) NULL,
+    escrow_status VARCHAR(32) NOT NULL DEFAULT 'held',
+    payout_method VARCHAR(64) NULL,
+    payout_account VARCHAR(128) NULL,
+    payout_account_name VARCHAR(255) NULL,
+    payout_reference VARCHAR(191) NULL,
+    payout_note TEXT NULL,
+    released_by_admin_id INT NULL,
+    released_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_payouts_item FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payouts_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payouts_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payouts_shop FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE SET NULL,
+    CONSTRAINT fk_payouts_admin FOREIGN KEY (released_by_admin_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS sms_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    recipient_phone VARCHAR(64) NOT NULL,
+    recipient_role VARCHAR(32) NOT NULL DEFAULT 'customer',
+    user_id INT NULL,
+    order_id INT NULL,
+    event_type VARCHAR(128) NOT NULL,
+    message TEXT NOT NULL,
+    provider VARCHAR(64) NOT NULL DEFAULT 'outbox',
+    status VARCHAR(32) NOT NULL DEFAULT 'queued',
+    provider_message_id VARCHAR(191) NULL,
+    error_message TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at DATETIME NULL,
+    CONSTRAINT fk_sms_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_sms_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS rfqs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    buyer_id INT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    category VARCHAR(128) NOT NULL DEFAULT 'Electronics',
+    quantity INT NOT NULL DEFAULT 1,
+    unit_label VARCHAR(64) NOT NULL DEFAULT 'piece',
+    target_unit_price DOUBLE NULL,
+    destination_city VARCHAR(128) NOT NULL DEFAULT 'Addis Ababa',
+    details TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'open',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rfqs_buyer FOREIGN KEY (buyer_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS rfq_quotes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    rfq_id INT NOT NULL,
+    seller_id INT NOT NULL,
+    shop_id INT NULL,
+    product_id INT NULL,
+    quoted_unit_price DOUBLE NOT NULL,
+    moq INT NOT NULL DEFAULT 1,
+    lead_time_days INT NOT NULL DEFAULT 3,
+    note TEXT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'pending',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rfq_quotes_rfq FOREIGN KEY (rfq_id) REFERENCES rfqs(id) ON DELETE CASCADE,
+    CONSTRAINT fk_rfq_quotes_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_rfq_quotes_shop FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE SET NULL,
+    CONSTRAINT fk_rfq_quotes_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS supplier_inquiries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    buyer_id INT NOT NULL,
+    seller_id INT NOT NULL,
+    product_id INT NULL,
+    rfq_id INT NULL,
+    subject VARCHAR(255) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'open',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_inq_buyer FOREIGN KEY (buyer_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_inq_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_inq_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+    CONSTRAINT fk_inq_rfq FOREIGN KEY (rfq_id) REFERENCES rfqs(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS inquiry_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    inquiry_id INT NOT NULL,
+    sender_id INT NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_inq_msg_inq FOREIGN KEY (inquiry_id) REFERENCES supplier_inquiries(id) ON DELETE CASCADE,
+    CONSTRAINT fk_inq_msg_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS bypass_reports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    source VARCHAR(32) NOT NULL DEFAULT 'user_report',
+    reporter_user_id INT NULL,
+    reported_user_id INT NULL,
+    shop_id INT NULL,
+    inquiry_id INT NULL,
+    rfq_id INT NULL,
+    reason VARCHAR(255) NOT NULL,
+    details TEXT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'open',
+    admin_note TEXT NULL,
+    resolved_by INT NULL,
+    resolved_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_bypass_reporter FOREIGN KEY (reporter_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_bypass_reported FOREIGN KEY (reported_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_bypass_shop FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE SET NULL,
+    CONSTRAINT fk_bypass_inq FOREIGN KEY (inquiry_id) REFERENCES supplier_inquiries(id) ON DELETE SET NULL,
+    CONSTRAINT fk_bypass_rfq FOREIGN KEY (rfq_id) REFERENCES rfqs(id) ON DELETE SET NULL,
+    CONSTRAINT fk_bypass_resolved FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS telegram_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    chat_id VARCHAR(64) NOT NULL,
+    recipient_role VARCHAR(32) NOT NULL DEFAULT 'admin',
+    user_id INT NULL,
+    order_id INT NULL,
+    event_type VARCHAR(128) NOT NULL,
+    message TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'sent',
+    error_message TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_tg_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_tg_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS payment_audit_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    actor_user_id INT NULL,
+    actor_name VARCHAR(255) NOT NULL,
+    actor_role VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL,
+    payment_method VARCHAR(64) NOT NULL,
+    payment_reference VARCHAR(191) NULL,
+    amount_etb DOUBLE NOT NULL DEFAULT 0,
+    note TEXT NULL,
+    ip_address VARCHAR(64) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_payment_audit_order (order_id),
+    CONSTRAINT fk_pay_audit_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_pay_audit_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS service_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    reference_code VARCHAR(191) NOT NULL UNIQUE,
+    user_id INT NULL,
+    service_id VARCHAR(128) NOT NULL,
+    service_name VARCHAR(255) NOT NULL,
+    service_category VARCHAR(128) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    phone VARCHAR(64) NOT NULL,
+    preferred_mode VARCHAR(64) NOT NULL,
+    sending_method VARCHAR(191) NOT NULL DEFAULT 'Share via Telegram / WhatsApp / Email',
+    receiving_method VARCHAR(191) NOT NULL DEFAULT 'Status Update via Phone / Telegram / WhatsApp',
+    attachments_json MEDIUMTEXT NULL,
+    details TEXT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'pending',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_service_req_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];
+
+async function initMysqlSchema() {
+  for (const stmt of MYSQL_SCHEMA_STATEMENTS) {
+    await db.exec(stmt);
+  }
+}
+
+export async function initDatabase() {
+  if (db.dialect === 'mysql') {
+    await initMysqlSchema();
+  } else {
+    await initSqliteSchema();
   }
 
-  seedInitialData();
+  // Seed default Admin Escrow receiving accounts (Telebirr 0949497301, CBE 1000259612474)
+  const insertIgnoreSetting = async (key: string, value: string) => {
+    await db.run(
+      insertIgnoreSql('platform_settings (`key`, `value`) VALUES (?, ?)'),
+      key,
+      value
+    );
+  };
+
+  await insertIgnoreSetting('escrow_telebirr_number', '0949497301');
+  await insertIgnoreSetting('escrow_telebirr_name', 'iSaw market Escrow (Telebirr)');
+  await insertIgnoreSetting('escrow_cbe_account', '1000259612474');
+  await insertIgnoreSetting('escrow_cbe_name', 'iSaw market Escrow (CBE)');
+
+  // Upgrade untouched legacy default labels to iSaw market without altering custom admin edits
+  await db.run(
+    "UPDATE platform_settings SET `value` = 'iSaw market Escrow (Telebirr)', updated_at = CURRENT_TIMESTAMP WHERE `key` = 'escrow_telebirr_name' AND `value` = 'EthioMarket Escrow (Telebirr)'"
+  );
+  await db.run(
+    "UPDATE platform_settings SET `value` = 'iSaw market Escrow (CBE)', updated_at = CURRENT_TIMESTAMP WHERE `key` = 'escrow_cbe_name' AND `value` = 'EthioMarket Escrow (CBE)'"
+  );
+
+  await db.run(
+    `UPDATE users
+     SET name = 'iSaw market Operations',
+         pickup_address = CASE
+           WHEN pickup_address = 'EthioMarket Central Hub, Bole Medhanialem' THEN 'iSaw market Central Hub, Bole Medhanialem'
+           ELSE pickup_address
+         END
+     WHERE name = 'EthioMarket Operations'`
+  );
+
+  await db.run(
+    `UPDATE shops
+     SET shop_name = 'iSaw market Flagship',
+         description = CASE
+           WHEN description = 'Official EthioMarket flagship hardware & verified electronics hub.'
+             THEN 'Official iSaw market wholesale hardware & verified electronics supplier.'
+           ELSE description
+         END,
+         pickup_address = CASE
+           WHEN pickup_address = 'EthioMarket Central Hub, Bole Medhanialem'
+             THEN 'iSaw market Central Hub, Bole Medhanialem'
+           ELSE pickup_address
+         END
+     WHERE shop_name = 'EthioMarket Flagship'`
+  );
+
+  await db.run(
+    `UPDATE shops
+     SET description = 'Verified partner supplier fulfilled via iSaw market Fleet.'
+     WHERE description = 'Verified partner storefront fulfilled via EthioMarket Fleet.'`
+  );
+
+  await db.run(
+    `UPDATE products
+     SET supply_ability = '500 units / month'
+     WHERE supply_ability IS NULL OR supply_ability = ''`
+  );
+
+  // Seed default SMS & Telegram preferences
+  await insertIgnoreSetting('sms_enabled', '1');
+  await insertIgnoreSetting('sms_admin_phones', '');
+  await insertIgnoreSetting('sms_notify_admin_on_order', '1');
+  await insertIgnoreSetting('sms_notify_buyer_on_order', '1');
+  await insertIgnoreSetting('sms_notify_buyer_on_status', '1');
+  await insertIgnoreSetting('sms_notify_seller_on_order', '1');
+
+  await insertIgnoreSetting('telegram_enabled', '1');
+  await insertIgnoreSetting('telegram_admin_chat_id', '');
+  await insertIgnoreSetting('telegram_notify_admin_orders', '1');
+  await insertIgnoreSetting('telegram_notify_buyer_updates', '1');
+  await insertIgnoreSetting('telegram_notify_seller_updates', '1');
+
+  // Ensure seeded/existing seller items mark pickup_source = 'seller' when owned by a non-admin seller
+  await db.run(
+    `UPDATE order_items
+     SET pickup_source = 'seller'
+     WHERE pickup_source = 'hub'
+       AND product_id IN (
+         SELECT p.id FROM products p JOIN users u ON p.seller_id = u.id WHERE u.role != 'admin'
+       )`
+  );
+
+  // Ensure existing database rows have real hashed passwords and no hardcoded demo OTPs
+  const unhashedUsers = await db.all<{ id: number }>(
+    `SELECT id FROM users WHERE password_hash IS NULL OR password_hash = ''`
+  );
+  for (const u of unhashedUsers) {
+    await db.run(
+      `UPDATE users SET password_hash = ?, otp_code = NULL, otp_expiry = NULL WHERE id = ?`,
+      hashPassword(crypto.randomBytes(24).toString('hex')),
+      u.id
+    );
+  }
+
+  await seedInitialData();
 
   // Enforce COD-only restriction: only Admin Flagship items may use 'cod_only'
-  db.exec(`
-    UPDATE products
-    SET delivery_type = 'platform'
-    WHERE delivery_type = 'cod_only'
-      AND seller_id IN (SELECT id FROM users WHERE role != 'admin');
-  `);
+  await db.run(
+    `UPDATE products
+     SET delivery_type = 'platform'
+     WHERE delivery_type = 'cod_only'
+       AND seller_id IN (SELECT id FROM users WHERE role != 'admin')`
+  );
 
   // Backfill shops for any existing seller or admin accounts that do not have a shop row yet
-  const legacySellers = db
-    .prepare(
-      `SELECT u.id, u.name, u.phone, u.role, u.region, u.pickup_address
-       FROM users u
-       LEFT JOIN shops s ON s.owner_user_id = u.id
-       WHERE u.role IN ('seller', 'admin') AND s.id IS NULL`
-    )
-    .all() as Array<{
-      id: number;
-      name: string;
-      phone: string;
-      role: string;
-      region: string | null;
-      pickup_address: string | null;
-    }>;
+  const legacySellers = await db.all<{
+    id: number;
+    name: string;
+    phone: string;
+    role: string;
+    region: string | null;
+    pickup_address: string | null;
+  }>(
+    `SELECT u.id, u.name, u.phone, u.role, u.region, u.pickup_address
+     FROM users u
+     LEFT JOIN shops s ON s.owner_user_id = u.id
+     WHERE u.role IN ('seller', 'admin') AND s.id IS NULL`
+  );
 
   for (const s of legacySellers) {
     const shopName = s.role === 'admin' ? 'iSaw market Flagship' : s.name;
@@ -770,10 +1414,11 @@ export function initDatabase() {
       : null;
     const city = subcity || !s.region ? 'Addis Ababa' : s.region;
 
-    db.prepare(
-      `INSERT OR IGNORE INTO shops (owner_user_id, shop_name, slug, description, category, city, subcity_region, pickup_address, contact_phone, is_verified, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'active')`
-    ).run(
+    await db.run(
+      insertIgnoreSql(
+        `shops (owner_user_id, shop_name, slug, description, category, city, subcity_region, pickup_address, contact_phone, is_verified, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'active')`
+      ),
       s.id,
       shopName,
       slug,
@@ -789,80 +1434,91 @@ export function initDatabase() {
   }
 
   // Link products missing shop_id to their owner's shop
-  db.exec(`
-    UPDATE products
-    SET shop_id = (SELECT s.id FROM shops s WHERE s.owner_user_id = products.seller_id)
-    WHERE shop_id IS NULL
-      AND EXISTS (SELECT 1 FROM shops s WHERE s.owner_user_id = products.seller_id);
-  `);
+  await db.run(
+    `UPDATE products
+     SET shop_id = (SELECT s.id FROM shops s WHERE s.owner_user_id = products.seller_id LIMIT 1)
+     WHERE shop_id IS NULL
+       AND EXISTS (SELECT 1 FROM shops s WHERE s.owner_user_id = products.seller_id)`
+  );
 
   // Backfill default payout details for shops missing them
-  db.exec(`
-    UPDATE shops
-    SET payout_account_number = COALESCE(NULLIF(contact_phone, ''), (SELECT u.phone FROM users u WHERE u.id = shops.owner_user_id)),
-        payout_account_name = COALESCE(NULLIF(payout_account_name, ''), (SELECT u.name FROM users u WHERE u.id = shops.owner_user_id))
-    WHERE payout_account_number IS NULL OR payout_account_number = '';
-  `);
+  await db.run(
+    `UPDATE shops
+     SET payout_account_number = COALESCE(NULLIF(contact_phone, ''), (SELECT u.phone FROM users u WHERE u.id = shops.owner_user_id LIMIT 1)),
+         payout_account_name = COALESCE(NULLIF(payout_account_name, ''), (SELECT u.name FROM users u WHERE u.id = shops.owner_user_id LIMIT 1))
+     WHERE payout_account_number IS NULL OR payout_account_number = ''`
+  );
 
   // Backfill seller_payouts for any already-paid third-party order items
-  db.exec(`
-    INSERT OR IGNORE INTO seller_payouts (
-      order_item_id, order_id, seller_id, shop_id, gross_amount, platform_fee, net_payout_amount,
-      buyer_payment_method, buyer_payment_reference, escrow_status
+  await db.run(
+    insertIgnoreSql(
+      `seller_payouts (
+        order_item_id, order_id, seller_id, shop_id, gross_amount, platform_fee, net_payout_amount,
+        buyer_payment_method, buyer_payment_reference, escrow_status
+      )
+      SELECT oi.id,
+             oi.order_id,
+             p.seller_id,
+             p.shop_id,
+             ROUND(oi.price_at_purchase * oi.quantity, 2),
+             0,
+             ROUND(oi.price_at_purchase * oi.quantity, 2),
+             o.payment_method,
+             o.payment_reference,
+             CASE WHEN oi.item_status = 'delivered' THEN 'ready_for_payout' ELSE 'held' END
+      FROM order_items oi
+      JOIN orders o ON oi.order_id = o.id
+      JOIN products p ON oi.product_id = p.id
+      JOIN users u ON p.seller_id = u.id
+      WHERE u.role != 'admin'
+        AND o.payment_status = 'Paid'
+        AND o.status != 'Cancelled'
+        AND oi.item_status != 'cancelled'`
     )
-    SELECT oi.id,
-           oi.order_id,
-           p.seller_id,
-           p.shop_id,
-           ROUND(oi.price_at_purchase * oi.quantity, 2),
-           0,
-           ROUND(oi.price_at_purchase * oi.quantity, 2),
-           o.payment_method,
-           o.payment_reference,
-           CASE WHEN oi.item_status = 'delivered' THEN 'ready_for_payout' ELSE 'held' END
-    FROM order_items oi
-    JOIN orders o ON oi.order_id = o.id
-    JOIN products p ON oi.product_id = p.id
-    JOIN users u ON p.seller_id = u.id
-    WHERE u.role != 'admin'
-      AND o.payment_status = 'Paid'
-      AND o.status != 'Cancelled'
-      AND oi.item_status != 'cancelled';
-  `);
+  );
 }
 
-export function logDeliveryEvent(
+export async function logDeliveryEvent(
   orderItemId: number,
   orderId: number,
   actorRole: string,
   actorName: string,
   eventType: string,
-  message: string
+  message: string,
+  runner: DbQueryRunner = db
 ) {
-  db.prepare(
+  await runner.run(
     `INSERT INTO delivery_events (order_item_id, order_id, actor_role, actor_name, event_type, message)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(orderItemId, orderId, actorRole, actorName, eventType, message);
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    orderItemId,
+    orderId,
+    actorRole,
+    actorName,
+    eventType,
+    message
+  );
 }
 
-export function logPaymentAudit(params: {
-  orderId: number;
-  actorUserId?: number | null;
-  actorName: string;
-  actorRole: string;
-  action: 'submitted' | 'proof_viewed' | 'approved' | 'rejected' | 'refunded';
-  paymentMethod: string;
-  paymentReference?: string | null;
-  amountEtb: number;
-  note?: string | null;
-  ipAddress?: string | null;
-}) {
-  db.prepare(
+export async function logPaymentAudit(
+  params: {
+    orderId: number;
+    actorUserId?: number | null;
+    actorName: string;
+    actorRole: string;
+    action: 'submitted' | 'proof_viewed' | 'approved' | 'rejected' | 'refunded';
+    paymentMethod: string;
+    paymentReference?: string | null;
+    amountEtb: number;
+    note?: string | null;
+    ipAddress?: string | null;
+  },
+  runner: DbQueryRunner = db
+) {
+  await runner.run(
     `INSERT INTO payment_audit_logs (
        order_id, actor_user_id, actor_name, actor_role, action,
        payment_method, payment_reference, amount_etb, note, ip_address
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params.orderId,
     params.actorUserId ?? null,
     params.actorName,
@@ -884,35 +1540,54 @@ export function maskPhone(phone?: string | null): string {
   return `${clean.slice(0, 4)}••••${clean.slice(-2)}`;
 }
 
-export function createNotification(
+export async function createNotification(
   userId: number | null | undefined,
   title: string,
   body: string,
   category = 'delivery',
-  linkTab?: string
+  linkTab?: string,
+  runner: DbQueryRunner = db
 ) {
   if (!userId) return;
-  db.prepare(
-    `INSERT INTO notifications (user_id, title, body, category, link_tab) VALUES (?, ?, ?, ?, ?)`
-  ).run(userId, title, body, category, linkTab || null);
+  await runner.run(
+    `INSERT INTO notifications (user_id, title, body, category, link_tab) VALUES (?, ?, ?, ?, ?)`,
+    userId,
+    title,
+    body,
+    category,
+    linkTab || null
+  );
 }
 
-export function notifyAdmins(title: string, body: string, category = 'alert', linkTab = 'admin') {
-  const admins = db.prepare(`SELECT id FROM users WHERE role = 'admin'`).all() as { id: number }[];
+export async function notifyAdmins(
+  title: string,
+  body: string,
+  category = 'alert',
+  linkTab = 'admin',
+  runner: DbQueryRunner = db
+) {
+  const admins = await runner.all<{ id: number }>(`SELECT id FROM users WHERE role = 'admin'`);
   for (const a of admins) {
-    createNotification(a.id, title, body, category, linkTab);
+    await createNotification(a.id, title, body, category, linkTab, runner);
   }
 }
 
-export function autoAssignAgent(
+export async function autoAssignAgent(
   deliveryRegion: 'INSIDE_ADDIS' | 'OUTSIDE_ADDIS',
-  exactLocation?: string | null
-): { id: number; name: string; phone: string; email: string | null; region: string | null } | null {
+  exactLocation?: string | null,
+  runner: DbQueryRunner = db
+): Promise<{ id: number; name: string; phone: string; email: string | null; region: string | null } | null> {
   const normLoc = normalizeSubcity(exactLocation);
 
   // 1. Exact subcity/city match, online + active, least busy
   if (normLoc) {
-    const exactMatch = db.prepare(
+    const exactMatch = await runner.get<{
+      id: number;
+      name: string;
+      phone: string;
+      email: string | null;
+      region: string | null;
+    }>(
       `SELECT u.id, u.name, u.phone, u.email, u.region
        FROM users u
        LEFT JOIN deliveries d ON d.agent_id = u.id AND d.status NOT IN ('delivered','cancelled')
@@ -920,29 +1595,34 @@ export function autoAssignAgent(
          AND u.status = 'active'
          AND u.is_online = 1
          AND lower(trim(u.region)) = lower(trim(?))
-       GROUP BY u.id
+       GROUP BY u.id, u.name, u.phone, u.email, u.region
        ORDER BY COUNT(d.id) ASC, u.id ASC
-       LIMIT 1`
-    ).get(normLoc) as { id: number; name: string; phone: string; email: string | null; region: string | null } | undefined;
+       LIMIT 1`,
+      normLoc
+    );
 
     if (exactMatch) return exactMatch;
   }
 
-  // 2. Same delivery zone:
-  //    - INSIDE_ADDIS can fall back to any online Addis subcity courier or unscoped courier
-  //    - OUTSIDE_ADDIS must NOT fall back to an unrelated regional city (e.g. Bahir Dar -> Adama);
-  //      only match explicit 'OUTSIDE_ADDIS' / 'Regional' or unscoped ('') agents.
+  // 2. Same delivery zone
   const addisSet = Array.from(ADDIS_SUBCITIES).map((s) => s.toLowerCase());
-  const candidates = db.prepare(
+  const candidates = await runner.all<{
+    id: number;
+    name: string;
+    phone: string;
+    email: string | null;
+    region: string | null;
+    load_count: number;
+  }>(
     `SELECT u.id, u.name, u.phone, u.email, u.region, COUNT(d.id) AS load_count
      FROM users u
      LEFT JOIN deliveries d ON d.agent_id = u.id AND d.status NOT IN ('delivered','cancelled')
      WHERE u.role = 'agent'
        AND u.status = 'active'
        AND u.is_online = 1
-     GROUP BY u.id
+     GROUP BY u.id, u.name, u.phone, u.email, u.region
      ORDER BY load_count ASC, u.id ASC`
-  ).all() as Array<{ id: number; name: string; phone: string; email: string | null; region: string | null; load_count: number }>;
+  );
 
   if (candidates.length === 0) return null;
 
@@ -965,20 +1645,23 @@ export function autoAssignAgent(
     };
   }
 
-  // 3. No zone-compatible online agent available -> queue for Admin manual assignment
   return null;
 }
 
-export function checkOrderCompletion(orderId: number) {
-  const items = db
-    .prepare(`SELECT item_status FROM order_items WHERE order_id = ?`)
-    .all(orderId) as { item_status: string }[];
+export async function checkOrderCompletion(orderId: number, runner: DbQueryRunner = db) {
+  const items = await runner.all<{ item_status: string }>(
+    `SELECT item_status FROM order_items WHERE order_id = ?`,
+    orderId
+  );
 
   if (items.length === 0) return;
 
   const activeItems = items.filter((i) => i.item_status !== 'cancelled');
   if (activeItems.length === 0) {
-    db.prepare(`UPDATE orders SET status = 'Cancelled', updated_at = datetime('now') WHERE id = ?`).run(orderId);
+    await runner.run(
+      `UPDATE orders SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      orderId
+    );
     return;
   }
 
@@ -988,52 +1671,129 @@ export function checkOrderCompletion(orderId: number) {
   );
 
   if (allDelivered) {
-    db.prepare(
+    await runner.run(
       `UPDATE orders
        SET status = 'completed',
            payment_status = CASE WHEN payment_method = 'COD' AND payment_status = 'COD' THEN 'Paid' ELSE payment_status END,
-           updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(orderId);
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      orderId
+    );
   } else if (allShippedOrDelivered) {
-    db.prepare(`UPDATE orders SET status = 'partially_complete', updated_at = datetime('now') WHERE id = ?`).run(orderId);
+    await runner.run(
+      `UPDATE orders SET status = 'partially_complete', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      orderId
+    );
   }
 }
 
-function seedInitialData() {
-  const count = db.prepare(`SELECT COUNT(*) AS cnt FROM users`).get() as { cnt: number };
-  if (count.cnt > 0) return;
-
-  // 1. Seed initial marketplace platform/partner/fleet accounts with random hashed credentials
-  const insertUser = db.prepare(
-    `INSERT INTO users (name, phone, email, password_hash, role, region, pickup_address, is_online, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')`
-  );
+async function seedInitialData() {
+  const count = await db.get<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM users`);
+  if ((count?.cnt || 0) > 0) return;
 
   const randPass = () => hashPassword(crypto.randomBytes(24).toString('hex'));
-  insertUser.run('iSaw market Operations', '0911000001', 'ops@isawmarket.et', randPass(), 'admin', 'Bole', 'iSaw market Central Hub, Bole Medhanialem', 1);
-  insertUser.run('Addis Tech & Home Partner', '0911000002', 'partner@addistech.et', randPass(), 'seller', 'Kirkos', 'Kirkos, Africa Ave, Tech Plaza 2F Shop #14', 1);
-  insertUser.run('Verified Customer', '0911000003', 'customer1@isawmarket.et', randPass(), 'customer', 'Bole', null, 0);
-  insertUser.run('Yohannes Bekele', '0911000004', 'yohannes@fleet.et', randPass(), 'agent', 'Bole', null, 1);
-  insertUser.run('Bereket Tesfaye', '0911000005', 'bereket@fleet.et', randPass(), 'agent', 'Yeka', null, 1);
-  insertUser.run('Chaltu Girma', '0911000006', 'chaltu@fleet.et', randPass(), 'agent', 'Adama', null, 0);
+  const insertUser = async (
+    name: string,
+    phone: string,
+    email: string,
+    role: string,
+    region: string,
+    pickupAddress: string | null,
+    isOnline: number
+  ) => {
+    const res = await db.run(
+      `INSERT INTO users (name, phone, email, password_hash, role, region, pickup_address, is_online, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+      name,
+      phone,
+      email,
+      randPass(),
+      role,
+      region,
+      pickupAddress,
+      isOnline
+    );
+    return res.lastInsertRowid;
+  };
+
+  await insertUser('iSaw market Operations', '0911000001', 'ops@isawmarket.et', 'admin', 'Bole', 'iSaw market Central Hub, Bole Medhanialem', 1);
+  await insertUser('Addis Tech & Home Partner', '0911000002', 'partner@addistech.et', 'seller', 'Kirkos', 'Kirkos, Africa Ave, Tech Plaza 2F Shop #14', 1);
+  await insertUser('Verified Customer', '0911000003', 'customer1@isawmarket.et', 'customer', 'Bole', null, 0);
+  await insertUser('Yohannes Bekele', '0911000004', 'yohannes@fleet.et', 'agent', 'Bole', null, 1);
+  await insertUser('Bereket Tesfaye', '0911000005', 'bereket@fleet.et', 'agent', 'Yeka', null, 1);
+  await insertUser('Chaltu Girma', '0911000006', 'chaltu@fleet.et', 'agent', 'Adama', null, 0);
 
   // 2. Seed Buyer Addresses
-  const insertAddr = db.prepare(
-    `INSERT INTO addresses (user_id, label, full_name, phone_number, destination_type, city, subcity_region, woreda, specific_address, landmark, is_default)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  insertAddr.run(3, 'Home — Bole', 'Abebe Kebede', '0911000003', 'addis_ababa', 'Addis Ababa', 'Bole', 'Woreda 03', 'Cameroon St, Morning Star Bldg 4F', 'Near Edna Mall', 1);
-  insertAddr.run(3, 'Office — Kirkos', 'Abebe Kebede', '0911000003', 'addis_ababa', 'Addis Ababa', 'Kirkos', 'Woreda 08', 'Ras Desta Damtew Rd, Kazanchis Tower', 'Opposite InterContinental', 0);
-  insertAddr.run(3, 'Warehouse — Adama', 'Abebe Kebede', '0911000003', 'outside_addis', 'Adama', 'Oromia', '', 'Kebele 04 Main Highway Depot', 'Near Ras Hotel Adama', 0);
+  const insertAddr = async (
+    userId: number,
+    label: string,
+    fullName: string,
+    phoneNumber: string,
+    destType: string,
+    city: string,
+    subcityRegion: string,
+    woreda: string,
+    specificAddress: string,
+    landmark: string,
+    isDefault: number
+  ) => {
+    await db.run(
+      `INSERT INTO addresses (user_id, label, full_name, phone_number, destination_type, city, subcity_region, woreda, specific_address, landmark, is_default)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      userId,
+      label,
+      fullName,
+      phoneNumber,
+      destType,
+      city,
+      subcityRegion,
+      woreda,
+      specificAddress,
+      landmark,
+      isDefault
+    );
+  };
+  await insertAddr(3, 'Home — Bole', 'Abebe Kebede', '0911000003', 'addis_ababa', 'Addis Ababa', 'Bole', 'Woreda 03', 'Cameroon St, Morning Star Bldg 4F', 'Near Edna Mall', 1);
+  await insertAddr(3, 'Office — Kirkos', 'Abebe Kebede', '0911000003', 'addis_ababa', 'Addis Ababa', 'Kirkos', 'Woreda 08', 'Ras Desta Damtew Rd, Kazanchis Tower', 'Opposite InterContinental', 0);
+  await insertAddr(3, 'Warehouse — Adama', 'Abebe Kebede', '0911000003', 'outside_addis', 'Adama', 'Oromia', '', 'Kebele 04 Main Highway Depot', 'Near Ras Hotel Adama', 0);
 
-  // 3. Seed Products (seller_id=1 is Platform Flagship -> handled by platform agents; seller_id=2 is Third-Party Seller -> handled by seller)
-  const insertProd = db.prepare(
-    `INSERT INTO products (seller_id, name_en, name_am, description_en, description_am, base_price, stock_qty, condition, category, main_image, gallery_images, delivery_type, custom_delivery_fee, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-  );
+  // 3. Seed Products
+  const insertProd = async (
+    sellerId: number,
+    nameEn: string,
+    nameAm: string,
+    descEn: string,
+    descAm: string,
+    basePrice: number,
+    stockQty: number,
+    condition: string,
+    category: string,
+    mainImage: string,
+    galleryJson: string,
+    deliveryType: string,
+    customFee: number | null
+  ) => {
+    const res = await db.run(
+      `INSERT INTO products (seller_id, name_en, name_am, description_en, description_am, base_price, stock_qty, \`condition\`, category, main_image, gallery_images, delivery_type, custom_delivery_fee, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      sellerId,
+      nameEn,
+      nameAm,
+      descEn,
+      descAm,
+      basePrice,
+      stockQty,
+      condition,
+      category,
+      mainImage,
+      galleryJson,
+      deliveryType,
+      customFee
+    );
+    return res.lastInsertRowid;
+  };
 
-  const p1 = insertProd.run(
+  const p1 = await insertProd(
     1,
     'HP EliteBook 840 G8 — 11th Gen i7',
     'ኤችፒ ኤሊትቡክ 840 G8 ላፕቶፕ',
@@ -1050,9 +1810,9 @@ function seedInitialData() {
     ]),
     'platform',
     null
-  ).lastInsertRowid as number;
+  );
 
-  const p2 = insertProd.run(
+  const p2 = await insertProd(
     1,
     'ASUS ROG Zephyrus G16 Studio Edition',
     'አሱስ ROG ዜፊረስ G16',
@@ -1066,9 +1826,9 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1772914194176_394064124_7b077c3f.webp']),
     'free',
     null
-  ).lastInsertRowid as number;
+  );
 
-  const p3 = insertProd.run(
+  const p3 = await insertProd(
     1,
     'Mcdodo Speak A01 AI Translator Earbuds',
     'ማክዶዶ A01 የትርጉም ኤርባድስ',
@@ -1082,9 +1842,9 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1771328542570_547731207_49037a0d.webp']),
     'platform',
     null
-  ).lastInsertRowid as number;
+  );
 
-  const p4 = insertProd.run(
+  await insertProd(
     1,
     'Flagship Pro 17 — 48MP Triple Camera (256GB)',
     'ፍላግሺፕ ፕሮ ስማርት ስልክ',
@@ -1098,9 +1858,9 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1771289847246_771798142_49037a0d.webp']),
     'cod_only',
     null
-  ).lastInsertRowid as number;
+  );
 
-  const p5 = insertProd.run(
+  await insertProd(
     2,
     'Handheld Industrial Inkjet Batch Coder',
     'ተንቀሳቃሽ የኢንዱስትሪ ቀን እና ባርኮድ ማተሚያ',
@@ -1114,9 +1874,9 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1772272774124_656789936_dee59e3c.webp']),
     'custom',
     120
-  ).lastInsertRowid as number;
+  );
 
-  const p6 = insertProd.run(
+  const p6 = await insertProd(
     2,
     'Foldable Aluminum Ergonomic Laptop Riser',
     'የአሉሚኒየም ላፕቶፕ ማቆሚያ',
@@ -1130,9 +1890,9 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1773301124655_998641011_f50547d4.webp']),
     'free',
     null
-  ).lastInsertRowid as number;
+  );
 
-  const p7 = insertProd.run(
+  await insertProd(
     2,
     'Creatice Gold-Foil Crystal LED Table Lamp',
     'የወርቅ ቅጠል ክሪስታል የጠረጴዛ መብራት',
@@ -1146,9 +1906,9 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1771773840817_13864190_6164d09e.webp']),
     'platform',
     null
-  ).lastInsertRowid as number;
+  );
 
-  const p8 = insertProd.run(
+  const p8 = await insertProd(
     1,
     'HP EliteBook 830 G7 — Corporate Fleet Pack',
     'ኤችፒ ኤሊትቡክ 830 G7',
@@ -1162,76 +1922,83 @@ function seedInitialData() {
     JSON.stringify(['/assets/aistudio/prod_1771365407786_212802604_65a38990.webp']),
     'platform',
     null
-  ).lastInsertRowid as number;
+  );
 
   // Bulk discount tiers
-  const insertDisc = db.prepare(
-    `INSERT INTO product_bulk_discounts (product_id, min_qty, max_qty, discount_percent) VALUES (?, ?, ?, ?)`
-  );
-  insertDisc.run(p3, 3, 9, 8);
-  insertDisc.run(p3, 10, null, 15);
-  insertDisc.run(p6, 2, 4, 10);
-  insertDisc.run(p6, 5, null, 18);
-  insertDisc.run(p8, 2, null, 6);
-  insertDisc.run(p1, 2, null, 5);
+  const insertDisc = async (prodId: number, minQ: number, maxQ: number | null, pct: number) => {
+    await db.run(
+      `INSERT INTO product_bulk_discounts (product_id, min_qty, max_qty, discount_percent) VALUES (?, ?, ?, ?)`,
+      prodId,
+      minQ,
+      maxQ,
+      pct
+    );
+  };
+  await insertDisc(p3, 3, 9, 8);
+  await insertDisc(p3, 10, null, 15);
+  await insertDisc(p6, 2, 4, 10);
+  await insertDisc(p6, 5, null, 18);
+  await insertDisc(p8, 2, null, 6);
+  await insertDisc(p1, 2, null, 5);
 
-  // 4. Seed Realistic Orders Covering Every Stage of the Corrected Delivery System
-  const insertOrder = db.prepare(
-    `INSERT INTO orders (id, user_id, address_id, items_total, delivery_total, total_amount, payment_method, payment_status, payment_reference, proof_image, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  const insertOrderItem = db.prepare(
-    `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, discount_percent, price_at_purchase, delivery_handler, delivery_fee, delivery_region, item_status, secret_code, buyer_accepted, tracking_number, carrier_name, estimated_days, shipped_at, delivered_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  const insertDelivery = db.prepare(
-    `INSERT INTO deliveries (order_item_id, agent_id, delivery_fee, status, agent_submitted_code, failed_code_attempts, assigned_at, picked_up_at, on_the_way_at, approved_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
+  // 4. Seed Realistic Orders
+  const insertOrder = async (...args: unknown[]) => {
+    await db.run(
+      `INSERT INTO orders (id, user_id, address_id, items_total, delivery_total, total_amount, payment_method, payment_status, payment_reference, proof_image, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ...args
+    );
+  };
+  const insertOrderItem = async (...args: unknown[]) => {
+    await db.run(
+      `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, discount_percent, price_at_purchase, delivery_handler, delivery_fee, delivery_region, item_status, secret_code, buyer_accepted, tracking_number, carrier_name, estimated_days, shipped_at, delivered_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ...args
+    );
+  };
+  const insertDelivery = async (...args: unknown[]) => {
+    await db.run(
+      `INSERT INTO deliveries (order_item_id, agent_id, delivery_fee, status, agent_submitted_code, failed_code_attempts, assigned_at, picked_up_at, on_the_way_at, approved_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ...args
+    );
+  };
 
-  // Order #101: COD order with 2 items:
-  // - Item 1001 (Platform, Mcdodo Earbuds): on_the_way with Yohannes, buyer accepted & generated code 'K8M4P2'
-  // - Item 1002 (Seller-handled, Laptop Riser): waiting_seller_shipment for Dawit
-  insertOrder.run(101, 3, 1, 7050, 50, 7100, 'COD', 'COD', null, null, 'Approved', "2026-11-13 09:15:00");
-  insertOrderItem.run(1001, 101, p3, 1, 5400, 0, 5400, 'platform', 50, 'INSIDE_ADDIS', 'on_the_way', 'K8M4P2', 1, null, null, null, null, null);
-  insertDelivery.run(1001, 4, 50, 'on_the_way', null, 0, '2026-11-13 09:15:10', '2026-11-13 10:05:00', '2026-11-13 11:20:00', null, '2026-11-13 09:15:10');
-  logDeliveryEvent(1001, 101, 'system', 'iSaw market Dispatch', 'auto_assigned', 'Auto-assigned to Yohannes Bekele (Bole zone)');
-  logDeliveryEvent(1001, 101, 'agent', 'Yohannes Bekele', 'picked_up', 'Package collected from iSaw market Bole Hub');
-  logDeliveryEvent(1001, 101, 'agent', 'Yohannes Bekele', 'on_the_way', 'Agent is en route to Cameroon St, Morning Star Bldg');
-  logDeliveryEvent(1001, 101, 'customer', 'Abebe Kebede', 'buyer_accepted', 'Buyer confirmed readiness and generated verification code');
+  await insertOrder(101, 3, 1, 7050, 50, 7100, 'COD', 'COD', null, null, 'Approved', '2026-11-13 09:15:00');
+  await insertOrderItem(1001, 101, p3, 1, 5400, 0, 5400, 'platform', 50, 'INSIDE_ADDIS', 'on_the_way', 'K8M4P2', 1, null, null, null, null, null);
+  await insertDelivery(1001, 4, 50, 'on_the_way', null, 0, '2026-11-13 09:15:10', '2026-11-13 10:05:00', '2026-11-13 11:20:00', null, '2026-11-13 09:15:10');
+  await logDeliveryEvent(1001, 101, 'system', 'iSaw market Dispatch', 'auto_assigned', 'Auto-assigned to Yohannes Bekele (Bole zone)');
+  await logDeliveryEvent(1001, 101, 'agent', 'Yohannes Bekele', 'picked_up', 'Package collected from iSaw market Bole Hub');
+  await logDeliveryEvent(1001, 101, 'agent', 'Yohannes Bekele', 'on_the_way', 'Agent is en route to Cameroon St, Morning Star Bldg');
+  await logDeliveryEvent(1001, 101, 'customer', 'Abebe Kebede', 'buyer_accepted', 'Buyer confirmed readiness and generated verification code');
 
-  insertOrderItem.run(1002, 101, p6, 1, 1650, 0, 1650, 'seller', 0, 'INSIDE_ADDIS', 'waiting_seller_shipment', null, 0, null, null, null, null, null);
-  db.prepare(`UPDATE order_items SET pickup_source = 'seller' WHERE id = 1002`).run();
-  logDeliveryEvent(1002, 101, 'system', 'iSaw market Dispatch', 'created', 'Routed to supplier Addis Tech & Home Partner — pack & request Fleet Pickup (buyer address protected)');
+  await insertOrderItem(1002, 101, p6, 1, 1650, 0, 1650, 'seller', 0, 'INSIDE_ADDIS', 'waiting_seller_shipment', null, 0, null, null, null, null, null);
+  await db.run(`UPDATE order_items SET pickup_source = 'seller' WHERE id = 1002`);
+  await logDeliveryEvent(1002, 101, 'system', 'iSaw market Dispatch', 'created', 'Routed to supplier Addis Tech & Home Partner — pack & request Fleet Pickup (buyer address protected)');
 
-  // Order #102: CBE Paid & Approved — Item 1003 is 'pending_approval' (agent Bereket submitted matching code 'X9R7T4' for Admin approval!)
-  insertOrder.run(102, 3, 2, 68500, 45, 68545, 'CBE', 'Paid', 'FT26050D5LKK', '/assets/aistudio/proof_100_1772404003440_640cd729.webp', 'Approved', "2026-11-12 14:00:00");
-  insertOrderItem.run(1003, 102, p1, 1, 68500, 0, 68500, 'platform', 45, 'INSIDE_ADDIS', 'pending_approval', 'X9R7T4', 1, null, null, null, null, null);
-  insertDelivery.run(1003, 5, 45, 'pending_approval', 'X9R7T4', 0, '2026-11-12 14:30:00', '2026-11-12 15:10:00', '2026-11-12 16:00:00', null, '2026-11-12 14:30:00');
-  logDeliveryEvent(1003, 102, 'admin', 'Selamawit Tadesse', 'payment_verified', 'CBE transfer FT26050D5LKK verified');
-  logDeliveryEvent(1003, 102, 'agent', 'Bereket Tesfaye', 'code_submitted', 'Agent submitted buyer code X9R7T4 for final admin sign-off');
+  await insertOrder(102, 3, 2, 68500, 45, 68545, 'CBE', 'Paid', 'FT26050D5LKK', '/assets/aistudio/proof_100_1772404003440_640cd729.webp', 'Approved', '2026-11-12 14:00:00');
+  await insertOrderItem(1003, 102, p1, 1, 68500, 0, 68500, 'platform', 45, 'INSIDE_ADDIS', 'pending_approval', 'X9R7T4', 1, null, null, null, null, null);
+  await insertDelivery(1003, 5, 45, 'pending_approval', 'X9R7T4', 0, '2026-11-12 14:30:00', '2026-11-12 15:10:00', '2026-11-12 16:00:00', null, '2026-11-12 14:30:00');
+  await logDeliveryEvent(1003, 102, 'admin', 'Selamawit Tadesse', 'payment_verified', 'CBE transfer FT26050D5LKK verified');
+  await logDeliveryEvent(1003, 102, 'agent', 'Bereket Tesfaye', 'code_submitted', 'Agent submitted buyer code X9R7T4 for final admin sign-off');
 
-  // Order #103: Outside Addis (Adama) — Unassigned queue because Adama agent Chaltu is offline!
-  insertOrder.run(103, 3, 3, 49500, 150, 49650, 'COD', 'COD', null, null, 'Approved', "2026-11-13 06:30:00");
-  insertOrderItem.run(1004, 103, p8, 1, 49500, 0, 49500, 'platform', 150, 'OUTSIDE_ADDIS', 'unassigned', null, 0, null, null, null, null, null);
-  insertDelivery.run(1004, null, 150, 'unassigned', null, 0, null, null, null, null, '2026-11-13 06:30:00');
-  logDeliveryEvent(1004, 103, 'system', 'iSaw market Dispatch', 'unassigned_alert', 'No online agent in Adama — queued for admin assignment');
+  await insertOrder(103, 3, 3, 49500, 150, 49650, 'COD', 'COD', null, null, 'Approved', '2026-11-13 06:30:00');
+  await insertOrderItem(1004, 103, p8, 1, 49500, 0, 49500, 'platform', 150, 'OUTSIDE_ADDIS', 'unassigned', null, 0, null, null, null, null, null);
+  await insertDelivery(1004, null, 150, 'unassigned', null, 0, null, null, null, null, '2026-11-13 06:30:00');
+  await logDeliveryEvent(1004, 103, 'system', 'iSaw market Dispatch', 'unassigned_alert', 'No online agent in Adama — queued for admin assignment');
 
-  // Order #104: CBE Pending Verification (with actual CBE receipt image!) — demonstrates payment-before-dispatch protection
-  insertOrder.run(104, 3, 1, 142000, 0, 142000, 'CBE', 'Pending Verification', 'FT26050D5LKK', '/assets/aistudio/proof_100_1772404003440_640cd729.webp', 'Processing', "2026-11-14 02:10:00");
-  insertOrderItem.run(1005, 104, p2, 1, 142000, 0, 142000, 'platform', 0, 'INSIDE_ADDIS', 'awaiting_payment', null, 0, null, null, null, null, null);
-  logDeliveryEvent(1005, 104, 'customer', 'Abebe Kebede', 'proof_submitted', 'Uploaded CBE receipt FT26050D5LKK — awaiting admin verification before dispatch');
+  await insertOrder(104, 3, 1, 142000, 0, 142000, 'CBE', 'Pending Verification', 'FT26050D5LKK', '/assets/aistudio/proof_100_1772404003440_640cd729.webp', 'Processing', '2026-11-14 02:10:00');
+  await insertOrderItem(1005, 104, p2, 1, 142000, 0, 142000, 'platform', 0, 'INSIDE_ADDIS', 'awaiting_payment', null, 0, null, null, null, null, null);
+  await logDeliveryEvent(1005, 104, 'customer', 'Abebe Kebede', 'proof_submitted', 'Uploaded CBE receipt FT26050D5LKK — awaiting admin verification before dispatch');
 
-  // Seed one Agent Problem Report for Admin visibility
-  db.prepare(
+  await db.run(
     `INSERT INTO delivery_reports (order_item_id, delivery_id, agent_id, reason, note, resolved)
      VALUES (1001, 1, 4, 'wrong_address', 'Guard at Morning Star gate asked for apartment suite number — waiting on buyer call back.', 0)`
-  ).run();
+  );
 
-  // Seed welcome notifications
-  createNotification(1, 'Pending CBE Proof (#104)', 'Abebe Kebede submitted CBE Ref FT26050D5LKK (142,000 ETB) for verification.', 'payment', 'admin');
-  createNotification(1, 'Unassigned Adama Delivery', 'Order #103 (HP EliteBook 830 G7) needs a regional agent assignment.', 'alert', 'admin');
-  createNotification(2, 'New Shipment Waiting', 'Order #101: Foldable Aluminum Ergonomic Laptop Riser is ready to ship.', 'order', 'seller');
-  createNotification(3, 'Delivery On The Way', 'Yohannes Bekele is en route with your Mcdodo Speak A01 Earbuds (Order #101).', 'delivery', 'track');
-  createNotification(4, 'Active Delivery #101', 'Mcdodo Speak A01 AI Translator Earbuds — Buyer accepted, ask for code on arrival.', 'delivery', 'agent');
+  await createNotification(1, 'Pending CBE Proof (#104)', 'Abebe Kebede submitted CBE Ref FT26050D5LKK (142,000 ETB) for verification.', 'payment', 'admin');
+  await createNotification(1, 'Unassigned Adama Delivery', 'Order #103 (HP EliteBook 830 G7) needs a regional agent assignment.', 'alert', 'admin');
+  await createNotification(2, 'New Shipment Waiting', 'Order #101: Foldable Aluminum Ergonomic Laptop Riser is ready to ship.', 'order', 'seller');
+  await createNotification(3, 'Delivery On The Way', 'Yohannes Bekele is en route with your Mcdodo Speak A01 Earbuds (Order #101).', 'delivery', 'track');
+  await createNotification(4, 'Active Delivery #101', 'Mcdodo Speak A01 AI Translator Earbuds — Buyer accepted, ask for code on arrival.', 'delivery', 'agent');
 }

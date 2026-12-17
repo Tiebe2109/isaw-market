@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { db } from './db.ts';
+import { db, getRawSqliteDb, MYSQL_SCHEMA_STATEMENTS } from './db.ts';
 
 interface ZipEntry {
   name: string;
@@ -52,11 +52,10 @@ export function createZipBuffer(entries: ZipEntry[]): Buffer {
     const method = useStore ? 0 : 8;
     const crc = crc32(uncompressed);
 
-    // Local file header (30 bytes + filename)
     const localHeader = Buffer.alloc(30);
     localHeader.writeUInt32LE(0x04034b50, 0);
     localHeader.writeUInt16LE(20, 4);
-    localHeader.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
+    localHeader.writeUInt16LE(0x0800, 6);
     localHeader.writeUInt16LE(method, 8);
     localHeader.writeUInt16LE(dosTime, 10);
     localHeader.writeUInt16LE(dosDate, 12);
@@ -68,7 +67,6 @@ export function createZipBuffer(entries: ZipEntry[]): Buffer {
 
     localParts.push(localHeader, nameBuf, payload);
 
-    // Central directory header (46 bytes + filename)
     const centralHeader = Buffer.alloc(46);
     centralHeader.writeUInt32LE(0x02014b50, 0);
     centralHeader.writeUInt16LE(20, 4);
@@ -110,17 +108,95 @@ function sqlLiteral(val: unknown): string {
   if (val === null || val === undefined) return 'NULL';
   if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
   if (typeof val === 'boolean') return val ? '1' : '0';
+  const s = String(val)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r');
+  return `'${s}'`;
+}
+
+function sqliteLiteral(val: unknown): string {
+  if (val === null || val === undefined) return 'NULL';
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+  if (typeof val === 'boolean') return val ? '1' : '0';
   const s = String(val).replace(/'/g, "''");
   return `'${s}'`;
 }
 
-export function checkpointDatabase(): string {
-  db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+export async function checkpointDatabase(): Promise<string | null> {
+  const raw = await getRawSqliteDb();
+  if (!raw) return null;
+  raw.exec('PRAGMA wal_checkpoint(TRUNCATE);');
   return path.join(process.cwd(), 'data', 'ethiomarket.db');
 }
 
-export function generateSqlDump(): string {
-  checkpointDatabase();
+const ORDERED_EXPORT_TABLES = [
+  'users',
+  'addresses',
+  'shops',
+  'products',
+  'product_bulk_discounts',
+  'cart_items',
+  'wishlist',
+  'orders',
+  'order_items',
+  'deliveries',
+  'delivery_reports',
+  'delivery_events',
+  'notifications',
+  'platform_settings',
+  'seller_payouts',
+  'sms_logs',
+  'rfqs',
+  'rfq_quotes',
+  'supplier_inquiries',
+  'inquiry_messages',
+  'bypass_reports',
+  'telegram_logs',
+  'payment_audit_logs',
+  'service_requests',
+];
+
+export async function generateMySqlDump(): Promise<string> {
+  await checkpointDatabase();
+  const lines: string[] = [
+    '-- iSaw market MySQL 8.0 Database Export (Aiven MySQL Ready)',
+    `-- Exported at: ${new Date().toISOString()}`,
+    'SET NAMES utf8mb4;',
+    'SET FOREIGN_KEY_CHECKS = 0;',
+    '',
+  ];
+
+  for (const stmt of MYSQL_SCHEMA_STATEMENTS) {
+    lines.push(`${stmt};`);
+    lines.push('');
+  }
+
+  for (const table of ORDERED_EXPORT_TABLES) {
+    const rows = await db.all<Record<string, unknown>>(`SELECT * FROM \`${table}\``);
+    if (rows.length === 0) continue;
+    lines.push(`-- Data for table \`${table}\``);
+    lines.push(`DELETE FROM \`${table}\`;`);
+    for (const row of rows) {
+      const cols = Object.keys(row);
+      const vals = cols.map((c) => sqlLiteral(row[c]));
+      lines.push(
+        `INSERT INTO \`${table}\` (${cols.map((c) => `\`${c}\``).join(', ')}) VALUES (${vals.join(', ')});`
+      );
+    }
+    lines.push('');
+  }
+
+  lines.push('SET FOREIGN_KEY_CHECKS = 1;');
+  return lines.join('\n');
+}
+
+export async function generateSqlDump(): Promise<string> {
+  if (db.dialect === 'mysql') {
+    return generateMySqlDump();
+  }
+  await checkpointDatabase();
   const lines: string[] = [
     '-- iSaw market SQLite Database Export',
     `-- Exported at: ${new Date().toISOString()}`,
@@ -129,19 +205,17 @@ export function generateSqlDump(): string {
     '',
   ];
 
-  const tables = db
-    .prepare(
-      `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid ASC`
-    )
-    .all() as Array<{ name: string; sql: string }>;
+  const tables = await db.all<{ name: string; sql: string }>(
+    `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid ASC`
+  );
 
   for (const t of tables) {
     lines.push(`DROP TABLE IF EXISTS "${t.name}";`);
     lines.push(`${t.sql};`);
-    const rows = db.prepare(`SELECT * FROM "${t.name}"`).all() as Array<Record<string, unknown>>;
+    const rows = await db.all<Record<string, unknown>>(`SELECT * FROM "${t.name}"`);
     for (const row of rows) {
       const cols = Object.keys(row);
-      const vals = cols.map((c) => sqlLiteral(row[c]));
+      const vals = cols.map((c) => sqliteLiteral(row[c]));
       lines.push(
         `INSERT INTO "${t.name}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${vals.join(', ')});`
       );
@@ -173,10 +247,11 @@ function collectFilesRecursively(
   }
 }
 
-export function buildOfflineProjectZip(): Buffer {
+export async function buildOfflineProjectZip(): Promise<Buffer> {
   const root = process.cwd();
-  const dbFile = checkpointDatabase();
-  const sqlDump = generateSqlDump();
+  const dbFile = await checkpointDatabase();
+  const sqlDump = await generateSqlDump();
+  const mysqlDump = await generateMySqlDump();
   const entries: ZipEntry[] = [];
 
   const rootFiles = [
@@ -209,12 +284,16 @@ export function buildOfflineProjectZip(): Buffer {
     (filePath) => /\.(webp|png|jpg|jpeg|svg)$/i.test(filePath)
   );
 
-  if (fs.existsSync(dbFile)) {
+  if (dbFile && fs.existsSync(dbFile)) {
     entries.push({ name: 'ethiomarket/data/ethiomarket.db', data: fs.readFileSync(dbFile) });
   }
   entries.push({
     name: 'ethiomarket/data/ethiomarket.sql',
     data: Buffer.from(sqlDump, 'utf8'),
+  });
+  entries.push({
+    name: 'ethiomarket/data/ethiomarket.mysql.sql',
+    data: Buffer.from(mysqlDump, 'utf8'),
   });
 
   return createZipBuffer(entries);

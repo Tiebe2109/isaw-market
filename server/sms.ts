@@ -86,27 +86,25 @@ export function detectSmsGateway(): {
   };
 }
 
-export function getSmsConfig(): SmsRoutingConfig {
-  const rows = db
-    .prepare(
-      `SELECT key, value FROM platform_settings
-       WHERE key IN (
-         'sms_enabled',
-         'sms_admin_phones',
-         'sms_notify_admin_on_order',
-         'sms_notify_buyer_on_order',
-         'sms_notify_buyer_on_status',
-         'sms_notify_seller_on_order'
-       )`
-    )
-    .all() as Array<{ key: string; value: string }>;
+export async function getSmsConfig(): Promise<SmsRoutingConfig> {
+  const rows = await db.all<{ key: string; value: string }>(
+    `SELECT \`key\`, \`value\` FROM platform_settings
+     WHERE \`key\` IN (
+       'sms_enabled',
+       'sms_admin_phones',
+       'sms_notify_admin_on_order',
+       'sms_notify_buyer_on_order',
+       'sms_notify_buyer_on_status',
+       'sms_notify_seller_on_order'
+     )`
+  );
 
   const map = new Map(rows.map((r) => [r.key, r.value]));
   const gw = detectSmsGateway();
 
-  const activeAdmins = db
-    .prepare(`SELECT phone FROM users WHERE role = 'admin' AND status = 'active' ORDER BY id ASC`)
-    .all() as Array<{ phone: string }>;
+  const activeAdmins = await db.all<{ phone: string }>(
+    `SELECT phone FROM users WHERE role = 'admin' AND status = 'active' ORDER BY id ASC`
+  );
   const envAdmin = process.env.ADMIN_SMS_PHONE?.trim() || '';
   const fallbackList = Array.from(
     new Set(
@@ -133,16 +131,18 @@ export function getSmsConfig(): SmsRoutingConfig {
   };
 }
 
-export function resolveAdminAlertPhones(config?: SmsRoutingConfig): Array<{ phone: string; userId: number | null }> {
-  const cfg = config || getSmsConfig();
+export async function resolveAdminAlertPhones(
+  config?: SmsRoutingConfig
+): Promise<Array<{ phone: string; userId: number | null }>> {
+  const cfg = config || (await getSmsConfig());
   const configuredRaw = (cfg.sms_admin_phones || '').trim();
   const rawList = configuredRaw
     ? configuredRaw.split(',').map((s) => s.trim()).filter(Boolean)
     : cfg.fallback_admin_phones;
 
-  const admins = db
-    .prepare(`SELECT id, phone FROM users WHERE role = 'admin' AND status = 'active'`)
-    .all() as Array<{ id: number; phone: string }>;
+  const admins = await db.all<{ id: number; phone: string }>(
+    `SELECT id, phone FROM users WHERE role = 'admin' AND status = 'active'`
+  );
   const adminByNorm = new Map<string, number>();
   for (const a of admins) {
     const norm = normalizeLocalEthiopianPhone(a.phone);
@@ -329,39 +329,37 @@ export async function dispatchSms(params: {
   const cleanMessage = params.message.trim().slice(0, 480);
 
   const gw = detectSmsGateway();
-  const insert = db
-    .prepare(
-      `INSERT INTO sms_logs (recipient_phone, recipient_role, user_id, order_id, event_type, message, provider, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued')`
-    )
-    .run(
-      cleanPhone,
-      params.role,
-      params.userId ?? null,
-      params.orderId ?? null,
-      params.eventType,
-      cleanMessage,
-      gw.provider
-    );
+  const insert = await db.run(
+    `INSERT INTO sms_logs (recipient_phone, recipient_role, user_id, order_id, event_type, message, provider, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'queued')`,
+    cleanPhone,
+    params.role,
+    params.userId ?? null,
+    params.orderId ?? null,
+    params.eventType,
+    cleanMessage,
+    gw.provider
+  );
   const logId = Number(insert.lastInsertRowid);
 
   if (!e164) {
-    db.prepare(
-      `UPDATE sms_logs SET status = 'failed', error_message = ? WHERE id = ?`
-    ).run('Invalid Ethiopian phone number format (expected 09..., 07..., or +251...).', logId);
-    return db.prepare(`SELECT * FROM sms_logs WHERE id = ?`).get(logId) as unknown as SmsLogRecord;
+    await db.run(
+      `UPDATE sms_logs SET status = 'failed', error_message = ? WHERE id = ?`,
+      'Invalid Ethiopian phone number format (expected 09..., 07..., or +251...).',
+      logId
+    );
+    return (await db.get<SmsLogRecord>(`SELECT * FROM sms_logs WHERE id = ?`, logId))!;
   }
 
   const outcome = await transmitViaGateway(e164, cleanMessage);
-  db.prepare(
+  await db.run(
     `UPDATE sms_logs
      SET provider = ?,
          status = ?,
          provider_message_id = ?,
          error_message = ?,
-         sent_at = CASE WHEN ? IN ('sent', 'logged_only') THEN datetime('now') ELSE sent_at END
-     WHERE id = ?`
-  ).run(
+         sent_at = CASE WHEN ? IN ('sent', 'logged_only') THEN CURRENT_TIMESTAMP ELSE sent_at END
+     WHERE id = ?`,
     outcome.provider,
     outcome.status,
     outcome.providerMessageId,
@@ -370,34 +368,32 @@ export async function dispatchSms(params: {
     logId
   );
 
-  return db.prepare(`SELECT * FROM sms_logs WHERE id = ?`).get(logId) as unknown as SmsLogRecord;
+  return (await db.get<SmsLogRecord>(`SELECT * FROM sms_logs WHERE id = ?`, logId))!;
 }
 
 export async function retrySmsLog(logId: number): Promise<SmsLogRecord | null> {
-  const existing = db.prepare(`SELECT * FROM sms_logs WHERE id = ?`).get(logId) as
-    | SmsLogRecord
-    | undefined;
+  const existing = await db.get<SmsLogRecord>(`SELECT * FROM sms_logs WHERE id = ?`, logId);
   if (!existing) return null;
 
   const e164 = toEthiopianE164(existing.recipient_phone);
   if (!e164) {
-    db.prepare(`UPDATE sms_logs SET status = 'failed', error_message = ? WHERE id = ?`).run(
+    await db.run(
+      `UPDATE sms_logs SET status = 'failed', error_message = ? WHERE id = ?`,
       'Invalid Ethiopian phone number format.',
       logId
     );
-    return db.prepare(`SELECT * FROM sms_logs WHERE id = ?`).get(logId) as unknown as SmsLogRecord;
+    return (await db.get<SmsLogRecord>(`SELECT * FROM sms_logs WHERE id = ?`, logId))!;
   }
 
   const outcome = await transmitViaGateway(e164, existing.message);
-  db.prepare(
+  await db.run(
     `UPDATE sms_logs
      SET provider = ?,
          status = ?,
          provider_message_id = ?,
          error_message = ?,
-         sent_at = CASE WHEN ? IN ('sent', 'logged_only') THEN datetime('now') ELSE sent_at END
-     WHERE id = ?`
-  ).run(
+         sent_at = CASE WHEN ? IN ('sent', 'logged_only') THEN CURRENT_TIMESTAMP ELSE sent_at END
+     WHERE id = ?`,
     outcome.provider,
     outcome.status,
     outcome.providerMessageId,
@@ -406,61 +402,57 @@ export async function retrySmsLog(logId: number): Promise<SmsLogRecord | null> {
     logId
   );
 
-  return db.prepare(`SELECT * FROM sms_logs WHERE id = ?`).get(logId) as unknown as SmsLogRecord;
+  return (await db.get<SmsLogRecord>(`SELECT * FROM sms_logs WHERE id = ?`, logId))!;
 }
 
 export async function sendOrderPlacedSmsAlerts(orderId: number): Promise<void> {
-  const cfg = getSmsConfig();
+  const cfg = await getSmsConfig();
   if (!cfg.sms_enabled) return;
 
-  const order = db
-    .prepare(
-      `SELECT o.id, o.user_id, o.total_amount, o.payment_method, o.payment_reference, o.payment_status,
-              u.name AS buyer_name, u.phone AS user_phone,
-              a.phone_number AS address_phone, a.city, a.subcity_region
-       FROM orders o
-       JOIN users u ON o.user_id = u.id
-       JOIN addresses a ON o.address_id = a.id
-       WHERE o.id = ?`
-    )
-    .get(orderId) as
-    | {
-        id: number;
-        user_id: number;
-        total_amount: number;
-        payment_method: string;
-        payment_reference: string | null;
-        payment_status: string;
-        buyer_name: string;
-        user_phone: string;
-        address_phone: string;
-        city: string;
-        subcity_region: string | null;
-      }
-    | undefined;
+  const order = await db.get<{
+    id: number;
+    user_id: number;
+    total_amount: number;
+    payment_method: string;
+    payment_reference: string | null;
+    payment_status: string;
+    buyer_name: string;
+    user_phone: string;
+    address_phone: string;
+    city: string;
+    subcity_region: string | null;
+  }>(
+    `SELECT o.id, o.user_id, o.total_amount, o.payment_method, o.payment_reference, o.payment_status,
+            u.name AS buyer_name, u.phone AS user_phone,
+            a.phone_number AS address_phone, a.city, a.subcity_region
+     FROM orders o
+     JOIN users u ON o.user_id = u.id
+     JOIN addresses a ON o.address_id = a.id
+     WHERE o.id = ?`,
+    orderId
+  );
 
   if (!order) return;
 
-  const items = db
-    .prepare(
-      `SELECT oi.quantity, p.name_en AS product_name, p.seller_id, u_seller.role AS seller_role,
-              u_seller.phone AS seller_user_phone, s.contact_phone AS shop_phone,
-              COALESCE(s.shop_name, u_seller.name) AS seller_name
-       FROM order_items oi
-       JOIN products p ON oi.product_id = p.id
-       JOIN users u_seller ON p.seller_id = u_seller.id
-       LEFT JOIN shops s ON s.owner_user_id = p.seller_id
-       WHERE oi.order_id = ?`
-    )
-    .all(orderId) as Array<{
-      quantity: number;
-      product_name: string;
-      seller_id: number;
-      seller_role: string;
-      seller_user_phone: string;
-      shop_phone: string | null;
-      seller_name: string;
-    }>;
+  const items = await db.all<{
+    quantity: number;
+    product_name: string;
+    seller_id: number;
+    seller_role: string;
+    seller_user_phone: string;
+    shop_phone: string | null;
+    seller_name: string;
+  }>(
+    `SELECT oi.quantity, p.name_en AS product_name, p.seller_id, u_seller.role AS seller_role,
+            u_seller.phone AS seller_user_phone, s.contact_phone AS shop_phone,
+            COALESCE(s.shop_name, u_seller.name) AS seller_name
+     FROM order_items oi
+     JOIN products p ON oi.product_id = p.id
+     JOIN users u_seller ON p.seller_id = u_seller.id
+     LEFT JOIN shops s ON s.owner_user_id = p.seller_id
+     WHERE oi.order_id = ?`,
+    orderId
+  );
 
   const totalUnits = items.reduce((s, it) => s + Number(it.quantity || 0), 0);
   const firstItemLabel = items[0]
@@ -493,7 +485,7 @@ export async function sendOrderPlacedSmsAlerts(orderId: number): Promise<void> {
   }
 
   if (cfg.sms_notify_admin_on_order) {
-    const adminRecipients = resolveAdminAlertPhones(cfg);
+    const adminRecipients = await resolveAdminAlertPhones(cfg);
     const refPart = order.payment_reference ? ` · Ref ${order.payment_reference}` : '';
     const adminMsg = `iSaw market Admin Alert: New Order #${order.id} from ${order.buyer_name} (${order.address_phone || order.user_phone}) for ${amountText} ETB via ${order.payment_method}${refPart}. ${firstItemLabel} -> ${locText}.`;
     for (const adm of adminRecipients) {
@@ -543,32 +535,29 @@ export async function sendOrderMilestoneSms(params: {
   agentName?: string | null;
   productName?: string | null;
 }): Promise<void> {
-  const cfg = getSmsConfig();
+  const cfg = await getSmsConfig();
   if (!cfg.sms_enabled) return;
 
-  const order = db
-    .prepare(
-      `SELECT o.id, o.user_id, o.total_amount, o.payment_method,
-              u.name AS buyer_name, u.phone AS user_phone,
-              a.phone_number AS address_phone, a.city, a.subcity_region
-       FROM orders o
-       JOIN users u ON o.user_id = u.id
-       JOIN addresses a ON o.address_id = a.id
-       WHERE o.id = ?`
-    )
-    .get(params.orderId) as
-    | {
-        id: number;
-        user_id: number;
-        total_amount: number;
-        payment_method: string;
-        buyer_name: string;
-        user_phone: string;
-        address_phone: string;
-        city: string;
-        subcity_region: string | null;
-      }
-    | undefined;
+  const order = await db.get<{
+    id: number;
+    user_id: number;
+    total_amount: number;
+    payment_method: string;
+    buyer_name: string;
+    user_phone: string;
+    address_phone: string;
+    city: string;
+    subcity_region: string | null;
+  }>(
+    `SELECT o.id, o.user_id, o.total_amount, o.payment_method,
+            u.name AS buyer_name, u.phone AS user_phone,
+            a.phone_number AS address_phone, a.city, a.subcity_region
+     FROM orders o
+     JOIN users u ON o.user_id = u.id
+     JOIN addresses a ON o.address_id = a.id
+     WHERE o.id = ?`,
+    params.orderId
+  );
   if (!order) return;
 
   const buyerPhone = order.address_phone || order.user_phone;
@@ -602,25 +591,24 @@ export async function sendOrderMilestoneSms(params: {
   }
 
   if (params.eventType === 'payment_approved' && cfg.sms_notify_seller_on_order) {
-    const sellerItems = db
-      .prepare(
-        `SELECT oi.quantity, p.seller_id, u_seller.role AS seller_role,
-                u_seller.phone AS seller_user_phone, s.contact_phone AS shop_phone,
-                COALESCE(s.shop_name, u_seller.name) AS seller_name
-         FROM order_items oi
-         JOIN products p ON oi.product_id = p.id
-         JOIN users u_seller ON p.seller_id = u_seller.id
-         LEFT JOIN shops s ON s.owner_user_id = p.seller_id
-         WHERE oi.order_id = ? AND u_seller.role != 'admin'`
-      )
-      .all(params.orderId) as Array<{
-        quantity: number;
-        seller_id: number;
-        seller_role: string;
-        seller_user_phone: string;
-        shop_phone: string | null;
-        seller_name: string;
-      }>;
+    const sellerItems = await db.all<{
+      quantity: number;
+      seller_id: number;
+      seller_role: string;
+      seller_user_phone: string;
+      shop_phone: string | null;
+      seller_name: string;
+    }>(
+      `SELECT oi.quantity, p.seller_id, u_seller.role AS seller_role,
+              u_seller.phone AS seller_user_phone, s.contact_phone AS shop_phone,
+              COALESCE(s.shop_name, u_seller.name) AS seller_name
+       FROM order_items oi
+       JOIN products p ON oi.product_id = p.id
+       JOIN users u_seller ON p.seller_id = u_seller.id
+       LEFT JOIN shops s ON s.owner_user_id = p.seller_id
+       WHERE oi.order_id = ? AND u_seller.role != 'admin'`,
+      params.orderId
+    );
 
     const bySeller = new Map<number, { phone: string; count: number; shopName: string }>();
     for (const it of sellerItems) {

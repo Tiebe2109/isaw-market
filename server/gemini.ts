@@ -115,18 +115,8 @@ function formatGeminiError(err: unknown): GeminiApiError {
   return new GeminiApiError(raw, 502);
 }
 
-function buildStoreContext(userId?: number): string {
-  const products = db
-    .prepare(
-      `SELECT p.id, p.name_en, p.base_price, p.stock_qty, p.moq, p.unit_label, p.lead_time_days, p.category,
-              p.delivery_type, p.custom_delivery_fee, u.name AS seller_name, u.role AS seller_role
-       FROM products p
-       JOIN users u ON p.seller_id = u.id
-       WHERE p.is_active = 1
-       ORDER BY p.id DESC
-       LIMIT 15`
-    )
-    .all() as Array<{
+async function buildStoreContext(userId?: number): Promise<string> {
+  const products = await db.all<{
     id: number;
     name_en: string;
     base_price: number;
@@ -139,27 +129,36 @@ function buildStoreContext(userId?: number): string {
     custom_delivery_fee: number | null;
     seller_name: string;
     seller_role: string;
-  }>;
+  }>(
+    `SELECT p.id, p.name_en, p.base_price, p.stock_qty, p.moq, p.unit_label, p.lead_time_days, p.category,
+            p.delivery_type, p.custom_delivery_fee, u.name AS seller_name, u.role AS seller_role
+     FROM products p
+     JOIN users u ON p.seller_id = u.id
+     WHERE p.is_active = 1
+     ORDER BY p.id DESC
+     LIMIT 15`
+  );
 
-  const catalogLines = products.map((p) => {
-    const discounts = db
-      .prepare(
-        `SELECT min_qty, max_qty, discount_percent FROM product_bulk_discounts WHERE product_id = ? ORDER BY min_qty ASC`
-      )
-      .all(p.id) as Array<{ min_qty: number; max_qty: number | null; discount_percent: number }>;
-    const discStr =
-      discounts.length > 0
-        ? ` | Tiers: ${discounts
-            .map((d) => `${d.min_qty}${d.max_qty ? '-' + d.max_qty : '+'}=${d.discount_percent}%`)
-            .join(',')}`
-        : '';
-    const handler = p.seller_role === 'admin' ? 'Platform' : p.seller_name;
-    const delInfo =
-      p.delivery_type === 'custom'
-        ? `${p.custom_delivery_fee ?? 0} ETB`
-        : p.delivery_type;
-    return `- #${p.id} ${p.name_en}: ${p.base_price} ETB/${p.unit_label || 'pc'}, MOQ ${p.moq || 1}, Stock ${p.stock_qty}, ${p.category}, Del:${delInfo}, Seller:${handler}${discStr}`;
-  });
+  const catalogLines = await Promise.all(
+    products.map(async (p) => {
+      const discounts = await db.all<{ min_qty: number; max_qty: number | null; discount_percent: number }>(
+        `SELECT min_qty, max_qty, discount_percent FROM product_bulk_discounts WHERE product_id = ? ORDER BY min_qty ASC`,
+        p.id
+      );
+      const discStr =
+        discounts.length > 0
+          ? ` | Tiers: ${discounts
+              .map((d) => `${d.min_qty}${d.max_qty ? '-' + d.max_qty : '+'}=${d.discount_percent}%`)
+              .join(',')}`
+          : '';
+      const handler = p.seller_role === 'admin' ? 'Platform' : p.seller_name;
+      const delInfo =
+        p.delivery_type === 'custom'
+          ? `${p.custom_delivery_fee ?? 0} ETB`
+          : p.delivery_type;
+      return `- #${p.id} ${p.name_en}: ${p.base_price} ETB/${p.unit_label || 'pc'}, MOQ ${p.moq || 1}, Stock ${p.stock_qty}, ${p.category}, Del:${delInfo}, Seller:${handler}${discStr}`;
+    })
+  );
 
   const subcityLines = Object.entries(SUBCITY_FEES)
     .filter(([k]) => k !== 'Gullele')
@@ -171,21 +170,12 @@ function buildStoreContext(userId?: number): string {
 
   let userOrderSection = 'User: Guest';
   if (userId) {
-    const user = db
-      .prepare(`SELECT name, role, region FROM users WHERE id = ?`)
-      .get(userId) as { name: string; role: string; region: string | null } | undefined;
+    const user = await db.get<{ name: string; role: string; region: string | null }>(
+      `SELECT name, role, region FROM users WHERE id = ?`,
+      userId
+    );
 
-    const orders = db
-      .prepare(
-        `SELECT o.id, o.total_amount, o.payment_method, o.payment_status, o.status,
-                a.city, a.subcity_region
-         FROM orders o
-         JOIN addresses a ON o.address_id = a.id
-         WHERE o.user_id = ?
-         ORDER BY o.id DESC
-         LIMIT 3`
-      )
-      .all(userId) as Array<{
+    const orders = await db.all<{
       id: number;
       total_amount: number;
       payment_method: string;
@@ -193,27 +183,37 @@ function buildStoreContext(userId?: number): string {
       status: string;
       city: string;
       subcity_region: string | null;
-    }>;
+    }>(
+      `SELECT o.id, o.total_amount, o.payment_method, o.payment_status, o.status,
+              a.city, a.subcity_region
+       FROM orders o
+       JOIN addresses a ON o.address_id = a.id
+       WHERE o.user_id = ?
+       ORDER BY o.id DESC
+       LIMIT 3`,
+      userId
+    );
 
-    const orderLines = orders.map((o) => {
-      const items = db
-        .prepare(
+    const orderLines = await Promise.all(
+      orders.map(async (o) => {
+        const items = await db.all<{
+          name_en: string;
+          quantity: number;
+          item_status: string;
+          tracking_number: string | null;
+        }>(
           `SELECT p.name_en, oi.quantity, oi.item_status, oi.tracking_number
            FROM order_items oi
            JOIN products p ON oi.product_id = p.id
-           WHERE oi.order_id = ?`
-        )
-        .all(o.id) as Array<{
-        name_en: string;
-        quantity: number;
-        item_status: string;
-        tracking_number: string | null;
-      }>;
-      const itemSummary = items
-        .map((it) => `${it.name_en} x${it.quantity} (${it.item_status}${it.tracking_number ? ` #${it.tracking_number}` : ''})`)
-        .join('; ');
-      return `- Order #${o.id} (${o.city}${o.subcity_region ? '/' + o.subcity_region : ''}): ${o.total_amount} ETB, ${o.payment_method}/${o.payment_status}, ${o.status} -> ${itemSummary}`;
-    });
+           WHERE oi.order_id = ?`,
+          o.id
+        );
+        const itemSummary = items
+          .map((it) => `${it.name_en} x${it.quantity} (${it.item_status}${it.tracking_number ? ` #${it.tracking_number}` : ''})`)
+          .join('; ');
+        return `- Order #${o.id} (${o.city}${o.subcity_region ? '/' + o.subcity_region : ''}): ${o.total_amount} ETB, ${o.payment_method}/${o.payment_status}, ${o.status} -> ${itemSummary}`;
+      })
+    );
 
     userOrderSection = `User: ${user?.name || 'Customer'} (${user?.role || 'customer'}${
       user?.region ? `, ${user.region}` : ''
@@ -316,7 +316,7 @@ export async function runMarketplaceChat(params: {
 }): Promise<ChatResponsePayload> {
   const { message, history = [], rolePreset = 'advisor', useSearch = false, userId } = params;
   const ai = getClient();
-  const storeContext = buildStoreContext(userId);
+  const storeContext = await buildStoreContext(userId);
   const systemInstruction = getSystemInstruction(rolePreset, storeContext);
   const inputPrompt = formatConversationInput(history, message);
 
