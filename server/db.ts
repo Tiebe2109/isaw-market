@@ -48,7 +48,10 @@ function normalizeParams(params: unknown[]): unknown[] {
 }
 
 function resolveSslOption(urlObj?: URL): mysql.SslOptions | undefined {
-  const rawCa = (process.env.MYSQL_SSL_CA || '').trim();
+  const rawCa = (process.env.MYSQL_SSL_CA || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\\n/g, '\n');
   const rejectUnauthorized =
     process.env.MYSQL_SSL_REJECT_UNAUTHORIZED === 'true'
       ? true
@@ -86,8 +89,11 @@ function resolveSslOption(urlObj?: URL): mysql.SslOptions | undefined {
 }
 
 function createMysqlPoolFromEnv(): mysql.Pool | null {
-  const rawUrl = (process.env.MYSQL_URL || process.env.AIVEN_MYSQL_URL || '').trim();
-  const rawHost = (process.env.MYSQL_HOST || '').trim();
+  const rawUrl = (process.env.MYSQL_URL || process.env.AIVEN_MYSQL_URL || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
+  const rawHost = (process.env.MYSQL_HOST || '').trim().replace(/^["']|["']$/g, '');
 
   if (!rawUrl && !rawHost) {
     return null;
@@ -1270,6 +1276,35 @@ async function initMysqlSchema() {
   for (const stmt of MYSQL_SCHEMA_STATEMENTS) {
     await db.exec(stmt);
   }
+
+  const ensureMysqlCol = async (table: string, col: string, definition: string) => {
+    const existing = await db.get<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt
+       FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+      table,
+      col
+    );
+    if (!existing || Number(existing.cnt) === 0) {
+      await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${definition}`);
+    }
+  };
+
+  await ensureMysqlCol('users', 'firebase_uid', 'VARCHAR(191) NULL UNIQUE');
+  await ensureMysqlCol('users', 'auth_provider', "VARCHAR(32) NOT NULL DEFAULT 'local'");
+  await ensureMysqlCol('users', 'avatar_url', 'TEXT NULL');
+  await ensureMysqlCol('users', 'telegram_chat_id', 'VARCHAR(64) NULL');
+  await ensureMysqlCol('users', 'telegram_username', 'VARCHAR(128) NULL');
+  await ensureMysqlCol('users', 'telegram_link_token', 'VARCHAR(128) NULL');
+  await ensureMysqlCol('users', 'telegram_link_expires_at', 'VARCHAR(64) NULL');
+  await ensureMysqlCol('service_requests', 'sending_method', "VARCHAR(191) NOT NULL DEFAULT 'Share via Telegram / WhatsApp / Email'");
+  await ensureMysqlCol('service_requests', 'receiving_method', "VARCHAR(191) NOT NULL DEFAULT 'Status Update via Phone / Telegram / WhatsApp'");
+  await ensureMysqlCol('service_requests', 'attachments_json', 'MEDIUMTEXT NULL');
+  await ensureMysqlCol('orders', 'proof_sha256', 'VARCHAR(128) NULL');
+  await ensureMysqlCol('orders', 'verified_by_admin_id', 'INT NULL');
+  await ensureMysqlCol('orders', 'verified_at', 'DATETIME NULL');
+  await ensureMysqlCol('orders', 'verification_note', 'TEXT NULL');
+  await ensureMysqlCol('orders', 'rejection_proof_image', 'MEDIUMTEXT NULL');
 }
 
 export async function initDatabase() {
@@ -1363,9 +1398,9 @@ export async function initDatabase() {
        )`
   );
 
-  // Ensure existing database rows have real hashed passwords and no hardcoded demo OTPs
+  // Ensure existing local database rows have real hashed passwords and no hardcoded demo OTPs
   const unhashedUsers = await db.all<{ id: number }>(
-    `SELECT id FROM users WHERE password_hash IS NULL OR password_hash = ''`
+    `SELECT id FROM users WHERE (password_hash IS NULL OR password_hash = '') AND (auth_provider IS NULL OR auth_provider = 'local')`
   );
   for (const u of unhashedUsers) {
     await db.run(
@@ -1534,7 +1569,7 @@ export async function logPaymentAudit(
 
 export function maskPhone(phone?: string | null): string {
   const clean = (phone || '').trim();
-  if (!clean || clean.startsWith('google:')) return 'Not provided';
+  if (!clean || clean.startsWith('google:') || clean.startsWith('firebase:')) return 'Not provided';
   if (clean.length <= 4) return '••••';
   if (clean.length <= 7) return `${clean.slice(0, 2)}•••${clean.slice(-2)}`;
   return `${clean.slice(0, 4)}••••${clean.slice(-2)}`;
@@ -1991,9 +2026,11 @@ async function seedInitialData() {
   await insertOrderItem(1005, 104, p2, 1, 142000, 0, 142000, 'platform', 0, 'INSIDE_ADDIS', 'awaiting_payment', null, 0, null, null, null, null, null);
   await logDeliveryEvent(1005, 104, 'customer', 'Abebe Kebede', 'proof_submitted', 'Uploaded CBE receipt FT26050D5LKK — awaiting admin verification before dispatch');
 
+  const seededDelRow = await db.get<{ id: number }>(`SELECT id FROM deliveries WHERE order_item_id = 1001 LIMIT 1`);
   await db.run(
     `INSERT INTO delivery_reports (order_item_id, delivery_id, agent_id, reason, note, resolved)
-     VALUES (1001, 1, 4, 'wrong_address', 'Guard at Morning Star gate asked for apartment suite number — waiting on buyer call back.', 0)`
+     VALUES (1001, ?, 4, 'wrong_address', 'Guard at Morning Star gate asked for apartment suite number — waiting on buyer call back.', 0)`,
+    seededDelRow?.id ?? null
   );
 
   await createNotification(1, 'Pending CBE Proof (#104)', 'Abebe Kebede submitted CBE Ref FT26050D5LKK (142,000 ETB) for verification.', 'payment', 'admin');

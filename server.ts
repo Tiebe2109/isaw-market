@@ -9,6 +9,7 @@ import {
   getApp as getAdminApp,
 } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import firebaseAppletConfig from './firebase-applet-config.json' with { type: 'json' };
 import {
   db,
   isMysql,
@@ -104,11 +105,8 @@ function resolveAuthSecret(): string {
 const AUTH_SECRET = resolveAuthSecret();
 
 function getFirebaseAdminAuth() {
-  const cfgPath = path.join(process.cwd(), 'firebase-applet-config.json');
-  if (!fs.existsSync(cfgPath)) return null;
   try {
-    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { projectId?: string };
-    const projectId = raw?.projectId?.trim();
+    const projectId = (firebaseAppletConfig as { projectId?: string })?.projectId?.trim();
     if (!projectId || projectId === 'remixed-project-id') return null;
     const adminApp = getAdminApps().length
       ? getAdminApp()
@@ -567,6 +565,24 @@ app.get('/api/events/stream', (req, res) => {
     clearInterval(heartbeat);
     sseClients.delete(client);
   });
+});
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.get('SELECT 1 AS ok');
+    res.json({
+      ok: true,
+      db: isMysql ? 'mysql' : 'sqlite',
+      firebaseAuthReady: Boolean(getFirebaseAdminAuth()),
+      runtime: isServerless ? 'vercel-serverless' : 'node-server',
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      db: isMysql ? 'mysql' : 'sqlite',
+      error: err instanceof Error ? err.message : 'Database connection check failed.',
+    });
+  }
 });
 
 // ============================================================================
