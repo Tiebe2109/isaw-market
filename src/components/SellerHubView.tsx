@@ -45,6 +45,7 @@ import {
 import { SellerDashboardTab } from './SellerDashboardTab';
 import { SellerPayoutsTab } from './SellerPayoutsTab';
 import { useI18n } from '../lib/i18n';
+import { useFormTranslations } from '../lib/formTranslations';
 
 interface SellerHubViewProps {
   user: User | null;
@@ -167,6 +168,8 @@ export function SellerHubView({
   onToast,
 }: SellerHubViewProps) {
   const { t } = useI18n();
+  const ft = useFormTranslations();
+  const f = ft.forms;
   const [tab, setTab] = useState<
     'dashboard' | 'shipments' | 'products' | 'rfqs' | 'inquiries' | 'payouts' | 'shop'
   >('dashboard');
@@ -522,7 +525,7 @@ export function SellerHubView({
                 One Account · Buy &amp; Sell
               </span>
               <h1 className="font-display text-2xl font-bold text-neutral-900 mt-1">
-                Create Your Shop
+                {f.sellerShopSetupTitle}
               </h1>
               <p className="text-sm text-neutral-600 mt-1">
                 Launch your verified wholesale storefront on your existing account ({user.name}). iSaw market Fleet handles parcel pickup and Trade Assurance escrow so buyer contact details stay protected.
@@ -587,19 +590,19 @@ export function SellerHubView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Shop Name *
+                  {f.sellerShopNameLabel}
                 </label>
                 <input
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  placeholder="e.g. Addis Tech & Tools"
+                  placeholder="Addis Tech & Tools"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Primary Category
+                  {f.sellerCategoryLabel}
                 </label>
                 <select
                   value={shopCategory}
@@ -616,7 +619,7 @@ export function SellerHubView({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  City *
+                  {f.sellerCityLabel}
                 </label>
                 <select
                   value={shopCity}
@@ -633,7 +636,7 @@ export function SellerHubView({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  {shopCity === 'Addis Ababa' ? 'Subcity *' : 'Region / Zone'}
+                  {shopCity === 'Addis Ababa' ? f.sellerSubcityLabel : f.sellerRegionLabel}
                 </label>
                 {shopCity === 'Addis Ababa' ? (
                   <select
@@ -651,7 +654,7 @@ export function SellerHubView({
                   <input
                     value={shopSubcity}
                     onChange={(e) => setShopSubcity(e.target.value)}
-                    placeholder="Area or Kebele"
+                    placeholder={f.sellerRegionLabel}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 )}
@@ -661,18 +664,18 @@ export function SellerHubView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Store / Warehouse Pickup Address (for Fleet Agent) *
+                  {f.sellerPickupAddrLabel}
                 </label>
                 <input
                   value={shopPickupAddress}
                   onChange={(e) => setShopPickupAddress(e.target.value)}
-                  placeholder="e.g. Bole, Edna Mall Area, 2F Shop #14"
+                  placeholder="Bole, Edna Mall Area, 2F Shop #14"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Shop Contact Phone (Fleet &amp; Ops Only)
+                  {f.sellerContactPhoneLabel}
                 </label>
                 <input
                   value={shopContactPhone}
@@ -685,13 +688,13 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                Shop Bio / Description (Optional)
+                {f.sellerBioLabel}
               </label>
               <textarea
                 value={shopDescription}
                 onChange={(e) => setShopDescription(e.target.value)}
                 rows={2}
-                placeholder="Tell buyers what your shop specializes in, warranty terms, or business hours..."
+                placeholder={f.sellerBioLabel}
                 className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -710,7 +713,7 @@ export function SellerHubView({
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Store className="w-4 h-4" />
-                {savingShop ? 'Creating Shop...' : 'Launch My Shop'}
+                {savingShop ? f.sellerCreatingShop : f.sellerLaunchShopBtn}
               </button>
             </div>
           </div>
@@ -1807,7 +1810,7 @@ export function SellerHubView({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                Shop Name *
+                {f.sellerShopNameLabel}
               </label>
               <input
                 value={shopName}
@@ -1818,7 +1821,7 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                Primary Category
+                {f.sellerCategoryLabel}
               </label>
               <select
                 value={shopCategory}
@@ -1835,7 +1838,7 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                City
+                {f.sellerCityLabel}
               </label>
               <select
                 value={shopCity}
@@ -1852,7 +1855,7 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                {shopCity === 'Addis Ababa' ? 'Subcity' : 'Region / Area'}
+                {shopCity === 'Addis Ababa' ? f.sellerSubcityLabel : f.sellerRegionLabel}
               </label>
               {shopCity === 'Addis Ababa' ? (
                 <select
@@ -1877,7 +1880,7 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                Fleet Pickup Address *
+                {f.sellerPickupAddrLabel}
               </label>
               <input
                 value={shopPickupAddress}
@@ -1888,7 +1891,7 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                Shop Contact Phone
+                {f.sellerContactPhoneLabel}
               </label>
               <input
                 value={shopContactPhone}
@@ -1900,7 +1903,7 @@ export function SellerHubView({
 
           <div>
             <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-              Shop Bio / Description
+              {f.sellerBioLabel}
             </label>
             <textarea
               value={shopDescription}
@@ -1923,7 +1926,7 @@ export function SellerHubView({
               onClick={handleSaveShopProfile}
               className="px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
             >
-              {savingShop ? 'Saving...' : 'Save Shop Settings'}
+              {savingShop ? ft.saving : ft.saveChanges}
             </button>
           </div>
         </div>
@@ -1990,7 +1993,7 @@ export function SellerHubView({
                 onClick={() => setPickupTarget(null)}
                 className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 cursor-pointer"
               >
-                Cancel
+                {ft.cancel}
               </button>
               <button
                 type="button"
@@ -2012,7 +2015,7 @@ export function SellerHubView({
             <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-white">
               <div>
                 <h3 className="font-display text-lg font-bold text-neutral-900">
-                  {editingProductId ? 'Edit Product Listing' : 'Create New Product'}
+                  {editingProductId ? f.sellerEditProductTitle : f.sellerCreateProductTitle}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5">
                   {isPlatformSeller ? (
@@ -2042,7 +2045,7 @@ export function SellerHubView({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-700">
-                    Product Photos (first photo is primary)
+                    {f.sellerProductPhotosLabel}
                   </label>
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EA580C] text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] cursor-pointer">
                     {uploadingImg ? (
@@ -2050,7 +2053,7 @@ export function SellerHubView({
                     ) : (
                       <Upload className="w-3.5 h-3.5" />
                     )}
-                    <span>{uploadingImg ? 'Uploading...' : 'Upload Photo'}</span>
+                    <span>{uploadingImg ? ft.saving : f.sellerUploadPhotoBtn}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -2153,7 +2156,7 @@ export function SellerHubView({
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-neutral-700 inline-flex items-center gap-1.5">
                     <Video className="w-3.5 h-3.5 text-[#C2410C]" />
-                    <span>TikTok Product Video Link (optional)</span>
+                    <span>{f.sellerTiktokLabel}</span>
                   </label>
                   {form.tiktok_url && (
                     <button
@@ -2186,7 +2189,7 @@ export function SellerHubView({
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-neutral-700">
-                    Title & Bilingual Details
+                    {f.sellerTitleDetailsLabel}
                   </label>
                   <button
                     type="button"
@@ -2207,13 +2210,13 @@ export function SellerHubView({
                   <input
                     value={form.name_en}
                     onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))}
-                    placeholder="Product Name (English) *"
+                    placeholder={f.sellerNameEnPlaceholder}
                     className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                   <input
                     value={form.name_am}
                     onChange={(e) => setForm((f) => ({ ...f, name_am: e.target.value }))}
-                    placeholder="Product Name (አማርኛ — optional)"
+                    placeholder={f.sellerNameAmPlaceholder}
                     className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -2221,7 +2224,7 @@ export function SellerHubView({
                 <textarea
                   value={form.description_en}
                   onChange={(e) => setForm((f) => ({ ...f, description_en: e.target.value }))}
-                  placeholder="English specifications, warranty, and included accessories *"
+                  placeholder={f.sellerDescEnPlaceholder}
                   rows={3}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
@@ -2229,7 +2232,7 @@ export function SellerHubView({
                 <textarea
                   value={form.description_am}
                   onChange={(e) => setForm((f) => ({ ...f, description_am: e.target.value }))}
-                  placeholder="Amharic description (የምርት ዝርዝር መግለጫ — optional)"
+                  placeholder={f.sellerDescAmPlaceholder}
                   rows={2}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
@@ -2239,20 +2242,20 @@ export function SellerHubView({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-500 mb-1">
-                    Price (ETB) *
+                    {f.sellerPriceLabel}
                   </label>
                   <input
                     type="number"
                     min={1}
                     value={form.base_price}
                     onChange={(e) => setForm((f) => ({ ...f, base_price: e.target.value }))}
-                    placeholder="e.g. 25000"
+                    placeholder="25000"
                     className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-500 mb-1">
-                    Stock Qty *
+                    {f.sellerStockLabel}
                   </label>
                   <input
                     type="number"
@@ -2264,7 +2267,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-500 mb-1">
-                    Category
+                    {f.rfqCategoryLabel}
                   </label>
                   <select
                     value={form.category}
@@ -2280,7 +2283,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-500 mb-1">
-                    Condition
+                    {f.sellerConditionLabel}
                   </label>
                   <select
                     value={form.condition}
@@ -2300,7 +2303,7 @@ export function SellerHubView({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/60">
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Min. Order (MOQ)
+                    {f.sellerMoqLabel}
                   </label>
                   <input
                     type="number"
@@ -2312,7 +2315,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Unit Label
+                    {f.sellerUnitLabel}
                   </label>
                   <select
                     value={form.unit_label}
@@ -2328,7 +2331,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Lead Time (Days)
+                    {f.sellerLeadDaysLabel}
                   </label>
                   <input
                     type="number"
@@ -2340,7 +2343,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Supply Ability
+                    {f.sellerSupplyAbilityLabel}
                   </label>
                   <input
                     value={form.supply_ability}
@@ -2354,7 +2357,7 @@ export function SellerHubView({
               {/* Delivery Rule */}
               <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
                 <div className="text-xs font-semibold text-neutral-700">
-                  Delivery Fee & Payment Rule
+                  {f.sellerDeliveryRuleLabel}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <select
@@ -2400,7 +2403,7 @@ export function SellerHubView({
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold text-neutral-700">
-                      Bulk Quantity Discounts (optional)
+                      {f.sellerDiscountsLabel}
                     </div>
                     <div className="text-[11px] text-neutral-500">
                       Automatically applied when buyers increase bag quantity
@@ -2504,7 +2507,7 @@ export function SellerHubView({
                 onClick={() => setProductModalOpen(false)}
                 className="px-4 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-600 cursor-pointer"
               >
-                Cancel
+                {ft.cancel}
               </button>
               <button
                 type="button"
@@ -2513,10 +2516,10 @@ export function SellerHubView({
                 className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 {savingProduct
-                  ? 'Saving...'
+                  ? ft.saving
                   : editingProductId
-                  ? 'Save Changes'
-                  : 'Publish Product'}
+                  ? ft.saveChanges
+                  : f.sellerPublishProductBtn}
               </button>
             </div>
           </div>
@@ -2556,7 +2559,7 @@ export function SellerHubView({
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Unit Price (ETB) *
+                    {f.sellerQuoteUnitPriceLabel}
                   </label>
                   <input
                     type="number"
@@ -2568,7 +2571,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    MOQ
+                    {f.sellerMoqLabel}
                   </label>
                   <input
                     type="number"
@@ -2580,7 +2583,7 @@ export function SellerHubView({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Lead Days
+                    {f.sellerLeadDaysLabel}
                   </label>
                   <input
                     type="number"
@@ -2594,14 +2597,14 @@ export function SellerHubView({
 
               <div>
                 <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                  Link Catalog Listing (allows buyer 1-click Bag checkout)
+                  {f.sellerQuoteLinkProductLabel}
                 </label>
                 <select
                   value={quoteProductId}
                   onChange={(e) => setQuoteProductId(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
                 >
-                  <option value="">No catalog link (custom quote only)</option>
+                  <option value="">--</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name_en} ({formatETB(p.base_price)})
@@ -2612,13 +2615,13 @@ export function SellerHubView({
 
               <div>
                 <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                  Supplier Note (optional)
+                  {f.sellerQuoteNoteLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={quoteNote}
                   onChange={(e) => setQuoteNote(e.target.value)}
-                  placeholder="Include warranty, packaging, or delivery details..."
+                  placeholder={f.sellerQuoteNoteLabel}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200"
                 />
               </div>
@@ -2637,7 +2640,7 @@ export function SellerHubView({
                 onClick={() => setQuoteTargetRfq(null)}
                 className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 cursor-pointer"
               >
-                Cancel
+                {ft.cancel}
               </button>
               <button
                 type="button"
@@ -2645,7 +2648,7 @@ export function SellerHubView({
                 onClick={handleSubmitQuote}
                 className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
-                {submittingQuote ? 'Submitting...' : 'Submit Quote'}
+                {submittingQuote ? ft.submitting : f.sellerQuoteBtn}
               </button>
             </div>
           </div>
@@ -2661,9 +2664,9 @@ export function SellerHubView({
                 <ShieldAlert className="w-5 h-5 text-red-600" />
                 <div>
                   <h3 className="font-display text-base font-bold text-neutral-900">
-                    Report Off-Platform Solicitation
+                    {f.reportTitle}
                   </h3>
-                  <p className="text-xs text-neutral-500">Account: {reportTarget.label}</p>
+                  <p className="text-xs text-neutral-500">{reportTarget.label}</p>
                 </div>
               </div>
               <button
@@ -2680,7 +2683,9 @@ export function SellerHubView({
             </p>
 
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">Reason</label>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                {f.reportReasonLabel}
+              </label>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
@@ -2700,13 +2705,13 @@ export function SellerHubView({
 
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Notes (optional)
+                {f.reportNotesLabel}
               </label>
               <textarea
                 rows={3}
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
-                placeholder="Describe the off-platform request..."
+                placeholder={f.reportNotesPlaceholder}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200"
               />
             </div>
@@ -2717,7 +2722,7 @@ export function SellerHubView({
                 onClick={() => setReportTarget(null)}
                 className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 cursor-pointer"
               >
-                Cancel
+                {ft.cancel}
               </button>
               <button
                 type="button"
@@ -2725,7 +2730,7 @@ export function SellerHubView({
                 onClick={handleSubmitBypassReport}
                 className="px-5 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer disabled:opacity-50"
               >
-                {reportSubmitting ? 'Submitting...' : 'Submit Report'}
+                {reportSubmitting ? ft.submitting : f.reportSubmitBtn}
               </button>
             </div>
           </div>

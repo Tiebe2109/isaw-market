@@ -22,6 +22,7 @@ import {
 import type { CartItem, Address, User, EscrowAccountsConfig, Product } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { useFormTranslations } from '../lib/formTranslations';
 
 interface EstimateResponse {
   breakdown: Array<{
@@ -101,6 +102,8 @@ export function CartDrawer({
   onToast,
 }: CartDrawerProps) {
   const { t, getProductName } = useI18n();
+  const ft = useFormTranslations();
+  const f = ft.forms;
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | ''>('');
@@ -1087,7 +1090,7 @@ export function CartDrawer({
                           <input
                             value={newLabel}
                             onChange={(e) => setNewLabel(e.target.value)}
-                            placeholder="Label (Home, Office)"
+                            placeholder={`${f.addressLabelField} (${f.addrLabelHome}, ${f.addrLabelOffice})`}
                             className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                           />
                           <select
@@ -1097,8 +1100,8 @@ export function CartDrawer({
                             }
                             className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                           >
-                            <option value="addis_ababa">Inside Addis Ababa</option>
-                            <option value="outside_addis">Outside Addis (Regional)</option>
+                            <option value="addis_ababa">{f.insideAddisBtn}</option>
+                            <option value="outside_addis">{f.outsideAddisOpt}</option>
                           </select>
                         </div>
 
@@ -1110,7 +1113,7 @@ export function CartDrawer({
                           >
                             {ADDIS_SUBCITIES.map((s) => (
                               <option key={s} value={s}>
-                                {s} Subcity
+                                {s}
                               </option>
                             ))}
                           </select>
@@ -1132,13 +1135,13 @@ export function CartDrawer({
                           <input
                             value={newFullName}
                             onChange={(e) => setNewFullName(e.target.value)}
-                            placeholder="Recipient Name"
+                            placeholder={f.recipientNameLabel}
                             className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                           />
                           <input
                             value={newPhone}
                             onChange={(e) => setNewPhone(e.target.value)}
-                            placeholder="09xxxxxxxx"
+                            placeholder={ft.phonePlaceholder}
                             className="px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                           />
                         </div>
@@ -1146,13 +1149,13 @@ export function CartDrawer({
                         <input
                           value={newStreet}
                           onChange={(e) => setNewStreet(e.target.value)}
-                          placeholder="Street, building, floor, or Kebele"
+                          placeholder={f.streetBldgLabel}
                           className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                         />
                         <input
                           value={newLandmark}
                           onChange={(e) => setNewLandmark(e.target.value)}
-                          placeholder="Nearby landmark (optional)"
+                          placeholder={f.landmarkLabel}
                           className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                         />
                         <button
@@ -1160,7 +1163,7 @@ export function CartDrawer({
                           onClick={handleSaveAddress}
                           className="w-full py-2.5 rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
                         >
-                          Save &amp; Use Address
+                          {f.saveUseAddressBtn}
                         </button>
                       </div>
                     )}
@@ -1324,7 +1327,9 @@ export function CartDrawer({
                           value={paymentRef}
                           onChange={(e) => setPaymentRef(e.target.value)}
                           placeholder={
-                            paymentMethod === 'CBE' ? 'Transaction ID (e.g. FT26050D5LKK)' : 'Telebirr Ref ID'
+                            paymentMethod === 'CBE'
+                              ? f.transRefPlaceholderCbe
+                              : f.transRefPlaceholderTelebirr
                           }
                           className="w-full px-3 py-2.5 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                         />

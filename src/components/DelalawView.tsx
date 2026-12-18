@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { User } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
+import { useFormTranslations } from '../lib/formTranslations';
 import houseHeroImg from '../assets/images/delalaw_addis_homes_1797566379875.jpg';
 import homeCareImg from '../assets/images/delalaw_home_care_1797566382159.jpg';
 
@@ -141,6 +142,13 @@ const ARRANGEMENT_LABELS: Record<DelalawHelper['work_arrangement'], string> = {
 };
 
 export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
+  const ft = useFormTranslations();
+  const d = ft.delalaw;
+  const arrangementLabels: Record<DelalawHelper['work_arrangement'], string> = {
+    live_in: d.schedLiveIn,
+    daily_commute: d.schedDaily,
+    flexible: d.schedFlexible,
+  };
   const [section, setSection] = useState<'houses' | 'helpers'>('houses');
   const [data, setData] = useState<DelalawOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -457,13 +465,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
           <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-3">
               <div className="text-xs font-semibold text-[#C2410C] tracking-wide">
-                Delalaw (ደላላው) · Verified Brokerage · Privacy Protected
+                {d.eyebrow}
               </div>
               <h1 className="font-display text-2xl sm:text-4xl font-bold text-[#0F172A] tracking-tight leading-tight text-balance">
-                Houses for Sale &amp; Rent, plus Trusted Home Helpers.
+                {d.heroTitle}
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-                Post houses to sell or rent, or connect home helpers with families looking to hire. All owner, worker, and client phone numbers stay strictly hidden on our server and visible only to Admin—contact the Delalaw Broker directly to close deals safely.
+                {d.heroSubtitle}
               </p>
             </div>
 
@@ -475,7 +483,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <Phone className="w-4 h-4 shrink-0" />
-                  <span>Call Broker: {BROKER_PHONE}</span>
+                  <span>{d.callBrokerBtn}</span>
                 </a>
                 <a
                   href={BROKER_TELEGRAM_URL}
@@ -484,36 +492,36 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:border-[#EA580C] hover:text-[#C2410C] text-[#0F172A] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <Send className="w-4 h-4 shrink-0" />
-                  <span>Telegram Broker</span>
+                  <span>{d.telegramBrokerBtn}</span>
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 </a>
                 {data?.is_admin_view && (
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                     <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>Admin View Active · All Customer Phones Unlocked</span>
+                    <span>{d.adminUnlocked}</span>
                   </span>
                 )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-slate-100 text-xs">
                 <div>
-                  <div className="text-slate-500">Active Houses</div>
+                  <div className="text-slate-500">{d.activeHouses}</div>
                   <div className="font-mono text-base font-bold text-[#0F172A] tabular-nums mt-0.5">
                     {data?.houses.length ?? 0}
                   </div>
                 </div>
                 <div>
-                  <div className="text-slate-500">Available Helpers</div>
+                  <div className="text-slate-500">{d.availableHelpers}</div>
                   <div className="font-mono text-base font-bold text-[#0F172A] tabular-nums mt-0.5">
                     {data?.helpers.length ?? 0}
                   </div>
                 </div>
                 <div>
-                  <div className="text-slate-500">Phone Privacy</div>
-                  <div className="font-semibold text-emerald-700 mt-0.5">Admin Only</div>
+                  <div className="text-slate-500">{d.phonePrivacy}</div>
+                  <div className="font-semibold text-emerald-700 mt-0.5">{d.adminOnly}</div>
                 </div>
                 <div>
-                  <div className="text-slate-500">Direct Broker</div>
+                  <div className="text-slate-500">{d.directBroker}</div>
                   <div className="font-mono text-base font-bold text-[#C2410C] tabular-nums mt-0.5">
                     {BROKER_PHONE}
                   </div>
@@ -535,9 +543,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
             />
             <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold">
-                {section === 'houses'
-                  ? 'Houses: Sell, Buy & Rent'
-                  : 'Home Helpers: Hire or Work'}
+                {section === 'houses' ? d.tabHouses : d.tabHelpers}
               </span>
               <span className="font-mono font-bold tabular-nums">{BROKER_PHONE}</span>
             </div>
@@ -563,7 +569,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 whitespace-nowrap"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>Call {BROKER_PHONE}</span>
+              <span>{ft.callShort} {BROKER_PHONE}</span>
             </a>
             <a
               href={BROKER_TELEGRAM_URL}
@@ -572,14 +578,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-emerald-300 text-emerald-900 text-xs font-semibold hover:bg-emerald-100 whitespace-nowrap"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Telegram</span>
+              <span>{ft.telegram}</span>
             </a>
             <button
               type="button"
               onClick={() => setLastReceipt(null)}
               className="px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:underline cursor-pointer"
             >
-              Dismiss
+              {ft.dismiss}
             </button>
           </div>
         </section>
@@ -598,7 +604,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
             }`}
           >
             <Building2 className="w-4 h-4 text-[#EA580C]" />
-            <span>1. Houses (Sell · Buy · Rent)</span>
+            <span>{d.tabHouses}</span>
           </button>
           <button
             type="button"
@@ -610,7 +616,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
             }`}
           >
             <Users className="w-4 h-4 text-[#EA580C]" />
-            <span>2. Home Helpers (Hire · Work)</span>
+            <span>{d.tabHelpers}</span>
           </button>
         </div>
 
@@ -621,7 +627,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-[#EA580C] cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Listings</span>
+          <span>{d.refreshListings}</span>
         </button>
       </div>
 
@@ -635,10 +641,10 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                  Houses Marketplace (Sell, Buy &amp; Rent)
+                  {d.housesHeading}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Post a house with Subcity, Known Place, Price, and Phone. Owner phones are hidden from public view and visible only to Admin.
+                  {d.housesSubtitle}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -654,7 +660,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   }`}
                 >
                   <Plus className="w-4 h-4 shrink-0" />
-                  <span>{housePanel === 'post' ? 'Close Post Form' : 'Post Your House'}</span>
+                  <span>{housePanel === 'post' ? d.closePostForm : d.postYourHouse}</span>
                 </button>
                 <button
                   type="button"
@@ -665,7 +671,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 bg-white hover:border-[#EA580C] text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Home className="w-4 h-4 text-[#EA580C] shrink-0" />
-                  <span>Request House (Buy / Rent)</span>
+                  <span>{d.requestHouseBtn}</span>
                 </button>
               </div>
             </div>
@@ -683,7 +689,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                         : 'text-slate-600 hover:text-[#0F172A]'
                     }`}
                   >
-                    {mode === 'all' ? 'All Houses' : mode === 'sell' ? 'For Sale' : 'For Rent'}
+                    {mode === 'all' ? d.allHouses : mode === 'sell' ? d.forSale : d.forRent}
                   </button>
                 ))}
               </div>
@@ -693,7 +699,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   onChange={(e) => setHouseFilterSubcity(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
                 >
-                  <option value="all">All Subcities</option>
+                  <option value="all">{d.allSubcities}</option>
                   {DELALAW_SUBCITIES.map((sc) => (
                     <option key={sc} value={sc}>
                       {sc}
@@ -707,7 +713,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   type="text"
                   value={houseSearch}
                   onChange={(e) => setHouseSearch(e.target.value)}
-                  placeholder="Search subcity, known place, or code..."
+                  placeholder={d.searchHousesPlaceholder}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -722,31 +728,31 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
             >
               <div className="border-b border-slate-100 pb-3">
                 <h3 className="font-display text-base font-bold text-[#0F172A]">
-                  Post House for Sale or Rent
+                  {d.postHouseTitle}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Your phone number is stored confidentially for Admin ({BROKER_PHONE}) only and is never shown publicly.
+                  {d.postHouseNote}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Listing Type *
+                    {d.listingTypeLabel}
                   </label>
                   <select
                     value={postHouseType}
                     onChange={(e) => setPostHouseType(e.target.value === 'rent' ? 'rent' : 'sell')}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-white"
                   >
-                    <option value="sell">Sell House (መሸጥ)</option>
-                    <option value="rent">Rent Out House (ማከራየት)</option>
+                    <option value="sell">{d.sellHouseOpt}</option>
+                    <option value="rent">{d.rentHouseOpt}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Subcity *
+                    {d.subcityLabel}
                   </label>
                   <select
                     value={postHouseSubcity}
@@ -763,21 +769,21 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Known Place / Area *
+                    {d.knownPlaceLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={postHousePlace}
                     onChange={(e) => setPostHousePlace(e.target.value)}
-                    placeholder="e.g. Medhanialem, behind Edna Mall"
+                    placeholder={d.knownPlacePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    {postHouseType === 'rent' ? 'Monthly Rent (ETB) *' : 'Selling Price (ETB) *'}
+                    {postHouseType === 'rent' ? d.monthlyRentLabel : d.sellingPriceLabel}
                   </label>
                   <input
                     type="number"
@@ -792,34 +798,34 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Your Phone Number (Hidden from Public) *
+                    {d.ownerPhoneLabel}
                   </label>
                   <input
                     type="tel"
                     required
                     value={postHouseOwnerPhone}
                     onChange={(e) => setPostHouseOwnerPhone(e.target.value)}
-                    placeholder="09... or 07..."
+                    placeholder={ft.phonePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Owner / Contact Name
+                    {d.ownerNameLabel}
                   </label>
                   <input
                     type="text"
                     value={postHouseOwnerName}
                     onChange={(e) => setPostHouseOwnerName(e.target.value)}
-                    placeholder="Optional full name"
+                    placeholder={d.ownerNamePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Bedrooms
+                    {d.bedroomsLabel}
                   </label>
                   <input
                     type="number"
@@ -834,13 +840,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    House Title &amp; Details
+                    {d.houseTitleLabel}
                   </label>
                   <input
                     type="text"
                     value={postHouseTitle}
                     onChange={(e) => setPostHouseTitle(e.target.value)}
-                    placeholder="e.g. G+1 Villa with Parking, Water Tanker, Compound"
+                    placeholder={d.houseTitlePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -848,13 +854,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Additional Property Notes
+                  {d.houseDescLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={postHouseDesc}
                   onChange={(e) => setPostHouseDesc(e.target.value)}
-                  placeholder="Floor level, compound size, finishing, or viewing hours..."
+                  placeholder={d.houseDescPlaceholder}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -862,7 +868,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
                 <div className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                   <Lock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  <span>Only Admin sees your phone number. Buyers call Broker ({BROKER_PHONE}).</span>
+                  <span>{d.privacyHouseFooter}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -870,14 +876,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     onClick={() => setHousePanel('none')}
                     className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
                   >
-                    Cancel
+                    {ft.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={busy === 'post_house'}
                     className="px-5 py-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
-                    {busy === 'post_house' ? 'Posting House...' : 'Publish House Listing'}
+                    {busy === 'post_house' ? d.publishingHouseBtn : d.publishHouseBtn}
                   </button>
                 </div>
               </div>
@@ -894,11 +900,11 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                 <div>
                   <h3 className="font-display text-base font-bold text-[#0F172A]">
                     {inquireTargetHouse
-                      ? `Inquire About ${inquireTargetHouse.listing_code} · ${inquireTargetHouse.known_place}`
-                      : 'Request a House to Buy or Rent'}
+                      ? `${d.inquireHouseTitle} · ${inquireTargetHouse.listing_code} · ${inquireTargetHouse.known_place}`
+                      : d.requestHouseTitle}
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Send your contact to our broker or call <span className="font-mono font-bold text-[#0F172A]">{BROKER_PHONE}</span> directly.
+                    {d.inquireBrokerHint}
                   </p>
                 </div>
                 <a
@@ -906,34 +912,34 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C]"
                 >
                   <Phone className="w-3.5 h-3.5" />
-                  <span>Call {BROKER_PHONE}</span>
+                  <span>{ft.callShort} {BROKER_PHONE}</span>
                 </a>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Your Name *
+                    {d.yourNameLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={inqName}
                     onChange={(e) => setInqName(e.target.value)}
-                    placeholder="Full name"
+                    placeholder={d.fullNamePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Your Phone Number *
+                    {d.yourPhoneLabel}
                   </label>
                   <input
                     type="tel"
                     required
                     value={inqPhone}
                     onChange={(e) => setInqPhone(e.target.value)}
-                    placeholder="09... or 07..."
+                    placeholder={ft.phonePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200"
                   />
                 </div>
@@ -941,20 +947,20 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   <>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        I Want To
+                        {d.iWantToLabel}
                       </label>
                       <select
                         value={inqType}
                         onChange={(e) => setInqType(e.target.value === 'rent' ? 'rent' : 'buy')}
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-white"
                       >
-                        <option value="buy">Buy a House</option>
-                        <option value="rent">Rent a House</option>
+                        <option value="buy">{d.buyHouseOpt}</option>
+                        <option value="rent">{d.rentOpt}</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Preferred Subcity
+                        {d.preferredSubcityLabel}
                       </label>
                       <select
                         value={inqSubcity}
@@ -970,14 +976,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Max Budget (ETB)
+                        {d.maxBudgetLabel}
                       </label>
                       <input
                         type="number"
                         min={0}
                         value={inqBudget}
                         onChange={(e) => setInqBudget(e.target.value)}
-                        placeholder="Optional budget"
+                        placeholder={d.budgetPlaceholder}
                         className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200"
                       />
                     </div>
@@ -987,13 +993,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Preferred Viewing Time or Details
+                  {d.viewingMsgLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={inqMessage}
                   onChange={(e) => setInqMessage(e.target.value)}
-                  placeholder="When would you like to visit or what size house do you need?"
+                  placeholder={d.viewingMsgPlaceholder}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-200"
                 />
               </div>
@@ -1007,14 +1013,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   }}
                   className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
                 >
-                  Cancel
+                  {ft.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={busy === 'inquire_house'}
                   className="px-5 py-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  {busy === 'inquire_house' ? 'Sending...' : 'Send Request to Broker'}
+                  {busy === 'inquire_house' ? d.sendingBtn : d.sendBrokerReqBtn}
                 </button>
               </div>
             </form>
@@ -1024,9 +1030,9 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
           {filteredHouses.length === 0 ? (
             <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center space-y-2">
               <Building2 className="w-8 h-8 text-slate-400 mx-auto" />
-              <div className="text-sm font-bold text-[#0F172A]">No houses match your filter yet</div>
+              <div className="text-sm font-bold text-[#0F172A]">{d.noHousesMatch}</div>
               <p className="text-xs text-slate-500">
-                Post the first house in this subcity or send a Buy/Rent request to Broker ({BROKER_PHONE}).
+                {d.noHousesMatchSub}
               </p>
             </div>
           ) : (
@@ -1039,11 +1045,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                       <span className="font-semibold text-[#C2410C]">
-                        {house.listing_type === 'sell' ? 'For Sale' : 'For Rent'} ·{' '}
+                        {house.listing_type === 'sell' ? d.forSale : d.forRent} ·{' '}
                         <span className="font-mono">{house.listing_code}</span>
                       </span>
                       {house.bedrooms !== null && (
-                        <span className="font-mono tabular-nums">{house.bedrooms} Bed</span>
+                        <span className="font-mono tabular-nums">
+                          {house.bedrooms} {d.bedroomsLabel}
+                        </span>
                       )}
                     </div>
 
@@ -1061,7 +1069,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums pt-1">
                       {formatETB(house.price_etb)}
                       {house.listing_type === 'rent' && (
-                        <span className="text-xs font-sans font-normal text-slate-500"> / month</span>
+                        <span className="text-xs font-sans font-normal text-slate-500"> {d.perMonth}</span>
                       )}
                     </div>
 
@@ -1103,7 +1111,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     ) : (
                       <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                         <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>Owner phone hidden (Admin only). Contact Broker to view.</span>
+                        <span>{d.ownerPhoneHidden}</span>
                       </div>
                     )}
 
@@ -1124,7 +1132,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                         }}
                         className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-200 bg-white hover:border-[#EA580C] text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                       >
-                        <span>Inquire</span>
+                        <span>{d.inquireBtn}</span>
                       </button>
                     </div>
                   </div>
@@ -1145,10 +1153,10 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                  Home Helper Placement (Hire or Work)
+                  {d.helpersHeading}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Helpers post their work area and minimum salary; families submit hiring needs and max salary. Worker &amp; employer phones remain strictly hidden for Admin ({BROKER_PHONE}).
+                  {d.helpersSubtitle}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1165,7 +1173,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                 >
                   <UserPlus className="w-4 h-4 shrink-0" />
                   <span>
-                    {helperPanel === 'worker_post' ? 'Close Worker Form' : 'Work as Home Helper'}
+                    {helperPanel === 'worker_post' ? d.closeWorkerForm : d.workAsHelperBtn}
                   </span>
                 </button>
                 <button
@@ -1178,7 +1186,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                 >
                   <Briefcase className="w-4 h-4 text-[#EA580C] shrink-0" />
                   <span>
-                    {helperPanel === 'hire_request' ? 'Close Hire Form' : 'Hire a Home Helper'}
+                    {helperPanel === 'hire_request' ? d.closeHireForm : d.hireHelperBtn}
                   </span>
                 </button>
               </div>
@@ -1191,7 +1199,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   onChange={(e) => setHelperSubcityFilter(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
                 >
-                  <option value="all">All Preferred Subcities</option>
+                  <option value="all">{d.allPrefSubcities}</option>
                   {DELALAW_SUBCITIES.map((sc) => (
                     <option key={sc} value={sc}>
                       {sc}
@@ -1205,7 +1213,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   type="text"
                   value={helperSearch}
                   onChange={(e) => setHelperSearch(e.target.value)}
-                  placeholder="Search helper name, subcity, place, or skills..."
+                  placeholder={d.searchHelpersPlaceholder}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -1221,10 +1229,10 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <h3 className="font-display text-base font-bold text-[#0F172A]">
-                    Work as a Home Helper (Post Your Details)
+                    {d.workerFormTitle}
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Your phone number is kept strictly private for Admin ({BROKER_PHONE}) only. You can also call or message us on Telegram directly.
+                    {d.workerFormSubtitle}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1242,7 +1250,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-[#0F172A] hover:border-[#EA580C]"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Telegram</span>
+                    <span>{ft.telegram}</span>
                   </a>
                 </div>
               </div>
@@ -1250,21 +1258,21 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Your Name *
+                    {d.yourNameLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={workerName}
                     onChange={(e) => setWorkerName(e.target.value)}
-                    placeholder="Full name"
+                    placeholder={d.fullNamePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Preferred Work Subcity *
+                    {d.workerSubcityLabel}
                   </label>
                   <select
                     value={workerSubcity}
@@ -1281,35 +1289,35 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Specific Place You Want to Work *
+                    {d.workerPlaceLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={workerPlace}
                     onChange={(e) => setWorkerPlace(e.target.value)}
-                    placeholder="e.g. CMC, Gerji, Bole Bulbula"
+                    placeholder={d.workerPlacePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Phone Number (Hidden from Employers) *
+                    {d.workerPhoneLabel}
                   </label>
                   <input
                     type="tel"
                     required
                     value={workerPhone}
                     onChange={(e) => setWorkerPhone(e.target.value)}
-                    placeholder="09... or 07..."
+                    placeholder={ft.phonePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Minimum Monthly Salary (ETB) *
+                    {d.minSalaryLabel}
                   </label>
                   <input
                     type="number"
@@ -1324,7 +1332,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Work Schedule
+                    {d.workScheduleLabel}
                   </label>
                   <select
                     value={workerArrangement}
@@ -1335,22 +1343,22 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     }
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-white"
                   >
-                    <option value="flexible">Live-In or Daily Commute</option>
-                    <option value="live_in">Live-In Only</option>
-                    <option value="daily_commute">Daily Commute Only</option>
+                    <option value="flexible">{d.schedFlexible}</option>
+                    <option value="live_in">{d.schedLiveIn}</option>
+                    <option value="daily_commute">{d.schedDaily}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Skills &amp; Experience (Optional)
+                  {d.skillsLabel}
                 </label>
                 <input
                   type="text"
                   value={workerSkills}
                   onChange={(e) => setWorkerSkills(e.target.value)}
-                  placeholder="e.g. Cooking Ethiopian dishes, childcare, house cleaning, laundry"
+                  placeholder={d.skillsPlaceholder}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -1358,7 +1366,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
                 <div className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                   <Lock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  <span>Your phone number is protected and visible only to Admin ({BROKER_PHONE}).</span>
+                  <span>{d.privacyWorkerFooter}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -1366,14 +1374,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     onClick={() => setHelperPanel('none')}
                     className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
                   >
-                    Cancel
+                    {ft.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={busy === 'post_helper'}
                     className="px-5 py-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
-                    {busy === 'post_helper' ? 'Posting Profile...' : 'Post My Helper Profile'}
+                    {busy === 'post_helper' ? d.postingHelperBtn : d.postHelperBtn}
                   </button>
                 </div>
               </div>
@@ -1390,11 +1398,11 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                 <div>
                   <h3 className="font-display text-base font-bold text-[#0F172A]">
                     {selectedHelperForHire
-                      ? `Request Placement for ${selectedHelperForHire.full_name} (${selectedHelperForHire.helper_code})`
-                      : 'Send Home Helper Hiring Request'}
+                      ? `${d.hireFormTitle} · ${selectedHelperForHire.full_name} (${selectedHelperForHire.helper_code})`
+                      : d.hireFormTitle}
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Found a matching helper below or want us to match one? Submit your details or contact us directly at <span className="font-mono font-bold text-[#0F172A]">{BROKER_PHONE}</span> or on Telegram.
+                    {d.hireFormSubtitle}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1403,7 +1411,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C]"
                   >
                     <Phone className="w-3.5 h-3.5" />
-                    <span>Call {BROKER_PHONE}</span>
+                    <span>{ft.callShort} {BROKER_PHONE}</span>
                   </a>
                   <a
                     href={BROKER_TELEGRAM_URL}
@@ -1412,7 +1420,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-[#0F172A] hover:border-[#EA580C]"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Telegram</span>
+                    <span>{ft.telegram}</span>
                   </a>
                 </div>
               </div>
@@ -1420,35 +1428,35 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Your Name *
+                    {d.yourNameLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={hireEmployerName}
                     onChange={(e) => setHireEmployerName(e.target.value)}
-                    placeholder="Full name"
+                    placeholder={d.fullNamePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Your Phone Number *
+                    {d.yourPhoneLabel}
                   </label>
                   <input
                     type="tel"
                     required
                     value={hireEmployerPhone}
                     onChange={(e) => setHireEmployerPhone(e.target.value)}
-                    placeholder="09... or 07..."
+                    placeholder={ft.phonePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Maximum Monthly Salary (ETB) *
+                    {d.maxSalaryLabel}
                   </label>
                   <input
                     type="number"
@@ -1463,7 +1471,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Subcity of Work *
+                    {d.workSubcityLabel}
                   </label>
                   <select
                     value={hireSubcity}
@@ -1480,14 +1488,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Specific Place of Work *
+                    {d.workPlaceLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={hirePlace}
                     onChange={(e) => setHirePlace(e.target.value)}
-                    placeholder="e.g. Bole Atlas, behind European Union Building"
+                    placeholder={d.workPlacePlaceholder}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -1495,13 +1503,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Household Needs / Schedule Notes
+                  {d.hireNotesLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={hireNotes}
                   onChange={(e) => setHireNotes(e.target.value)}
-                  placeholder="Family size, cooking/childcare needs, live-in or daily schedule..."
+                  placeholder={d.hireNotesPlaceholder}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -1515,14 +1523,14 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   }}
                   className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
                 >
-                  Cancel
+                  {ft.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={busy === 'hire_request'}
                   className="px-5 py-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  {busy === 'hire_request' ? 'Submitting Request...' : 'Send Hiring Request'}
+                  {busy === 'hire_request' ? d.sendingBtn : d.sendHireReqBtn}
                 </button>
               </div>
             </form>
@@ -1532,9 +1540,9 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
           {filteredHelpers.length === 0 ? (
             <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center space-y-2">
               <Users className="w-8 h-8 text-slate-400 mx-auto" />
-              <div className="text-sm font-bold text-[#0F172A]">No posted home helpers match yet</div>
+              <div className="text-sm font-bold text-[#0F172A]">{d.noHelpersMatch}</div>
               <p className="text-xs text-slate-500">
-                Submit a Hiring Request above or call <span className="font-mono font-bold text-[#0F172A]">{BROKER_PHONE}</span> so we can match a vetted helper for you.
+                {d.noHelpersMatchSub}
               </p>
             </div>
           ) : (
@@ -1547,9 +1555,9 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                       <span className="font-semibold text-[#C2410C]">
-                        Home Helper · <span className="font-mono">{helper.helper_code}</span>
+                        {d.helperLabel} · <span className="font-mono">{helper.helper_code}</span>
                       </span>
-                      <span>{ARRANGEMENT_LABELS[helper.work_arrangement]}</span>
+                      <span>{arrangementLabels[helper.work_arrangement]}</span>
                     </div>
 
                     <h3 className="font-display text-base font-bold text-[#0F172A]">
@@ -1559,17 +1567,18 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     <div className="flex items-start gap-1.5 text-xs text-slate-600">
                       <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5" />
                       <span>
-                        Wants to work in <strong className="text-[#0F172A]">{helper.preferred_subcity}</strong> ·{' '}
+                        {d.wantsToWorkIn}{' '}
+                        <strong className="text-[#0F172A]">{helper.preferred_subcity}</strong> ·{' '}
                         {helper.preferred_place}
                       </span>
                     </div>
 
                     <div className="text-xs text-slate-600 pt-1">
-                      Minimum Salary:{' '}
+                      {d.minSalaryShort}{' '}
                       <span className="font-mono text-base font-bold text-[#0F172A] tabular-nums">
                         {formatETB(helper.min_salary_etb)}
                       </span>
-                      <span className="text-slate-500"> / month</span>
+                      <span className="text-slate-500"> {d.perMonth}</span>
                     </div>
 
                     {helper.skills_note && (
@@ -1610,7 +1619,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     ) : (
                       <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                         <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>Worker phone hidden (Admin only). Contact us to hire.</span>
+                        <span>{d.workerPhoneHidden}</span>
                       </div>
                     )}
 
@@ -1620,7 +1629,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                         className="inline-flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors whitespace-nowrap"
                       >
                         <Phone className="w-3.5 h-3.5 shrink-0" />
-                        <span>Call</span>
+                        <span>{ft.callShort}</span>
                       </a>
                       <a
                         href={BROKER_TELEGRAM_URL}
@@ -1629,7 +1638,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                         className="inline-flex items-center justify-center gap-1 py-2 px-2 rounded-lg border border-slate-200 bg-white hover:border-[#EA580C] text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap"
                       >
                         <Send className="w-3.5 h-3.5 shrink-0" />
-                        <span>Telegram</span>
+                        <span>{ft.telegram}</span>
                       </a>
                       <button
                         type="button"
@@ -1641,7 +1650,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                         }}
                         className="inline-flex items-center justify-center py-2 px-2 rounded-lg border border-slate-200 bg-[#F8FAFC] hover:border-[#EA580C] text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                       >
-                        <span>Hire Request</span>
+                        <span>{d.hireRequestBtn}</span>
                       </button>
                     </div>
                   </div>
@@ -1656,10 +1665,10 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display text-base font-bold text-[#0F172A]">
-                    Active Family Hiring Requests
+                    {d.activeHireRequestsTitle}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Families looking for helpers right now. Call <span className="font-mono font-bold text-[#0F172A]">{BROKER_PHONE}</span> or message Telegram if any location fits you.
+                    {d.activeHireRequestsSub}
                   </p>
                 </div>
               </div>
@@ -1685,12 +1694,12 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                       </div>
                     ) : (
                       <div className="pt-1 text-[11px] text-slate-500 flex items-center justify-between gap-2">
-                        <span>Client phone protected</span>
+                        <span>{d.clientPhoneProtected}</span>
                         <a
                           href={`tel:${BROKER_PHONE}`}
                           className="font-mono font-semibold text-[#C2410C] hover:underline"
                         >
-                          Call {BROKER_PHONE}
+                          {ft.callShort} {BROKER_PHONE}
                         </a>
                       </div>
                     )}

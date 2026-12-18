@@ -170,15 +170,6 @@ export function Footer({
               <li>
                 <button
                   type="button"
-                  onClick={() => goTop('delalaw')}
-                  className="hover:text-[#C2410C] transition-colors cursor-pointer"
-                >
-                  {t('nav.delalaw')} (Broker)
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
                   onClick={() => goTop('track')}
                   className="hover:text-[#C2410C] transition-colors cursor-pointer"
                 >

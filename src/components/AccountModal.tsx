@@ -34,6 +34,7 @@ import {
   signOutFirebase,
 } from '../lib/firebase';
 import { useI18n, type LanguageCode } from '../lib/i18n';
+import { useFormTranslations } from '../lib/formTranslations';
 import type { AppView } from './Navbar';
 
 interface AccountModalProps {
@@ -82,6 +83,8 @@ export function AccountModal({
   onToast,
 }: AccountModalProps) {
   const { lang, setLang, t, languages } = useI18n();
+  const ft = useFormTranslations();
+  const f = ft.forms;
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
   const [userTab, setUserTab] = useState<'notifications' | 'profile'>('notifications');
 
@@ -618,7 +621,7 @@ export function AccountModal({
                         onClick={handlePasswordReset}
                         className="text-[11px] font-medium text-[#C2410C] hover:underline cursor-pointer disabled:opacity-50"
                       >
-                        {resetBusy ? 'Sending reset link...' : 'Forgot password?'}
+                        {resetBusy ? f.sendingReset : f.forgotPassword}
                       </button>
                     </div>
                     <div className="relative">
@@ -670,14 +673,14 @@ export function AccountModal({
 
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        Phone Number (09... / 07...)
+                        {f.regPhoneLabel}
                       </label>
                       <input
                         type="tel"
                         autoComplete="tel"
                         value={regPhone}
                         onChange={(e) => setRegPhone(e.target.value)}
-                        placeholder="0912345678 (optional if email given)"
+                        placeholder={ft.phonePlaceholder}
                         className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
@@ -686,14 +689,14 @@ export function AccountModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        Email Address (Firebase Auth)
+                        {f.regEmailLabel}
                       </label>
                       <input
                         type="email"
                         autoComplete="email"
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="you@example.com (optional if phone given)"
+                        placeholder="you@example.com"
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
@@ -724,7 +727,7 @@ export function AccountModal({
                   {regRole === 'agent' && (
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        Assigned Delivery Zone
+                        {f.regZoneLabel}
                       </label>
                       <select
                         value={regRegion}
@@ -743,13 +746,13 @@ export function AccountModal({
                   {regRole === 'seller' && (
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        Store / Pickup Address
+                        {f.regPickupLabel}
                       </label>
                       <input
                         type="text"
                         value={regPickupAddress}
                         onChange={(e) => setRegPickupAddress(e.target.value)}
-                        placeholder="e.g. Bole, Edna Mall Area, Building 2F Shop #12"
+                        placeholder="Bole, Edna Mall Area, Building 2F Shop #12"
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
@@ -758,7 +761,7 @@ export function AccountModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                        Password (min 6 chars) *
+                        {f.regPasswordLabel}
                       </label>
                       <div className="relative">
                         <input
@@ -766,7 +769,7 @@ export function AccountModal({
                           autoComplete="new-password"
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
-                          placeholder="Create password"
+                          placeholder="••••••••"
                           className="w-full pl-3.5 pr-10 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                         />
                         <button
@@ -1169,7 +1172,7 @@ export function AccountModal({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Full Name
+                  {f.profFullNameLabel}
                 </label>
                 <input
                   value={profName}
@@ -1180,7 +1183,7 @@ export function AccountModal({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Mobile Number (09... or 07...)
+                  {f.profMobileLabel}
                 </label>
                 <input
                   type="tel"
@@ -1193,7 +1196,7 @@ export function AccountModal({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Email Address
+                  {f.profEmailLabel}
                 </label>
                 <input
                   type="email"
@@ -1207,7 +1210,7 @@ export function AccountModal({
               {user.role === 'agent' && (
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                    Delivery Zone
+                    {f.profZoneLabel}
                   </label>
                   <select
                     value={profRegion}
@@ -1226,13 +1229,13 @@ export function AccountModal({
               {(user.role === 'seller' || user.role === 'admin') && (
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                    Store / Fleet Pickup Address
+                    {f.profPickupLabel}
                   </label>
                   <input
                     type="text"
                     value={profPickupAddress}
                     onChange={(e) => setProfPickupAddress(e.target.value)}
-                    placeholder="e.g. Kirkos, Africa Ave, Tech Plaza 2F Shop #14"
+                    placeholder="Kirkos, Africa Ave, Tech Plaza 2F Shop #14"
                     className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -1240,20 +1243,20 @@ export function AccountModal({
 
               <div className="pt-3 border-t border-neutral-200 space-y-3">
                 <div className="text-xs font-semibold text-neutral-700">
-                  Change Password (Optional)
+                  {f.changePasswordHeader}
                 </div>
                 <input
                   type="password"
                   value={curPassword}
                   onChange={(e) => setCurPassword(e.target.value)}
-                  placeholder="Current password"
+                  placeholder={f.curPasswordPlaceholder}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="New password (min 6 characters)"
+                  placeholder={f.newPasswordPlaceholder}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>

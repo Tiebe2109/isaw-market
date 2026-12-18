@@ -3,6 +3,7 @@ import { MapPin, Check, Plus, X, Truck } from 'lucide-react';
 import type { Address, User } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { useFormTranslations } from '../lib/formTranslations';
 
 interface DestinationPromptModalProps {
   open: boolean;
@@ -47,6 +48,8 @@ export function DestinationPromptModal({
   onToast,
 }: DestinationPromptModalProps) {
   const { t } = useI18n();
+  const ft = useFormTranslations();
+  const f = ft.forms;
   const [mode, setMode] = useState<'select' | 'create'>('create');
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -328,7 +331,7 @@ export function DestinationPromptModal({
               {/* Zone Selector */}
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Delivery Region *
+                  {f.deliveryRegionLabel}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -340,7 +343,7 @@ export function DestinationPromptModal({
                         : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
                     }`}
                   >
-                    Inside Addis Ababa
+                    {f.insideAddisBtn}
                   </button>
                   <button
                     type="button"
@@ -351,7 +354,7 @@ export function DestinationPromptModal({
                         : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
                     }`}
                   >
-                    Regional City (Ethiopia)
+                    {f.regionalCityBtn}
                   </button>
                 </div>
               </div>
@@ -360,7 +363,7 @@ export function DestinationPromptModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                    {zone === 'addis_ababa' ? 'Addis Ababa Subcity *' : 'Destination City *'}
+                    {zone === 'addis_ababa' ? f.addisSubcityLabel : f.destCityLabel}
                   </label>
                   {zone === 'addis_ababa' ? (
                     <select
@@ -370,7 +373,7 @@ export function DestinationPromptModal({
                     >
                       {ADDIS_SUBCITIES.map((s) => (
                         <option key={s.name} value={s.name}>
-                          {s.name} ({formatETB(s.fee)} fleet rate)
+                          {s.name} ({formatETB(s.fee)})
                         </option>
                       ))}
                     </select>
@@ -382,7 +385,7 @@ export function DestinationPromptModal({
                     >
                       {REGIONAL_CITIES.map((c) => (
                         <option key={c.name} value={c.name}>
-                          {c.name} ({formatETB(c.fee)} regional rate)
+                          {c.name} ({formatETB(c.fee)})
                         </option>
                       ))}
                     </select>
@@ -391,17 +394,17 @@ export function DestinationPromptModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                    Address Label
+                    {f.addressLabelField}
                   </label>
                   <select
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     className="w-full px-3 py-2.5 text-sm rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                   >
-                    <option value="Home">Home</option>
-                    <option value="Office">Office</option>
-                    <option value="Warehouse">Warehouse</option>
-                    <option value="Other">Other</option>
+                    <option value="Home">{f.addrLabelHome}</option>
+                    <option value="Office">{f.addrLabelOffice}</option>
+                    <option value="Warehouse">{f.addrLabelWarehouse}</option>
+                    <option value="Other">{f.addrLabelOther}</option>
                   </select>
                 </div>
               </div>
@@ -411,7 +414,6 @@ export function DestinationPromptModal({
                 <span className="inline-flex items-center gap-2 text-neutral-600">
                   <Truck className="w-4 h-4 text-[#C2410C]" />
                   <span>
-                    Standard Fleet Fee to{' '}
                     <strong className="text-neutral-900">
                       {zone === 'addis_ababa' ? `${subcity}, Addis Ababa` : regionalCity}
                     </strong>
@@ -426,19 +428,19 @@ export function DestinationPromptModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                    Recipient Name *
+                    {f.recipientNameLabel}
                   </label>
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Full name for handoff"
+                    placeholder={f.recipientNameLabel}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                    Mobile Phone (SMS &amp; Courier) *
+                    {f.recipientPhoneLabel}
                   </label>
                   <input
                     type="tel"
@@ -453,26 +455,26 @@ export function DestinationPromptModal({
               {/* Street & Landmark */}
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Street / Building / Kebele *
+                  {f.streetBldgLabel}
                 </label>
                 <input
                   type="text"
                   value={street}
                   onChange={(e) => setStreet(e.target.value)}
-                  placeholder="e.g. Bole Medhanialem, House #24 or Floor 3 Apt 3B"
+                  placeholder="Bole Medhanialem, House #24"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
-                  Nearby Landmark (Optional)
+                  {f.landmarkLabel}
                 </label>
                 <input
                   type="text"
                   value={landmark}
                   onChange={(e) => setLandmark(e.target.value)}
-                  placeholder="e.g. Behind Edna Mall or near NOC station"
+                  placeholder={f.landmarkLabel}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -490,7 +492,7 @@ export function DestinationPromptModal({
                   disabled={busy}
                   className="px-6 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {busy ? 'Saving...' : t('dest.saveBtn')}
+                  {busy ? ft.saving : t('dest.saveBtn')}
                 </button>
               </div>
             </form>

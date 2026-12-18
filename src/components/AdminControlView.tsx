@@ -1407,16 +1407,6 @@ export function AdminControlView({
         />
       )}
 
-      {/* TAB 12: DELALAW BROKER LEADS & PHONES */}
-      {tab === 'delalaw' && (
-        <AdminDelalawTab
-          data={delalawData}
-          loading={loading}
-          onRefresh={loadAll}
-          onToast={onToast}
-        />
-      )}
-
       {/* Reassign Modal */}
       {reassignItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45">

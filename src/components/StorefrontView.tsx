@@ -41,6 +41,7 @@ import {
   extractTikTokVideoId,
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { useFormTranslations } from '../lib/formTranslations';
 
 type StoreTab = 'products' | 'suppliers' | 'rfqs' | 'workspace';
 
@@ -103,6 +104,8 @@ export function StorefrontView({
   onAskAssistant,
 }: StorefrontViewProps) {
   const { lang, t, translateCategory, getProductName, getProductDescription } = useI18n();
+  const ft = useFormTranslations();
+  const f = ft.forms;
   const categories = useMemo(() => {
     const set = new Set(BASE_CATEGORIES);
     for (const p of products) {
@@ -2181,10 +2184,10 @@ export function StorefrontView({
             <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-lg font-bold text-neutral-900">
-                  Post Wholesale Buying Request (RFQ)
+                  {f.rfqModalTitle}
                 </h3>
                 <p className="text-xs text-neutral-500">
-                  Verified iSaw market suppliers receive instant alerts to bid on your order.
+                  {f.rfqModalSub}
                 </p>
               </div>
               <button
@@ -2204,13 +2207,13 @@ export function StorefrontView({
               )}
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Product / Sourcing Title
+                  {f.rfqTitleLabel}
                 </label>
                 <input
                   required
                   value={rfqTitle}
                   onChange={(e) => setRfqTitle(e.target.value)}
-                  placeholder="e.g. 25x Studio Headphones for Addis Office"
+                  placeholder={f.rfqTitlePlaceholder}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2218,7 +2221,7 @@ export function StorefrontView({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Category
+                    {f.rfqCategoryLabel}
                   </label>
                   <select
                     value={rfqCategory}
@@ -2234,7 +2237,7 @@ export function StorefrontView({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Quantity
+                    {f.rfqQtyLabel}
                   </label>
                   <input
                     type="number"
@@ -2246,7 +2249,9 @@ export function StorefrontView({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">Unit</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    {f.rfqUnitLabel}
+                  </label>
                   <select
                     value={rfqUnit}
                     onChange={(e) => setRfqUnit(e.target.value)}
@@ -2264,20 +2269,20 @@ export function StorefrontView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Target Price / {rfqUnit} (ETB, optional)
+                    {f.rfqTargetPriceLabel} ({rfqUnit})
                   </label>
                   <input
                     type="number"
                     min={1}
                     value={rfqTargetPrice}
                     onChange={(e) => setRfqTargetPrice(e.target.value)}
-                    placeholder="e.g. 4200"
+                    placeholder="4200"
                     className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Destination City
+                    {f.rfqDestCityLabel}
                   </label>
                   <input
                     required
@@ -2291,14 +2296,14 @@ export function StorefrontView({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Specifications &amp; Delivery Requirements
+                  {f.rfqSpecsLabel}
                 </label>
                 <textarea
                   required
                   rows={3}
                   value={rfqDetails}
                   onChange={(e) => setRfqDetails(e.target.value)}
-                  placeholder="Describe specs, warranty expectations, packaging, or required delivery timeline..."
+                  placeholder={f.rfqSpecsPlaceholder}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2316,14 +2321,14 @@ export function StorefrontView({
                   onClick={() => setRfqModalOpen(false)}
                   className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
                 >
-                  Cancel
+                  {ft.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={rfqSubmitting}
                   className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                 >
-                  {rfqSubmitting ? 'Publishing...' : 'Publish Buying Request'}
+                  {rfqSubmitting ? f.rfqPublishing : f.rfqPublishBtn}
                 </button>
               </div>
             </div>
@@ -2341,10 +2346,10 @@ export function StorefrontView({
             <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-lg font-bold text-neutral-900">
-                  Contact {contactTarget.supplierName}
+                  {f.contactTitlePrefix} {contactTarget.supplierName}
                 </h3>
                 <p className="text-xs text-neutral-500">
-                  Direct wholesale messaging via iSaw market
+                  {f.contactSub}
                 </p>
               </div>
               <button
@@ -2363,7 +2368,9 @@ export function StorefrontView({
                 </div>
               )}
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1">Subject</label>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  {f.contactSubjectLabel}
+                </label>
                 <input
                   required
                   value={contactSubject}
@@ -2373,14 +2380,14 @@ export function StorefrontView({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Message to Supplier
+                  {f.contactMsgLabel}
                 </label>
                 <textarea
                   required
                   rows={4}
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
-                  placeholder="Ask about bulk pricing, stock availability, lead time, or custom packaging..."
+                  placeholder={f.contactMsgPlaceholder}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2396,14 +2403,14 @@ export function StorefrontView({
                   onClick={() => setContactTarget(null)}
                   className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
                 >
-                  Cancel
+                  {ft.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={contactSending}
                   className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                 >
-                  {contactSending ? 'Sending...' : 'Send Inquiry'}
+                  {contactSending ? f.contactSending : f.contactSendBtn}
                 </button>
               </div>
             </div>
@@ -2423,9 +2430,9 @@ export function StorefrontView({
                 <ShieldAlert className="w-5 h-5 text-red-600" />
                 <div>
                   <h3 className="font-display text-base font-bold text-neutral-900">
-                    Report Off-Platform Deal
+                    {f.reportTitle}
                   </h3>
-                  <p className="text-xs text-neutral-500">Account: {reportTarget.label}</p>
+                  <p className="text-xs text-neutral-500">{reportTarget.label}</p>
                 </div>
               </div>
               <button
@@ -2450,7 +2457,7 @@ export function StorefrontView({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Violation Reason
+                  {f.reportReasonLabel}
                 </label>
                 <select
                   value={reportReason}
@@ -2474,13 +2481,13 @@ export function StorefrontView({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Additional Context (optional)
+                  {f.reportNotesLabel}
                 </label>
                 <textarea
                   rows={3}
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}
-                  placeholder="Briefly describe what happened..."
+                  placeholder={f.reportNotesPlaceholder}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2491,14 +2498,14 @@ export function StorefrontView({
                   onClick={() => setReportTarget(null)}
                   className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
                 >
-                  Cancel
+                  {ft.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={reportSubmitting}
                   className="px-5 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer disabled:opacity-50"
                 >
-                  {reportSubmitting ? 'Submitting...' : 'Submit Report'}
+                  {reportSubmitting ? ft.submitting : f.reportSubmitBtn}
                 </button>
               </div>
             </div>

@@ -10,7 +10,6 @@ import { AdminControlView } from './components/AdminControlView';
 import { ServicesView } from './components/ServicesView';
 import { MisaFoodsView } from './components/MisaFoodsView';
 import { DelalawView } from './components/DelalawView';
-import { DelalawView } from './components/DelalawView';
 import { AssistantDrawer } from './components/AssistantDrawer';
 import { DestinationPromptModal } from './components/DestinationPromptModal';
 import { Footer } from './components/Footer';
@@ -343,10 +342,6 @@ export default function App() {
             onOpenAccount={() => setAccountOpen(true)}
             onToast={showToast}
           />
-        )}
-
-        {view === 'delalaw' && (
-          <DelalawView user={user} syncTick={syncTick} onToast={showToast} />
         )}
 
         {view === 'delalaw' && (

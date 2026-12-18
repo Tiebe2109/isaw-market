@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { User } from '../types';
 import { apiFetch } from '../lib/api';
+import { useFormTranslations } from '../lib/formTranslations';
 
 const SERVICE_TELEGRAM_URL = 'https://t.me/+5ac4KFKKo_xlZDI8';
 const SERVICE_PHONE_DISPLAY = '0949497301';
@@ -90,69 +91,70 @@ interface ServicesViewProps {
 
 const CATEGORY_TABS: ServiceCategoryId[] = [
   'All',
+  'Licensing & IDs',
   'Web & Maintenance',
   'Online Applications',
-  'Licensing & IDs',
   'Certificates & Documents',
 ];
 
 const SERVICES_CATALOG: ServiceItem[] = [
   {
-    id: 'website-development',
+    id: 'licensing-registration-passport',
     orderNum: '01',
-    category: 'Web & Maintenance',
-    title: 'Website Development (Basic, Portfolio & Premium)',
+    category: 'Licensing & IDs',
+    title: 'Business Licensing, Registration & Passport Services',
+    amharicSubtitle: 'ንግድ ፈቃድ ማውጣት · ምዝገባ · ፓስፖርት እና ተዛማጅ አገልግሎቶች',
     summary:
-      'Personal portfolios, business websites (Basic), and full dynamic platforms with booking, ordering, or admin dashboards (Premium).',
+      'Guidance and online filing/registration support for business licenses (ንግድ ፈቃድ), registrations (ምዝገባ), passports (ፓስፖርት), and related official services.',
     aboutText:
-      'Builds responsive websites tailored to client goals, including domain/hosting guidance and launch setup.',
+      'Helps organize required details, complete online portal applications, and follow submission steps accurately.',
     deliveryNote: 'Online or In-Person',
     requiredFromCustomer: [
-      'Business or personal name and target audience',
-      'Desired pages/features (Portfolio vs. Basic vs. Premium)',
-      'Brand logo, preferred colors, and photos',
-      'Text content or rough notes, plus reference links',
+      'Valid ID (Kebele / Fayda ID) and personal/business details',
+      'Proposed trade name, activity category, capital & location details (for ንግድ ፈቃድ / ምዝገባ)',
+      'Birth/personal info and photo/document scans (for ፓስፖርት)',
+      'Active phone/email for OTPs or confirmations',
     ],
     recommendedSending: [
       'Upload Digital Files (PDF/JPG/PNG/DOCX)',
       'Share via Telegram / WhatsApp / Email',
-      'Enter Text Details Only',
     ],
     recommendedReceiving: [
-      'Live Website Link / Preview',
-      'Digital Files (PDF/ZIP/Images)',
+      'Application / Submission Confirmation & Reference Info',
       'Status Update via Phone / Telegram / WhatsApp',
+      'Digital Files (PDF/ZIP/Images)',
     ],
     defaultSending: 'Upload Digital Files (PDF/JPG/PNG/DOCX)',
-    defaultReceiving: 'Live Website Link / Preview',
-    icon: Globe,
+    defaultReceiving: 'Application / Submission Confirmation & Reference Info',
+    icon: Building2,
     keywords: [
-      'website',
-      'portfolio',
-      'basic',
-      'premium',
-      'ecommerce',
-      'booking',
-      'admin dashboard',
-      'domain',
-      'hosting',
+      'business license',
+      'registration',
+      'passport',
+      'fayda',
+      'kebele',
+      'tin',
+      'ንግድ ፈቃድ',
+      'ምዝገባ',
+      'ፓስፖርት',
     ],
   },
   {
     id: 'maintenance-support',
     orderNum: '02',
     category: 'Web & Maintenance',
-    title: 'Maintenance (Web, Digital & Device Support)',
+    title: 'Mobile & PC Maintenance (Hardware & Software)',
+    amharicSubtitle: 'የሞባይል እና ኮምፒውተር ጥገና (ሃርድዌር እና ሶፍትዌር)',
     summary:
-      'Ongoing website updates, content/bug fixes, backups, and device support — remotely or with direct on-site technician visit to your location.',
+      'Hardware & software diagnostics, screen/battery/charging & OS/driver repair for mobile phones and PCs, plus website fixes — remotely or on-site.',
     aboutText:
-      'Keeps websites updated, secure, and running smoothly, or resolves software, PC, and device issues. When in-person hands-on maintenance is needed, we can travel directly to your home, shop, or office.',
+      'Fixes mobile phones and desktop/laptop PCs (both hardware repairs and software troubleshooting, OS reinstall, virus removal, and data backup) as well as ongoing website updates. When hands-on maintenance is needed, our technician can visit your home, shop, or office.',
     deliveryNote: 'Remote or On-Site Visit (We Come to You)',
     supportsOnsiteVisit: true,
     requiredFromCustomer: [
-      'Website URL or device/system details',
-      'Clear description of the issue or update needed',
-      'Relevant login/access credentials (shared securely) or physical location if on-site',
+      'Phone/PC model or website URL and issue description (Hardware or Software)',
+      'Whether you prefer remote support or an on-site/in-person technician visit',
+      'Relevant access details (shared securely) or physical location if on-site',
       'Backup or file copies if available',
     ],
     recommendedSending: [
@@ -169,14 +171,20 @@ const SERVICES_CATALOG: ServiceItem[] = [
     defaultReceiving: 'Status Update via Phone / Telegram / WhatsApp',
     icon: Wrench,
     keywords: [
+      'mobile',
+      'phone',
+      'pc',
+      'computer',
+      'laptop',
+      'hardware',
+      'software',
+      'hw',
+      'sw',
       'maintenance',
+      'repair',
       'bug fix',
       'backup',
       'website update',
-      'software',
-      'device support',
-      'pc',
-      'phone',
       'in person',
       'on-site',
     ],
@@ -223,44 +231,44 @@ const SERVICES_CATALOG: ServiceItem[] = [
     ],
   },
   {
-    id: 'licensing-registration-passport',
+    id: 'website-development',
     orderNum: '04',
-    category: 'Licensing & IDs',
-    title: 'Business Licensing, Registration & Passport Services',
-    amharicSubtitle: 'ንግድ ፈቃድ ማውጣት · ምዝገባ · ፓስፖርት እና ተዛማጅ አገልግሎቶች',
+    category: 'Web & Maintenance',
+    title: 'Website Development (Basic, Portfolio & Premium)',
     summary:
-      'Guidance and online filing/registration support for business licenses (ንግድ ፈቃድ), registrations (ምዝገባ), passports (ፓስፖርት), and related official services.',
+      'Personal portfolios, business websites (Basic), and full dynamic platforms with booking, ordering, or admin dashboards (Premium).',
     aboutText:
-      'Helps organize required details, complete online portal applications, and follow submission steps accurately.',
+      'Builds responsive websites tailored to client goals, including domain/hosting guidance and launch setup.',
     deliveryNote: 'Online or In-Person',
     requiredFromCustomer: [
-      'Valid ID (Kebele / Fayda ID) and personal/business details',
-      'Proposed trade name, activity category, capital & location details (for ንግድ ፈቃድ / ምዝገባ)',
-      'Birth/personal info and photo/document scans (for ፓስፖርት)',
-      'Active phone/email for OTPs or confirmations',
+      'Business or personal name and target audience',
+      'Desired pages/features (Portfolio vs. Basic vs. Premium)',
+      'Brand logo, preferred colors, and photos',
+      'Text content or rough notes, plus reference links',
     ],
     recommendedSending: [
       'Upload Digital Files (PDF/JPG/PNG/DOCX)',
       'Share via Telegram / WhatsApp / Email',
+      'Enter Text Details Only',
     ],
     recommendedReceiving: [
-      'Application / Submission Confirmation & Reference Info',
-      'Status Update via Phone / Telegram / WhatsApp',
+      'Live Website Link / Preview',
       'Digital Files (PDF/ZIP/Images)',
+      'Status Update via Phone / Telegram / WhatsApp',
     ],
     defaultSending: 'Upload Digital Files (PDF/JPG/PNG/DOCX)',
-    defaultReceiving: 'Application / Submission Confirmation & Reference Info',
-    icon: Building2,
+    defaultReceiving: 'Live Website Link / Preview',
+    icon: Globe,
     keywords: [
-      'business license',
-      'registration',
-      'passport',
-      'fayda',
-      'kebele',
-      'tin',
-      'ንግድ ፈቃድ',
-      'ምዝገባ',
-      'ፓስፖርት',
+      'website',
+      'portfolio',
+      'basic',
+      'premium',
+      'ecommerce',
+      'booking',
+      'admin dashboard',
+      'domain',
+      'hosting',
     ],
   },
   {
@@ -308,8 +316,31 @@ const SERVICES_CATALOG: ServiceItem[] = [
 ];
 
 export function ServicesView({ user, onToast }: ServicesViewProps) {
+  const ft = useFormTranslations();
+  const s = ft.services;
   const [activeCategory, setActiveCategory] = useState<ServiceCategoryId>('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const categoryLabelMap: Record<ServiceCategoryId, string> = {
+    All: s.catAll,
+    'Web & Maintenance': s.catWeb,
+    'Online Applications': s.catApps,
+    'Licensing & IDs': s.catLicensing,
+    'Certificates & Documents': s.catCertificates,
+  };
+
+  const sendingLabelMap: Record<SendingMethod, string> = {
+    'Upload Digital Files (PDF/JPG/PNG/DOCX)': s.sendOptUpload,
+    'Share via Telegram / WhatsApp / Email': s.sendOptChat,
+    'Enter Text Details Only': s.sendOptText,
+  };
+
+  const receivingLabelMap: Record<ReceivingMethod, string> = {
+    'Live Website Link / Preview': s.recvOptLiveLink,
+    'Digital Files (PDF/ZIP/Images)': s.recvOptFiles,
+    'Application / Submission Confirmation & Reference Info': s.recvOptConfirm,
+    'Status Update via Phone / Telegram / WhatsApp': s.recvOptStatus,
+  };
 
   // Popup modals: About Service detail popup vs Request Service modal
   const [aboutModalService, setAboutModalService] = useState<ServiceItem | null>(null);
@@ -488,20 +519,16 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-2 max-w-3xl">
               <div className="text-xs font-medium text-slate-500 flex items-center gap-2">
-                <span>ISAW Market Digital Hub</span>
-                <span aria-hidden="true">·</span>
-                <span>Online, In-Person &amp; On-Site Technician Visits</span>
+                <span>{s.eyebrow}</span>
               </div>
               <h1
                 className="font-display text-2xl sm:text-3xl font-bold text-[#1E293B] tracking-tight leading-tight"
                 style={{ textWrap: 'balance' }}
               >
-                ISAW Market Services — Digital, Maintenance &amp; Online Applications
+                {s.heroTitle}
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-                Click <strong>About Service</strong> on any card to view full details and required
-                customer files, or click <strong>Request Service</strong> to upload documents or book
-                an on-site visit.
+                {s.heroSubtitle}
               </p>
             </div>
 
@@ -523,7 +550,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                 className="inline-flex items-center gap-1.5 font-semibold text-[#F2542D] hover:underline whitespace-nowrap"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Telegram (For More Detail)</span>
+                <span>{ft.telegram}</span>
               </a>
             </div>
           </div>
@@ -536,8 +563,8 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search services (e.g. website, maintenance, DV, passport, ንግድ ፈቃድ, የትምህርት ማስረጃ)..."
-                aria-label="Search ISAW Market services"
+                placeholder={s.searchPlaceholder}
+                aria-label={s.searchPlaceholder}
                 className="w-full pl-10 pr-9 py-2.5 min-h-[42px] text-sm rounded-lg border border-slate-200 bg-[#F8FAFC] text-[#1E293B] placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#F2542D] transition-colors"
               />
               {searchQuery && (
@@ -572,7 +599,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         : 'text-slate-600 hover:text-[#1E293B]'
                     }`}
                   >
-                    {cat}
+                    {categoryLabelMap[cat]}
                   </button>
                 );
               })}
@@ -614,10 +641,10 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
           <section className="bg-white border border-slate-200 rounded-xl py-16 px-4 text-center space-y-3">
             <Search className="w-9 h-9 text-slate-300 mx-auto" />
             <h2 className="font-display text-lg font-bold text-[#1E293B]">
-              No matching services found
+              {s.noResultsTitle}
             </h2>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
-              Clear your search or choose All categories to view all 5 core ISAW Market services.
+              {s.noResultsSub}
             </p>
             {hasFilters && (
               <button
@@ -629,7 +656,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F2542D] hover:bg-[#D94420] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reset Filters
+                {s.resetFiltersBtn}
               </button>
             )}
           </section>
@@ -656,7 +683,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                           {service.orderNum}
                         </span>
                         <span aria-hidden="true"> · </span>
-                        <span>{service.category}</span>
+                        <span>{categoryLabelMap[service.category]}</span>
                       </div>
                     </div>
 
@@ -692,8 +719,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         </span>
                       </div>
                       <div className="truncate">
-                        <span className="text-slate-400">Receive:</span>{' '}
-                        <span className="text-slate-700">{service.defaultReceiving}</span>
+                        <span className="text-slate-700">{receivingLabelMap[service.defaultReceiving]}</span>
                       </div>
                     </div>
                   </div>
@@ -706,7 +732,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border border-slate-200 bg-white hover:border-[#1E293B] text-[#1E293B] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <Info className="w-3.5 h-3.5 shrink-0" />
-                      <span>About Service</span>
+                      <span>{s.aboutServiceBtn}</span>
                     </button>
 
                     <button
@@ -714,7 +740,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       onClick={() => openRequestModal(service)}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-[#F2542D] hover:bg-[#D94420] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      <span>Request Service</span>
+                      <span>{s.requestServiceBtn}</span>
                       <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   </div>
@@ -867,14 +893,14 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                   onClick={() => setAboutModalService(null)}
                   className="px-4 py-2 min-h-[40px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-slate-400 cursor-pointer"
                 >
-                  Close
+                  {s.closeBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => openRequestModal(aboutModalService)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-lg bg-[#F2542D] hover:bg-[#D94420] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <span>Request Service</span>
+                  <span>{s.requestServiceBtn}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -903,13 +929,13 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     {selectedService.orderNum}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{selectedService.category}</span>
+                  <span>{categoryLabelMap[selectedService.category]}</span>
                 </div>
                 <h2
                   id="request-service-modal-title"
                   className="font-display text-lg font-bold text-[#1E293B] mt-0.5 leading-snug"
                 >
-                  Request Service
+                  {s.modalTitle}
                 </h2>
               </div>
 
@@ -979,35 +1005,22 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                   <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
                     <div className="flex items-center gap-2 text-emerald-900 font-semibold text-sm">
                       <CheckCircle2 className="w-5 h-5 text-[#059669] shrink-0" />
-                      <span>Service Request Submitted</span>
+                      <span>{s.submittedTitle}</span>
                     </div>
                     <p className="text-xs text-emerald-800 leading-relaxed">
-                      Reference Code:{' '}
-                      <strong className="font-mono">{submittedConfirmation.reference_code}</strong>.
-                      We received your request via{' '}
-                      <strong>{submittedConfirmation.sending_method}</strong> and will deliver via{' '}
+                      <strong className="font-mono">{submittedConfirmation.reference_code}</strong> ·{' '}
+                      <strong>{submittedConfirmation.sending_method}</strong> →{' '}
                       <strong>{submittedConfirmation.receiving_method}</strong>.
                     </p>
                     {submittedConfirmation.attached_files &&
                       submittedConfirmation.attached_files.length > 0 && (
                         <p className="text-[11px] text-emerald-800">
-                          Attached files: {submittedConfirmation.attached_files.join(', ')}
+                          {submittedConfirmation.attached_files.join(', ')}
                         </p>
                       )}
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-600">
-                      For more details or to send files directly, reach us on Telegram or
-                      WhatsApp/Phone{' '}
-                      <a
-                        href={`tel:${SERVICE_PHONE_DISPLAY}`}
-                        className="font-mono font-semibold text-[#1E293B] hover:text-[#F2542D]"
-                      >
-                        {SERVICE_PHONE_DISPLAY}
-                      </a>
-                      .
-                    </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <a
                         href={SERVICE_TELEGRAM_URL}
@@ -1016,7 +1029,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-lg bg-[#1E293B] hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap"
                       >
                         <Send className="w-3.5 h-3.5 shrink-0" />
-                        <span>Telegram (More Detail)</span>
+                        <span>{ft.telegram}</span>
                       </a>
                       <a
                         href={`https://wa.me/${SERVICE_PHONE_E164}?text=${encodeURIComponent(
@@ -1037,7 +1050,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     onClick={closeRequestModal}
                     className="w-full py-2.5 px-4 min-h-[42px] rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-400 cursor-pointer"
                   >
-                    Back to Services
+                    {s.backToServicesBtn}
                   </button>
                 </div>
               ) : (
@@ -1054,7 +1067,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         htmlFor="srv-full-name"
                         className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                       >
-                        Full Name *
+                        {s.fullNameLabel}
                       </label>
                       <input
                         id="srv-full-name"
@@ -1062,7 +1075,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Abebe Kebede"
+                        placeholder={s.fullNamePlaceholder}
                         className="w-full px-3.5 py-2.5 min-h-[42px] text-sm rounded-lg border border-slate-200 bg-white text-[#1E293B] focus:outline-none focus:border-[#F2542D]"
                       />
                     </div>
@@ -1072,7 +1085,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         htmlFor="srv-phone"
                         className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                       >
-                        Phone Number (+251...) *
+                        {s.phoneLabel}
                       </label>
                       <input
                         id="srv-phone"
@@ -1089,7 +1102,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                   {/* Preferred Mode */}
                   <div>
                     <span className="block text-xs font-semibold text-[#1E293B] mb-1.5">
-                      Preferred Mode *
+                      {s.preferredModeLabel}
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(
@@ -1097,9 +1110,11 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       ).map((modeOption) => {
                         const checked = preferredMode === modeOption;
                         const labelText =
-                          modeOption === 'In-Person Visit' && selectedService.supportsOnsiteVisit
-                            ? 'In-Person / On-Site Visit (We can come to you)'
-                            : modeOption;
+                          modeOption === 'Online via Telegram/WhatsApp'
+                            ? s.modeOnline
+                            : selectedService.supportsOnsiteVisit
+                            ? s.modeOnsite
+                            : s.modeInPerson;
                         return (
                           <label
                             key={modeOption}
@@ -1134,15 +1149,15 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                       >
                         {selectedService.supportsOnsiteVisit
-                          ? 'Your Location / Address (So we can come to you)'
-                          : 'Preferred Meeting / Visit Location'}
+                          ? s.visitLocationOnsiteLabel
+                          : s.visitLocationLabel}
                       </label>
                       <input
                         id="srv-visit-location"
                         type="text"
                         value={visitLocation}
                         onChange={(e) => setVisitLocation(e.target.value)}
-                        placeholder="e.g. Bole Medhanialem, office/shop name or landmark"
+                        placeholder={s.visitLocationPlaceholder}
                         className="w-full px-3.5 py-2.5 min-h-[42px] text-sm rounded-lg border border-slate-200 bg-white text-[#1E293B] focus:outline-none focus:border-[#F2542D]"
                       />
                     </div>
@@ -1155,7 +1170,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         htmlFor="srv-sending-method"
                         className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                       >
-                        How You Send Files / Details *
+                        {s.sendingMethodLabel}
                       </label>
                       <select
                         id="srv-sending-method"
@@ -1165,7 +1180,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       >
                         {SENDING_METHODS.map((m) => (
                           <option key={m} value={m}>
-                            {m}
+                            {sendingLabelMap[m]}
                           </option>
                         ))}
                       </select>
@@ -1176,7 +1191,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         htmlFor="srv-receiving-method"
                         className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                       >
-                        How You Receive Output *
+                        {s.receivingMethodLabel}
                       </label>
                       <select
                         id="srv-receiving-method"
@@ -1186,7 +1201,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       >
                         {RECEIVING_METHODS.map((m) => (
                           <option key={m} value={m}>
-                            {m}
+                            {receivingLabelMap[m]}
                           </option>
                         ))}
                       </select>
@@ -1198,11 +1213,11 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     <div className="p-3.5 rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#1E293B]">
-                          Attach Documents (PDF, JPG, PNG, DOCX · max 5 files)
+                          {s.attachDocsLabel}
                         </span>
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E293B] hover:bg-[#F2542D] text-white text-xs font-semibold cursor-pointer transition-colors">
                           <Upload className="w-3.5 h-3.5" />
-                          <span>Choose Files</span>
+                          <span>{s.chooseFilesBtn}</span>
                           <input
                             type="file"
                             multiple
@@ -1237,7 +1252,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         </ul>
                       ) : (
                         <p className="text-[11px] text-slate-500">
-                          Optional now — or send files right after via Telegram / WhatsApp.
+                          {s.attachHint}
                         </p>
                       )}
                     </div>
@@ -1249,14 +1264,14 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       htmlFor="srv-details"
                       className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                     >
-                      Short Details
+                      {s.shortDetailsLabel}
                     </label>
                     <textarea
                       id="srv-details"
                       rows={3}
                       value={details}
                       onChange={(e) => setDetails(e.target.value)}
-                      placeholder="Describe your request, issue, target deadline, or required details..."
+                      placeholder={s.shortDetailsPlaceholder}
                       className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-white text-[#1E293B] focus:outline-none focus:border-[#F2542D] resize-none"
                     />
                   </div>
@@ -1267,13 +1282,13 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       disabled={submitting}
                       className="w-full py-2.5 px-4 min-h-[44px] rounded-lg bg-[#F2542D] hover:bg-[#D94420] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      {submitting ? 'Submitting Request...' : 'Submit Request'}
+                      {submitting ? s.submittingRequest : s.submitRequestBtn}
                     </button>
 
                     <div className="relative flex items-center py-1">
                       <div className="flex-grow border-t border-slate-200" />
                       <span className="shrink mx-3 text-[11px] text-slate-400">
-                        or instant direct chat
+                        {s.orDirectChat}
                       </span>
                       <div className="flex-grow border-t border-slate-200" />
                     </div>
@@ -1286,7 +1301,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-lg border border-slate-200 bg-white hover:border-[#F2542D] hover:text-[#F2542D] text-[#1E293B] text-xs font-semibold transition-colors whitespace-nowrap"
                       >
                         <Send className="w-3.5 h-3.5 shrink-0" />
-                        <span>Telegram</span>
+                        <span>{ft.telegram}</span>
                       </a>
                       <a
                         href={`https://wa.me/${SERVICE_PHONE_E164}?text=${encodeURIComponent(
@@ -1302,7 +1317,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     </div>
 
                     <div className="text-center text-[11px] text-slate-500">
-                      Call directly:{' '}
+                      {s.callDirectly}{' '}
                       <a
                         href={`tel:${SERVICE_PHONE_DISPLAY}`}
                         className="font-mono font-semibold text-[#1E293B] hover:text-[#F2542D]"

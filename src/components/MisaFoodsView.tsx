@@ -24,6 +24,7 @@ import type {
   User,
 } from '../types';
 import { apiFetch } from '../lib/api';
+import { useFormTranslations } from '../lib/formTranslations';
 import mesobImg from '../assets/images/misa_shared_mesob_1797562046971.jpg';
 import shiroImg from '../assets/images/misa_shiro_claypot_1797562047261.jpg';
 import beyaynetuImg from '../assets/images/misa_beyaynetu_plate_1797562049706.jpg';
@@ -205,6 +206,8 @@ export function MisaFoodsView({
   onOpenAccount,
   onToast,
 }: MisaFoodsViewProps) {
+  const ft = useFormTranslations();
+  const m = ft.misa;
   const [foods, setFoods] = useState<MisaFoodItem[]>([]);
   const [teams, setTeams] = useState<MisaTeam[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
@@ -566,33 +569,31 @@ export function MisaFoodsView({
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
           <div className="lg:col-span-7 p-6 sm:p-9 space-y-4">
             <div className="text-xs font-semibold text-[#C2410C] uppercase tracking-wider">
-              iSaw Foods · Team Lunch &amp; iSaw Wallet Card
+              {m.eyebrow}
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0F172A] tracking-tight leading-[1.12]">
-              ምሳ በ 150 (Foods)
+              {m.heroTitle}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-              Build a 5-member lunch team (recommended within ~100m at the same building, road, or office).
-              Each member can choose a <strong className="text-[#0F172A]">different 150 ETB food</strong> in <strong className="text-[#0F172A]">1 shared Mesob</strong> or <strong className="text-[#0F172A]">5 separate plates</strong>.
-              Pay once upfront or rotate turns with <strong className="text-[#0F172A]">Equb</strong> using your live green-to-red <strong className="text-[#0F172A]">iSaw Wallet Card</strong> — and earn 1 free meal for your team creator every 5 days.
+              {m.heroSubtitle}
             </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
               <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
-                <div className="text-[11px] font-medium text-slate-500">Per Member</div>
+                <div className="text-[11px] font-medium text-slate-500">{m.dishPrice}</div>
                 <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">150 ETB</div>
               </div>
               <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
-                <div className="text-[11px] font-medium text-slate-500">Team Size</div>
+                <div className="text-[11px] font-medium text-slate-500">{m.teamDaily}</div>
                 <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">5 Members</div>
               </div>
               <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
-                <div className="text-[11px] font-medium text-slate-500">Recommended Radius</div>
+                <div className="text-[11px] font-medium text-slate-500">{m.recommendedDistance}</div>
                 <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">~100 m</div>
               </div>
               <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3">
-                <div className="text-[11px] font-medium text-[#C2410C]">5-Day Bonus</div>
-                <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">1 Free Meal</div>
+                <div className="text-[11px] font-medium text-[#C2410C]">{m.freeMeal}</div>
+                <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">1 Free</div>
               </div>
             </div>
 
@@ -605,7 +606,7 @@ export function MisaFoodsView({
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-4 h-4 shrink-0" />
-                    <span>{setupPanel === 'create' ? 'Close Team Form' : 'Create Team'}</span>
+                    <span>{setupPanel === 'create' ? m.closeCreateForm : m.createTeamBtn}</span>
                   </button>
                   <button
                     type="button"
@@ -613,7 +614,7 @@ export function MisaFoodsView({
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-[#0F172A] hover:border-[#EA580C] hover:text-[#C2410C] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <UserPlus className="w-4 h-4 shrink-0" />
-                    <span>{setupPanel === 'join' ? 'Close Join Form' : 'Join Team via Code'}</span>
+                    <span>{setupPanel === 'join' ? m.closeJoinForm : m.joinTeamBtn}</span>
                   </button>
                 </>
               ) : (
@@ -623,7 +624,7 @@ export function MisaFoodsView({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Users className="w-4 h-4 shrink-0" />
-                  <span>Sign In or Create Account to Start a Team</span>
+                  <span>{m.signInStartBtn}</span>
                 </button>
               )}
             </div>
@@ -636,8 +637,8 @@ export function MisaFoodsView({
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent text-white flex items-center justify-between text-xs">
-              <span className="font-semibold">1 Shared Mesob (5 Foods) or 5 Separate Boxes</span>
-              <span className="font-mono font-bold tabular-nums">750 ETB / Team</span>
+              <span className="font-semibold">{m.mesobModeTitle} · {m.separateModeTitle}</span>
+              <span className="font-mono font-bold tabular-nums">750 ETB</span>
             </div>
           </div>
         </div>
@@ -648,10 +649,10 @@ export function MisaFoodsView({
         <section className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 space-y-5 shadow-xs">
           <div className="border-b border-slate-100 pb-4">
             <h2 className="font-display text-xl font-bold text-[#0F172A]">
-              Create a ምሳ በ 150 Team
+              {m.createFormTitle}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Enter your subcity, creator name, phone number, and specific place. After creating, share your team code or add teammates and choose different 150 ETB foods for each meal.
+              {m.createFormSubtitle}
             </p>
           </div>
 
@@ -659,7 +660,7 @@ export function MisaFoodsView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Team Subcity *
+                  {m.teamSubcityLabel}
                 </label>
                 <select
                   value={subcity}
@@ -676,42 +677,42 @@ export function MisaFoodsView({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Creator Name *
+                  {m.creatorNameLabel}
                 </label>
                 <input
                   type="text"
                   required
                   value={creatorName}
                   onChange={(e) => setCreatorName(e.target.value)}
-                  placeholder="Full name"
+                  placeholder={m.creatorNamePlaceholder}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Phone Number *
+                  {m.phoneLabel}
                 </label>
                 <input
                   type="tel"
                   required
                   value={creatorPhone}
                   onChange={(e) => setCreatorPhone(e.target.value)}
-                  placeholder="09... or 07..."
+                  placeholder={ft.phonePlaceholder}
                   className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Specific Place (Building, Road, Office) *
+                  {m.specificPlaceLabel}
                 </label>
                 <input
                   type="text"
                   required
                   value={specificPlace}
                   onChange={(e) => setSpecificPlace(e.target.value)}
-                  placeholder="e.g. Medhanialem Road, Abyssinia Bldg, 3rd Floor Office 304"
+                  placeholder={m.specificPlacePlaceholder}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -720,7 +721,7 @@ export function MisaFoodsView({
             <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-4 py-3 text-xs text-[#9A3412] flex items-start gap-2.5">
               <MapPin className="w-4 h-4 text-[#EA580C] shrink-0 mt-0.5" />
               <span>
-                <strong>Distance Recommendation:</strong> No GPS is required, but we recommend your 5 teammates work or stay within roughly <strong>100m</strong> (same building, road, or neighboring offices) so your Mesob or separate trays arrive hot together.
+                <strong>{m.distanceRecPrefix}</strong> {m.distanceRecText}
               </span>
             </div>
 
@@ -730,14 +731,14 @@ export function MisaFoodsView({
                 onClick={() => setSetupPanel('none')}
                 className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
-                Cancel
+                {ft.cancel}
               </button>
               <button
                 type="submit"
                 disabled={busyAction === 'create'}
                 className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] disabled:opacity-50 cursor-pointer"
               >
-                {busyAction === 'create' ? 'Creating Team...' : 'Create Team & Generate Wallet Card'}
+                {busyAction === 'create' ? m.creatingTeam : m.createTeamSubmit}
               </button>
             </div>
           </form>
@@ -748,17 +749,17 @@ export function MisaFoodsView({
         <section className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 space-y-5 shadow-xs">
           <div>
             <h2 className="font-display text-xl font-bold text-[#0F172A]">
-              Join a Team With Your Account
+              {m.joinFormTitle}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Enter your team&apos;s invite code (e.g. MISA-4821) and pick your 150 ETB dish. Recommended within ~100m of the team&apos;s building/office.
+              {m.joinFormSubtitle}
             </p>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[220px]">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Team Invite Code
+                {m.inviteCodeLabel}
               </label>
               <input
                 type="text"
@@ -774,7 +775,7 @@ export function MisaFoodsView({
               disabled={busyAction === 'lookup'}
               className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-[#0F172A] hover:border-[#EA580C] cursor-pointer"
             >
-              {busyAction === 'lookup' ? 'Checking...' : 'Preview Team'}
+              {busyAction === 'lookup' ? m.checkingBtn : m.previewTeamBtn}
             </button>
           </div>
 
@@ -784,20 +785,20 @@ export function MisaFoodsView({
                 <div>
                   <div className="text-sm font-bold text-[#0F172A]">{lookupResult.team_name}</div>
                   <div className="text-xs text-slate-600">
-                    Creator: {lookupResult.creator_name} · {lookupResult.location_name} ·{' '}
+                    {lookupResult.creator_name} · {lookupResult.location_name} ·{' '}
                     <span className="font-mono font-semibold tabular-nums">
-                      {lookupResult.member_count}/{lookupResult.max_members} members
+                      {lookupResult.member_count}/{lookupResult.max_members}
                     </span>
                   </div>
                 </div>
                 <span className="text-[11px] font-medium text-slate-500">
-                  Recommended within ~100m
+                  ~100m
                 </span>
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                  Pick Your 150 ETB Dish
+                  {m.pickDishLabel}
                 </label>
                 <select
                   value={joinFoodId}
@@ -818,7 +819,7 @@ export function MisaFoodsView({
                   disabled={busyAction === 'join'}
                   className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] disabled:opacity-50 cursor-pointer"
                 >
-                  {busyAction === 'join' ? 'Joining...' : 'Join Team'}
+                  {busyAction === 'join' ? m.joiningBtn : m.joinThisTeamBtn}
                 </button>
               </div>
             </form>
@@ -904,50 +905,50 @@ export function MisaFoodsView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="font-display text-lg font-bold text-[#0F172A]">
-                      Team Members &amp; Different Meal Choices ({activeTeam.members.length}/5)
+                      {m.teamRosterTitle} ({activeTeam.members.length}/5)
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Delivery spot: {activeTeam.location_name}. Recommended ~100m radius. Each member can pick a different 150 ETB dish.
+                      {activeTeam.location_name} · ~100m
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {activeTeam.members.map((m) => {
-                    const dish = foodMap.get(m.preferred_food_id);
+                  {activeTeam.members.map((mem) => {
+                    const dish = foodMap.get(mem.preferred_food_id);
                     const isEqubNext =
-                      activeTeam.payment_mode === 'equb' && equbCurrentPayer?.id === m.id;
+                      activeTeam.payment_mode === 'equb' && equbCurrentPayer?.id === mem.id;
                     const canChangeFood =
-                      isCreator || (user && m.user_id === user.id);
+                      isCreator || (user && mem.user_id === user.id);
 
                     return (
                       <div
-                        key={m.id}
+                        key={mem.id}
                         className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">
-                                #{m.slot_number}
+                                #{mem.slot_number}
                               </span>
                               <span className="text-sm font-bold text-[#0F172A] truncate">
-                                {m.member_name}
+                                {mem.member_name}
                               </span>
                             </div>
                             <div className="text-[11px] text-slate-500 font-mono mt-0.5 truncate">
-                              {m.wallet_card_code}
+                              {mem.wallet_card_code}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            {m.phone && (
+                            {mem.phone && (
                               <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-                                {m.phone}
+                                {mem.phone}
                               </div>
                             )}
                             {isEqubNext && (
                               <div className="text-[10px] font-semibold text-[#C2410C] mt-0.5">
-                                Equb Turn #{activeTeam.equb_round}
+                                Equb #{activeTeam.equb_round}
                               </div>
                             )}
                           </div>
@@ -958,25 +959,25 @@ export function MisaFoodsView({
                           <div className="flex items-center justify-between text-[11px] font-semibold tabular-nums">
                             <span
                               className={
-                                m.remaining_days > 0 ? 'text-emerald-700' : 'text-red-700'
+                                mem.remaining_days > 0 ? 'text-emerald-700' : 'text-red-700'
                               }
                             >
-                              {m.remaining_days > 0
-                                ? `GREEN ${m.green_percent}% (${m.remaining_days}/${activeTeam.plan_days}d)`
-                                : 'RED 100% (DUE)'}
+                              {mem.remaining_days > 0
+                                ? `GREEN ${mem.green_percent}% (${mem.remaining_days}/${activeTeam.plan_days}d)`
+                                : 'RED 100%'}
                             </span>
                             <span className="font-mono text-slate-600">
-                              {m.remaining_etb} ETB
+                              {mem.remaining_etb} ETB
                             </span>
                           </div>
                           <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-red-600">
                             <div
                               className="h-full bg-emerald-500 transition-all duration-500"
-                              style={{ width: `${m.green_percent}%` }}
+                              style={{ width: `${mem.green_percent}%` }}
                             />
                             <div
                               className="h-full bg-red-600 transition-all duration-500"
-                              style={{ width: `${m.red_percent}%` }}
+                              style={{ width: `${mem.red_percent}%` }}
                             />
                           </div>
                         </div>
@@ -985,10 +986,10 @@ export function MisaFoodsView({
                         <div className="flex items-center justify-between gap-2 pt-1">
                           {canChangeFood ? (
                             <select
-                              value={m.preferred_food_id}
+                              value={mem.preferred_food_id}
                               onChange={(e) =>
                                 void handleUpdateSettings({
-                                  member_id: m.id,
+                                  member_id: mem.id,
                                   preferred_food_id: e.target.value,
                                 })
                               }
@@ -1002,13 +1003,13 @@ export function MisaFoodsView({
                             </select>
                           ) : (
                             <span className="text-xs font-medium text-slate-700 truncate">
-                              {dish ? `${dish.name_am} (${dish.name_en})` : m.preferred_food_id}
+                              {dish ? `${dish.name_am} (${dish.name_en})` : mem.preferred_food_id}
                             </span>
                           )}
                           <button
                             type="button"
                             disabled={Boolean(busyAction)}
-                            onClick={() => void handlePayWallet('member', m.id)}
+                            onClick={() => void handlePayWallet('member', mem.id)}
                             className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-[#0F172A] hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer disabled:opacity-50"
                           >
                             +1d (150 ETB)
@@ -1024,10 +1025,10 @@ export function MisaFoodsView({
                   <div className="rounded-xl border border-dashed border-slate-300 bg-white p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs font-bold text-[#0F172A]">
-                        Add Slot #{activeTeam.members.length + 1} (Need {5 - activeTeam.members.length} more member{5 - activeTeam.members.length === 1 ? '' : 's'} to order)
+                        {m.addToTeamBtn} #{activeTeam.members.length + 1} ({activeTeam.members.length}/5)
                       </div>
                       <span className="text-[11px] font-medium text-slate-500">
-                        Recommended within ~100m
+                        ~100m
                       </span>
                     </div>
 
@@ -1039,14 +1040,14 @@ export function MisaFoodsView({
                             required
                             value={addMemberName}
                             onChange={(e) => setAddMemberName(e.target.value)}
-                            placeholder="Teammate name *"
+                            placeholder={m.teammateNamePlaceholder}
                             className="px-3 py-2 text-xs rounded-lg border border-slate-200"
                           />
                           <input
                             type="tel"
                             value={addMemberPhone}
                             onChange={(e) => setAddMemberPhone(e.target.value)}
-                            placeholder="Phone (optional)"
+                            placeholder={m.teammatePhonePlaceholder}
                             className="px-3 py-2 text-xs font-mono rounded-lg border border-slate-200"
                           />
                           <select
@@ -1069,7 +1070,7 @@ export function MisaFoodsView({
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#EA580C] transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <UserPlus className="w-3.5 h-3.5" />
-                            <span>{busyAction === 'add_member' ? 'Adding...' : 'Add Teammate'}</span>
+                            <span>{busyAction === 'add_member' ? m.addingBtn : m.addToTeamBtn}</span>
                           </button>
                         </div>
                       </form>
@@ -1090,7 +1091,7 @@ export function MisaFoodsView({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#0F172A] flex items-center gap-2">
                     <Wallet className="w-4 h-4 text-[#EA580C]" />
-                    <span>Fund iSaw Wallet Card</span>
+                    <span>{m.walletTitle}</span>
                   </h3>
                   {isCreator && (
                     <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
@@ -1103,7 +1104,7 @@ export function MisaFoodsView({
                             : 'text-slate-600'
                         }`}
                       >
-                        Single Payer
+                        {m.singlePayer}
                       </button>
                       <button
                         type="button"
@@ -1114,7 +1115,7 @@ export function MisaFoodsView({
                             : 'text-slate-600'
                         }`}
                       >
-                        Equb
+                        {m.equbRotation}
                       </button>
                     </div>
                   )}
@@ -1123,7 +1124,7 @@ export function MisaFoodsView({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Days to Fund
+                      {m.daysToFund}
                     </label>
                     <input
                       type="number"
@@ -1136,7 +1137,7 @@ export function MisaFoodsView({
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Method
+                      {m.methodLabel}
                     </label>
                     <select
                       value={payMethod}
@@ -1153,18 +1154,15 @@ export function MisaFoodsView({
                   type="text"
                   value={payRef}
                   onChange={(e) => setPayRef(e.target.value)}
-                  placeholder="Optional Telebirr / CBE reference ID"
+                  placeholder={m.refPlaceholder}
                   className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200"
                 />
 
                 {activeTeam.payment_mode === 'equb' ? (
                   <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3.5 space-y-2.5">
                     <div className="text-xs font-semibold text-[#C2410C]">
-                      Equb Round #{activeTeam.equb_round} · Turn: {equbCurrentPayer?.member_name || 'Slot #1'}
+                      {m.equbRotation} #{activeTeam.equb_round} · {equbCurrentPayer?.member_name || '#1'}
                     </div>
-                    <p className="text-[11px] text-slate-700 leading-relaxed">
-                      In Equb mode, one teammate pays the full round for all {activeTeam.members.length} members, turning all cards <strong>Green</strong> and rotating the turn to the next slot.
-                    </p>
                     <button
                       type="button"
                       disabled={Boolean(busyAction)}
@@ -1172,8 +1170,8 @@ export function MisaFoodsView({
                       className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 tabular-nums"
                     >
                       {busyAction?.startsWith('pay:equb')
-                        ? 'Processing Equb...'
-                        : `Pay Equb Round #${activeTeam.equb_round} (${(
+                        ? ft.submitting
+                        : `${m.payEqubBtn} #${activeTeam.equb_round} (${(
                             payDays *
                             Math.max(1, activeTeam.members.length) *
                             150
@@ -1188,8 +1186,8 @@ export function MisaFoodsView({
                     className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 tabular-nums"
                   >
                     {busyAction?.startsWith('pay:team_plan')
-                      ? 'Funding Card...'
-                      : `Pay Once for All ${activeTeam.members.length} Members · ${payDays} Day(s) (${(
+                      ? ft.saving
+                      : `${m.paySingleBtn} · ${payDays}d (${(
                           payDays *
                           Math.max(1, activeTeam.members.length) *
                           150
@@ -1203,10 +1201,10 @@ export function MisaFoodsView({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#0F172A] flex items-center gap-2">
                     <Utensils className="w-4 h-4 text-[#EA580C]" />
-                    <span>Place Daily Team Order</span>
+                    <span>{m.orderPanelTitle}</span>
                   </h3>
                   <span className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
-                    750 ETB / Day
+                    750 ETB
                   </span>
                 </div>
 
@@ -1221,8 +1219,8 @@ export function MisaFoodsView({
                         : 'bg-[#F8FAFC] border-slate-200 text-slate-700'
                     } ${isCreator ? 'cursor-pointer' : 'cursor-default'}`}
                   >
-                    <div className="text-xs font-bold">5 Foods in 1 Mesob</div>
-                    <div className="text-[11px] opacity-80 mt-0.5">Shared platter delivered together</div>
+                    <div className="text-xs font-bold">{m.mesobModeTitle}</div>
+                    <div className="text-[11px] opacity-80 mt-0.5">{m.mesobModeDesc}</div>
                   </button>
                   <button
                     type="button"
@@ -1234,8 +1232,8 @@ export function MisaFoodsView({
                         : 'bg-[#F8FAFC] border-slate-200 text-slate-700'
                     } ${isCreator ? 'cursor-pointer' : 'cursor-default'}`}
                   >
-                    <div className="text-xs font-bold">5 Separate Dishes</div>
-                    <div className="text-[11px] opacity-80 mt-0.5">5 individual packed trays</div>
+                    <div className="text-xs font-bold">{m.separateModeTitle}</div>
+                    <div className="text-[11px] opacity-80 mt-0.5">{m.separateModeDesc}</div>
                   </button>
                 </div>
 
@@ -1243,34 +1241,29 @@ export function MisaFoodsView({
                 <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="font-bold text-[#0F172A]">
-                      Today&apos;s Team Meal Lineup
+                      {m.teamLineupTitle}
                     </span>
                     <span className="font-mono font-semibold text-[#C2410C] tabular-nums">
-                      {activeTeam.members.length} member{activeTeam.members.length === 1 ? '' : 's'} ·{' '}
-                      {new Set(activeTeam.members.map((m) => m.preferred_food_id)).size} different dish
-                      {new Set(activeTeam.members.map((m) => m.preferred_food_id)).size === 1 ? '' : 'es'}
+                      {activeTeam.members.length}/5 · {new Set(activeTeam.members.map((mem) => mem.preferred_food_id)).size}
                     </span>
                   </div>
                   <div className="space-y-1">
-                    {activeTeam.members.map((m) => {
-                      const dish = foodMap.get(m.preferred_food_id);
+                    {activeTeam.members.map((mem) => {
+                      const dish = foodMap.get(mem.preferred_food_id);
                       return (
                         <div
-                          key={m.id}
+                          key={mem.id}
                           className="flex items-center justify-between gap-2 text-[11px]"
                         >
                           <span className="text-slate-600 truncate">
-                            #{m.slot_number} {m.member_name}
+                            #{mem.slot_number} {mem.member_name}
                           </span>
                           <span className="font-semibold text-[#0F172A] truncate shrink-0">
-                            {dish ? `${dish.name_am} · ${dish.name_en}` : m.preferred_food_id}
+                            {dish ? `${dish.name_am} · ${dish.name_en}` : mem.preferred_food_id}
                           </span>
                         </div>
                       );
                     })}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Click any dish below or use &ldquo;Mix Different Foods Automatically&rdquo; to change choices.
                   </div>
                 </div>
 
@@ -1278,14 +1271,14 @@ export function MisaFoodsView({
                   <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      Add {5 - activeTeam.members.length} more teammate(s) to unlock 5-member group ordering (recommended ~100m apart, no GPS required).
+                      +{5 - activeTeam.members.length} ({activeTeam.members.length}/5 · ~100m)
                     </span>
                   </div>
                 ) : activeTeam.wallet_card.remaining_days < 1 ? (
                   <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      iSaw Wallet Card is RED (0 days left). Fund the plan or pay an Equb round above to turn it Green before ordering.
+                      0 days left — Red Card
                     </span>
                   </div>
                 ) : null}
@@ -1301,10 +1294,8 @@ export function MisaFoodsView({
                   className="w-full py-3 px-4 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {busyAction === 'order'
-                    ? 'Placing Team Order...'
-                    : `Place Day #${activeTeam.used_days + 1} Order (${
-                        activeTeam.service_mode === 'mesob' ? '1 Shared Mesob' : '5 Separate Dishes'
-                      })`}
+                    ? m.placingOrder
+                    : `${m.placeOrderBtn} #${activeTeam.used_days + 1}`}
                 </button>
               </div>
 
@@ -1313,10 +1304,10 @@ export function MisaFoodsView({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#0F172A] flex items-center gap-2">
                     <Gift className="w-4 h-4 text-[#EA580C]" />
-                    <span>5-Day Streak Free Meal</span>
+                    <span>{m.streakTitle}</span>
                   </h3>
                   <span className="font-mono text-xs font-bold text-[#C2410C] tabular-nums">
-                    {streakProgressInCycle} / 5 Days
+                    {streakProgressInCycle} / 5
                   </span>
                 </div>
 
@@ -1335,16 +1326,12 @@ export function MisaFoodsView({
                   })}
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  When all 5 members complete 5 days of orders, <strong>1 free 150 ETB dish</strong> is unlocked and delivered directly to team creator <strong>{activeTeam.creator_name}</strong>.
-                </p>
-
                 {activeTeam.available_free_meals > 0 ? (
                   <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-3">
                     <div className="flex items-center justify-between text-xs font-bold text-emerald-800">
                       <span className="inline-flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4" />
-                        {activeTeam.available_free_meals} Free Meal Unlocked!
+                        {activeTeam.available_free_meals} {m.freeMeal}
                       </span>
                       <span className="font-mono">0 ETB</span>
                     </div>
@@ -1355,7 +1342,7 @@ export function MisaFoodsView({
                     >
                       {foods.map((f) => (
                         <option key={f.id} value={f.id}>
-                          Free: {f.name_am} — {f.name_en}
+                          {f.name_am} — {f.name_en}
                         </option>
                       ))}
                     </select>
@@ -1366,13 +1353,13 @@ export function MisaFoodsView({
                       className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       {busyAction === 'claim_reward'
-                        ? 'Dispatching Free Meal...'
-                        : `Deliver Free Meal to ${activeTeam.creator_name}`}
+                        ? m.claimingFreeBtn
+                        : `${m.claimFreeBtn} (${activeTeam.creator_name})`}
                     </button>
                   </div>
                 ) : (
                   <div className="text-[11px] font-medium text-slate-500">
-                    Total completed team order days: <span className="font-mono font-bold text-[#0F172A]">{activeTeam.streak_days}</span> · Rewards claimed: <span className="font-mono font-bold text-[#0F172A]">{activeTeam.free_meals_claimed}</span>
+                    {activeTeam.streak_days}/5 · {activeTeam.free_meals_claimed}
                   </div>
                 )}
               </div>
@@ -1500,14 +1487,14 @@ export function MisaFoodsView({
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="font-display text-xl font-bold text-[#0F172A]">
-              Today&apos;s 150 ETB Menu (ምሳ በ 150)
+              {m.menuHeading}
             </h2>
             <p className="text-xs text-slate-500">
-              Click different foods once each to assign them across your team slots, or auto-mix 5 different dishes for one Mesob or 5 separate plates.
+              {m.menuSubtitle}
             </p>
           </div>
           <div className="text-xs font-mono font-bold text-[#C2410C] tabular-nums">
-            Every Dish: 150 ETB · 5-Member Team: 750 ETB
+            150 ETB · 5× = 750 ETB
           </div>
         </div>
 
@@ -1516,7 +1503,7 @@ export function MisaFoodsView({
           <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-[#0F172A]">
-                Click-to-Assign Team Dishes ({activeTeam.service_mode === 'mesob' ? '5 Foods in 1 Mesob' : '5 Separate Plates'})
+                {m.teamLineupTitle} ({activeTeam.service_mode === 'mesob' ? m.mesobModeTitle : m.separateModeTitle})
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {isCreator && activeTeam.members.length > 1 && (
@@ -1528,7 +1515,7 @@ export function MisaFoodsView({
                         onChange={(e) => setAutoAdvanceSlot(e.target.checked)}
                         className="accent-[#EA580C]"
                       />
-                      <span>Auto-advance to next member on click</span>
+                      <span>{m.autoAdvanceLabel}</span>
                     </label>
                     <button
                       type="button"
@@ -1537,7 +1524,7 @@ export function MisaFoodsView({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C] hover:border-[#EA580C] cursor-pointer disabled:opacity-50"
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span>Mix Different Foods Automatically</span>
+                      <span>{m.autoMixBtn}</span>
                     </button>
                   </>
                 )}
@@ -1545,16 +1532,16 @@ export function MisaFoodsView({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              {activeTeam.members.map((m) => {
-                const canEditSlot = isCreator || (user && m.user_id === user.id);
-                const isTarget = activeSlotId === m.id;
-                const dish = foodMap.get(m.preferred_food_id);
+              {activeTeam.members.map((mem) => {
+                const canEditSlot = isCreator || (user && mem.user_id === user.id);
+                const isTarget = activeSlotId === mem.id;
+                const dish = foodMap.get(mem.preferred_food_id);
                 return (
                   <button
-                    key={m.id}
+                    key={mem.id}
                     type="button"
                     disabled={!canEditSlot}
-                    onClick={() => setActiveSlotId(m.id)}
+                    onClick={() => setActiveSlotId(mem.id)}
                     className={`text-left p-2.5 rounded-xl border transition-colors ${
                       isTarget
                         ? 'bg-[#FFF7ED] border-[#EA580C] shadow-xs'
@@ -1562,16 +1549,13 @@ export function MisaFoodsView({
                     } ${canEditSlot ? 'cursor-pointer' : 'opacity-75 cursor-default'}`}
                   >
                     <div className="flex items-center justify-between gap-1 text-[11px]">
-                      <span className="font-mono font-bold text-slate-600">Slot #{m.slot_number}</span>
-                      {isTarget && (
-                        <span className="font-semibold text-[#C2410C]">Picking next</span>
-                      )}
+                      <span className="font-mono font-bold text-slate-600">#{mem.slot_number}</span>
                     </div>
                     <div className="text-xs font-bold text-[#0F172A] truncate mt-0.5">
-                      {m.member_name}
+                      {mem.member_name}
                     </div>
                     <div className="text-[11px] font-medium text-[#C2410C] truncate mt-0.5">
-                      {dish ? `${dish.name_am} · ${dish.name_en}` : m.preferred_food_id}
+                      {dish ? `${dish.name_am} · ${dish.name_en}` : mem.preferred_food_id}
                     </div>
                   </button>
                 );
@@ -1583,12 +1567,12 @@ export function MisaFoodsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {foods.map((food) => {
             const imgSrc = IMAGE_BY_KEY[food.image_key] || beyaynetuImg;
-            const myMember = activeTeam?.members.find((m) => user && m.user_id === user.id);
+            const myMember = activeTeam?.members.find((mem) => user && mem.user_id === user.id);
             const targetMember = activeTeam
-              ? activeTeam.members.find((m) => m.id === activeSlotId) || myMember || activeTeam.members[0]
+              ? activeTeam.members.find((mem) => mem.id === activeSlotId) || myMember || activeTeam.members[0]
               : null;
             const assignedMembers = activeTeam
-              ? activeTeam.members.filter((m) => m.preferred_food_id === food.id)
+              ? activeTeam.members.filter((mem) => mem.preferred_food_id === food.id)
               : [];
             const isSelected = activeTeam
               ? assignedMembers.length > 0
@@ -1607,19 +1591,19 @@ export function MisaFoodsView({
                   preferred_food_id: food.id,
                 });
                 if (isCreator && autoAdvanceSlot && activeTeam.members.length > 1) {
-                  const idx = activeTeam.members.findIndex((m) => m.id === editableMember.id);
+                  const idx = activeTeam.members.findIndex((mem) => mem.id === editableMember.id);
                   const nextMember = activeTeam.members[(idx + 1) % activeTeam.members.length];
                   setActiveSlotId(nextMember.id);
                   onToast(
-                    `${food.name_en} set for #${editableMember.slot_number} ${editableMember.member_name} → Next: #${nextMember.slot_number} ${nextMember.member_name}`
+                    `${food.name_en} → #${editableMember.slot_number} ${editableMember.member_name}`
                   );
                 } else {
-                  onToast(`Selected ${food.name_en} for ${editableMember.member_name}`);
+                  onToast(`${food.name_en} → ${editableMember.member_name}`);
                 }
               } else {
                 setCreatorFoodId(food.id);
                 if (!activeTeam && user) setSetupPanel('create');
-                onToast(`Selected ${food.name_en} (${food.price_etb} ETB)`);
+                onToast(`${food.name_en} (${food.price_etb} ETB)`);
               }
             };
 
@@ -1654,8 +1638,7 @@ export function MisaFoodsView({
                     </p>
                     {assignedMembers.length > 0 && (
                       <div className="text-[11px] font-semibold text-emerald-700 pt-1">
-                        Ordered by:{' '}
-                        {assignedMembers.map((m) => `#${m.slot_number} ${m.member_name}`).join(', ')}
+                        {assignedMembers.map((mem) => `#${mem.slot_number} ${mem.member_name}`).join(', ')}
                       </div>
                     )}
                   </div>
@@ -1672,10 +1655,10 @@ export function MisaFoodsView({
                     {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
                     <span>
                       {activeTeam && targetMember && (isCreator || (user && targetMember.user_id === user.id))
-                        ? `Assign to #${targetMember.slot_number} ${targetMember.member_name.split(' ')[0]}`
+                        ? `#${targetMember.slot_number} ${targetMember.member_name.split(' ')[0]} · ${m.selectForTeamBtn}`
                         : isSelected
-                        ? 'Selected Dish'
-                        : 'Select For Team'}
+                        ? m.selectedDishBtn
+                        : m.selectForTeamBtn}
                     </span>
                   </button>
                 </div>
