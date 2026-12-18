@@ -772,6 +772,140 @@ async function initSqliteSchema() {
       status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','in_progress','completed','cancelled')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS misa_teams (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_code TEXT NOT NULL UNIQUE,
+      team_name TEXT NOT NULL,
+      creator_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      creator_name TEXT NOT NULL,
+      location_name TEXT NOT NULL,
+      base_lat REAL NOT NULL,
+      base_lng REAL NOT NULL,
+      service_mode TEXT NOT NULL DEFAULT 'mesob' CHECK(service_mode IN ('mesob','separate')),
+      payment_mode TEXT NOT NULL DEFAULT 'single_payer' CHECK(payment_mode IN ('single_payer','equb')),
+      plan_days INTEGER NOT NULL DEFAULT 5,
+      paid_days INTEGER NOT NULL DEFAULT 0,
+      used_days INTEGER NOT NULL DEFAULT 0,
+      streak_days INTEGER NOT NULL DEFAULT 0,
+      free_meals_unlocked INTEGER NOT NULL DEFAULT 0,
+      free_meals_claimed INTEGER NOT NULL DEFAULT 0,
+      equb_round INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS misa_team_members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES misa_teams(id) ON DELETE CASCADE,
+      slot_number INTEGER NOT NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      member_name TEXT NOT NULL,
+      phone TEXT,
+      wallet_card_code TEXT NOT NULL UNIQUE,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      distance_meters REAL NOT NULL DEFAULT 0,
+      preferred_food_id TEXT NOT NULL DEFAULT 'beyaynetu',
+      paid_days INTEGER NOT NULL DEFAULT 0,
+      used_days INTEGER NOT NULL DEFAULT 0,
+      equb_contributions INTEGER NOT NULL DEFAULT 0,
+      is_creator INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(team_id, slot_number)
+    );
+
+    CREATE TABLE IF NOT EXISTS misa_wallet_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES misa_teams(id) ON DELETE CASCADE,
+      member_id INTEGER REFERENCES misa_team_members(id) ON DELETE SET NULL,
+      actor_name TEXT NOT NULL,
+      tx_type TEXT NOT NULL,
+      days_delta INTEGER NOT NULL DEFAULT 0,
+      amount_etb REAL NOT NULL DEFAULT 0,
+      payment_method TEXT,
+      payment_reference TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS misa_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES misa_teams(id) ON DELETE CASCADE,
+      order_code TEXT NOT NULL UNIQUE,
+      day_number INTEGER NOT NULL,
+      service_mode TEXT NOT NULL CHECK(service_mode IN ('mesob','separate')),
+      items_json TEXT NOT NULL,
+      member_count INTEGER NOT NULL DEFAULT 5,
+      total_etb REAL NOT NULL DEFAULT 750,
+      is_free_reward INTEGER NOT NULL DEFAULT 0,
+      delivery_to_name TEXT NOT NULL,
+      delivery_location TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'preparing',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS delalaw_houses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      listing_code TEXT NOT NULL UNIQUE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      listing_type TEXT NOT NULL CHECK(listing_type IN ('sell','rent')),
+      title TEXT NOT NULL,
+      subcity TEXT NOT NULL,
+      known_place TEXT NOT NULL,
+      price_etb REAL NOT NULL,
+      bedrooms INTEGER,
+      area_sqm INTEGER,
+      description TEXT,
+      owner_name TEXT,
+      owner_phone TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','pending','closed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS delalaw_house_inquiries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      inquiry_code TEXT NOT NULL UNIQUE,
+      house_id INTEGER REFERENCES delalaw_houses(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      inquiry_type TEXT NOT NULL CHECK(inquiry_type IN ('buy','rent')),
+      inquirer_name TEXT NOT NULL,
+      inquirer_phone TEXT NOT NULL,
+      preferred_subcity TEXT,
+      max_budget_etb REAL,
+      message TEXT,
+      status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','contacted','closed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS delalaw_helpers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      helper_code TEXT NOT NULL UNIQUE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      full_name TEXT NOT NULL,
+      preferred_subcity TEXT NOT NULL,
+      preferred_place TEXT NOT NULL,
+      worker_phone TEXT NOT NULL,
+      min_salary_etb REAL NOT NULL,
+      work_arrangement TEXT NOT NULL DEFAULT 'flexible' CHECK(work_arrangement IN ('live_in','daily_commute','flexible')),
+      skills_note TEXT,
+      status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','placed','paused')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS delalaw_hire_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_code TEXT NOT NULL UNIQUE,
+      helper_id INTEGER REFERENCES delalaw_helpers(id) ON DELETE SET NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      employer_name TEXT NOT NULL,
+      employer_phone TEXT NOT NULL,
+      work_subcity TEXT NOT NULL,
+      work_place TEXT NOT NULL,
+      max_salary_etb REAL NOT NULL,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','matched','closed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   const ensureCol = async (table: string, col: string, definition: string) => {
@@ -1269,6 +1403,152 @@ export const MYSQL_SCHEMA_STATEMENTS: string[] = [
     status VARCHAR(32) NOT NULL DEFAULT 'pending',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_service_req_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS misa_teams (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    team_code VARCHAR(32) NOT NULL UNIQUE,
+    team_name VARCHAR(255) NOT NULL,
+    creator_user_id INT NOT NULL,
+    creator_name VARCHAR(255) NOT NULL,
+    location_name VARCHAR(255) NOT NULL,
+    base_lat DOUBLE NOT NULL,
+    base_lng DOUBLE NOT NULL,
+    service_mode VARCHAR(32) NOT NULL DEFAULT 'mesob',
+    payment_mode VARCHAR(32) NOT NULL DEFAULT 'single_payer',
+    plan_days INT NOT NULL DEFAULT 5,
+    paid_days INT NOT NULL DEFAULT 0,
+    used_days INT NOT NULL DEFAULT 0,
+    streak_days INT NOT NULL DEFAULT 0,
+    free_meals_unlocked INT NOT NULL DEFAULT 0,
+    free_meals_claimed INT NOT NULL DEFAULT 0,
+    equb_round INT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_misa_team_creator FOREIGN KEY (creator_user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS misa_team_members (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    team_id INT NOT NULL,
+    slot_number INT NOT NULL,
+    user_id INT NULL,
+    member_name VARCHAR(255) NOT NULL,
+    phone VARCHAR(64) NULL,
+    wallet_card_code VARCHAR(64) NOT NULL UNIQUE,
+    lat DOUBLE NOT NULL,
+    lng DOUBLE NOT NULL,
+    distance_meters DOUBLE NOT NULL DEFAULT 0,
+    preferred_food_id VARCHAR(64) NOT NULL DEFAULT 'beyaynetu',
+    paid_days INT NOT NULL DEFAULT 0,
+    used_days INT NOT NULL DEFAULT 0,
+    equb_contributions INT NOT NULL DEFAULT 0,
+    is_creator TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_misa_team_slot (team_id, slot_number),
+    CONSTRAINT fk_misa_member_team FOREIGN KEY (team_id) REFERENCES misa_teams(id) ON DELETE CASCADE,
+    CONSTRAINT fk_misa_member_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS misa_wallet_transactions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    team_id INT NOT NULL,
+    member_id INT NULL,
+    actor_name VARCHAR(255) NOT NULL,
+    tx_type VARCHAR(32) NOT NULL,
+    days_delta INT NOT NULL DEFAULT 0,
+    amount_etb DOUBLE NOT NULL DEFAULT 0,
+    payment_method VARCHAR(64) NULL,
+    payment_reference VARCHAR(191) NULL,
+    note TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_misa_tx_team FOREIGN KEY (team_id) REFERENCES misa_teams(id) ON DELETE CASCADE,
+    CONSTRAINT fk_misa_tx_member FOREIGN KEY (member_id) REFERENCES misa_team_members(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS misa_orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    team_id INT NOT NULL,
+    order_code VARCHAR(64) NOT NULL UNIQUE,
+    day_number INT NOT NULL,
+    service_mode VARCHAR(32) NOT NULL,
+    items_json MEDIUMTEXT NOT NULL,
+    member_count INT NOT NULL DEFAULT 5,
+    total_etb DOUBLE NOT NULL DEFAULT 750,
+    is_free_reward TINYINT(1) NOT NULL DEFAULT 0,
+    delivery_to_name VARCHAR(255) NOT NULL,
+    delivery_location VARCHAR(255) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'preparing',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_misa_order_team FOREIGN KEY (team_id) REFERENCES misa_teams(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS delalaw_houses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    listing_code VARCHAR(32) NOT NULL UNIQUE,
+    user_id INT NULL,
+    listing_type VARCHAR(16) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    subcity VARCHAR(128) NOT NULL,
+    known_place VARCHAR(255) NOT NULL,
+    price_etb DOUBLE NOT NULL,
+    bedrooms INT NULL,
+    area_sqm INT NULL,
+    description TEXT NULL,
+    owner_name VARCHAR(255) NULL,
+    owner_phone VARCHAR(64) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'active',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_delalaw_house_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS delalaw_house_inquiries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    inquiry_code VARCHAR(32) NOT NULL UNIQUE,
+    house_id INT NULL,
+    user_id INT NULL,
+    inquiry_type VARCHAR(16) NOT NULL,
+    inquirer_name VARCHAR(255) NOT NULL,
+    inquirer_phone VARCHAR(64) NOT NULL,
+    preferred_subcity VARCHAR(128) NULL,
+    max_budget_etb DOUBLE NULL,
+    message TEXT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'new',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_delalaw_inq_house FOREIGN KEY (house_id) REFERENCES delalaw_houses(id) ON DELETE CASCADE,
+    CONSTRAINT fk_delalaw_inq_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS delalaw_helpers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    helper_code VARCHAR(32) NOT NULL UNIQUE,
+    user_id INT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    preferred_subcity VARCHAR(128) NOT NULL,
+    preferred_place VARCHAR(255) NOT NULL,
+    worker_phone VARCHAR(64) NOT NULL,
+    min_salary_etb DOUBLE NOT NULL,
+    work_arrangement VARCHAR(32) NOT NULL DEFAULT 'flexible',
+    skills_note TEXT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'available',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_delalaw_helper_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS delalaw_hire_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    request_code VARCHAR(32) NOT NULL UNIQUE,
+    helper_id INT NULL,
+    user_id INT NULL,
+    employer_name VARCHAR(255) NOT NULL,
+    employer_phone VARCHAR(64) NOT NULL,
+    work_subcity VARCHAR(128) NOT NULL,
+    work_place VARCHAR(255) NOT NULL,
+    max_salary_etb DOUBLE NOT NULL,
+    notes TEXT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'open',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_delalaw_hire_helper FOREIGN KEY (helper_id) REFERENCES delalaw_helpers(id) ON DELETE SET NULL,
+    CONSTRAINT fk_delalaw_hire_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 

@@ -363,7 +363,7 @@ export function AccountModal({
       await apiFetch(`/api/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {});
       onRefreshNotifications();
     }
-    if (n.link_tab && ['shop', 'track', 'seller', 'agent', 'admin'].includes(n.link_tab)) {
+    if (n.link_tab && ['shop', 'services', 'misa150', 'track', 'seller', 'agent', 'admin'].includes(n.link_tab)) {
       onNavigate(n.link_tab as AppView);
       onClose();
     }

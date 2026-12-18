@@ -2,7 +2,7 @@ import { ShoppingBag, Bell, User as UserIcon, Globe } from 'lucide-react';
 import type { User } from '../types';
 import { useI18n, type LanguageCode, type TranslationKey } from '../lib/i18n';
 
-export type AppView = 'shop' | 'services' | 'track' | 'seller' | 'agent' | 'admin';
+export type AppView = 'shop' | 'services' | 'misa150' | 'delalaw' | 'track' | 'seller' | 'agent' | 'admin';
 
 interface NavbarProps {
   activeView: AppView;
@@ -17,6 +17,8 @@ interface NavbarProps {
 const NAV_ITEMS: Array<{ id: AppView; labelKey: TranslationKey }> = [
   { id: 'shop', labelKey: 'nav.marketplace' },
   { id: 'services', labelKey: 'nav.services' },
+  { id: 'misa150', labelKey: 'nav.misa150' },
+  { id: 'delalaw', labelKey: 'nav.delalaw' },
   { id: 'track', labelKey: 'nav.track' },
   { id: 'seller', labelKey: 'nav.seller' },
   { id: 'agent', labelKey: 'nav.agent' },

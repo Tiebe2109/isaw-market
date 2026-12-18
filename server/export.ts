@@ -156,6 +156,14 @@ const ORDERED_EXPORT_TABLES = [
   'telegram_logs',
   'payment_audit_logs',
   'service_requests',
+  'misa_teams',
+  'misa_team_members',
+  'misa_wallet_transactions',
+  'misa_orders',
+  'delalaw_houses',
+  'delalaw_house_inquiries',
+  'delalaw_helpers',
+  'delalaw_hire_requests',
 ];
 
 export async function generateMySqlDump(): Promise<string> {

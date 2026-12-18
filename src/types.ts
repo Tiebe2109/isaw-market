@@ -858,5 +858,122 @@ export interface AdminTradeResponse {
   inquiries: SupplierInquiry[];
 }
 
+export interface MisaFoodItem {
+  id: string;
+  name_en: string;
+  name_am: string;
+  description: string;
+  price_etb: number;
+  tag: string;
+  image_key: 'mesob' | 'shiro' | 'beyaynetu';
+}
 
+export interface MisaWalletMetrics {
+  remaining_days: number;
+  remaining_etb: number;
+  green_percent: number;
+  red_percent: number;
+  card_state: 'green_full' | 'green_partial' | 'red_empty';
+}
 
+export interface MisaTeamMember extends MisaWalletMetrics {
+  id: number;
+  team_id: number;
+  slot_number: number;
+  user_id: number | null;
+  member_name: string;
+  phone: string | null;
+  wallet_card_code: string;
+  lat: number;
+  lng: number;
+  distance_meters: number;
+  preferred_food_id: string;
+  paid_days: number;
+  used_days: number;
+  equb_contributions: number;
+  is_creator: number;
+  created_at: string;
+}
+
+export interface MisaWalletTransaction {
+  id: number;
+  team_id: number;
+  member_id: number | null;
+  actor_name: string;
+  tx_type: 'topup_all' | 'equb_turn' | 'member_topup' | 'daily_order' | 'free_reward';
+  days_delta: number;
+  amount_etb: number;
+  payment_method: string;
+  payment_reference: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface MisaOrderItemEntry {
+  member_id?: number;
+  slot_number: number;
+  member_name: string;
+  food_id: string;
+  food_name_en: string;
+  food_name_am: string;
+  price_etb: number;
+}
+
+export interface MisaOrder {
+  id: number;
+  team_id: number;
+  order_code: string;
+  day_number: number;
+  service_mode: 'mesob' | 'separate';
+  items: MisaOrderItemEntry[];
+  member_count: number;
+  total_etb: number;
+  is_free_reward: number;
+  delivery_to_name: string;
+  delivery_location: string;
+  status: string;
+  created_at: string;
+}
+
+export interface MisaTeamLookup {
+  id: number;
+  team_code: string;
+  team_name: string;
+  creator_name: string;
+  location_name: string;
+  base_lat: number;
+  base_lng: number;
+  service_mode: 'mesob' | 'separate';
+  payment_mode: 'single_payer' | 'equb';
+  plan_days: number;
+  member_count: number;
+  max_members: number;
+}
+
+export interface MisaTeam {
+  id: number;
+  team_code: string;
+  team_name: string;
+  creator_user_id: number;
+  creator_name: string;
+  location_name: string;
+  base_lat: number;
+  base_lng: number;
+  service_mode: 'mesob' | 'separate';
+  payment_mode: 'single_payer' | 'equb';
+  plan_days: number;
+  paid_days: number;
+  used_days: number;
+  streak_days: number;
+  free_meals_unlocked: number;
+  free_meals_claimed: number;
+  equb_round: number;
+  created_at: string;
+  available_free_meals: number;
+  wallet_card: MisaWalletMetrics & {
+    total_team_remaining_etb: number;
+  };
+  members: MisaTeamMember[];
+  transactions: MisaWalletTransaction[];
+  orders: MisaOrder[];
+}

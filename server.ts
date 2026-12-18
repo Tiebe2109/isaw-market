@@ -8100,6 +8100,1623 @@ app.get('/api/admin/service-requests', authenticateToken, requireRole('admin'), 
 });
 
 // ============================================================================
+// ምሳ በ 150 (MISA BE 150) — TEAM LUNCH, 100M RADIUS, ISAW WALLET CARD & EQUB
+// ============================================================================
+
+const MISA_150_MENU = [
+  {
+    id: 'beyaynetu',
+    name_en: 'Beyeayinet',
+    name_am: 'በያይነቱ',
+    description: 'Traditional teff injera topped with misir wot, kik alicha, gomen, key sir, and shiro.',
+    price_etb: 150,
+    tag: 'Fasting / Vegan',
+    image_key: 'beyaynetu',
+  },
+  {
+    id: 'shiro',
+    name_en: 'Shiro',
+    name_am: 'ሽሮ',
+    description: 'Classic spiced roasted chickpea shiro wot served hot with fresh teff injera.',
+    price_etb: 150,
+    tag: 'Classic Lunch',
+    image_key: 'shiro',
+  },
+  {
+    id: 'tegabino',
+    name_en: 'Tegabino',
+    name_am: 'ተጋቢኖ',
+    description: 'Bubbling clay-pot tegabino shiro topped with spiced oil or kibbeh, mitmita, and rolled injera.',
+    price_etb: 150,
+    tag: 'Hot Clay Pot',
+    image_key: 'shiro',
+  },
+  {
+    id: 'pasta_besigo',
+    name_en: 'Pasta Besigo',
+    name_am: 'ፓስታ በስጎ',
+    description: 'Spaghetti or macaroni simmered in savory Ethiopian-style spiced meat (sigo) tomato sauce.',
+    price_etb: 150,
+    tag: 'Meat Sauce',
+    image_key: 'mesob',
+  },
+  {
+    id: 'pasta_beatikilit',
+    name_en: 'Pasta Be Atikilit',
+    name_am: 'ፓስታ በአትክልት',
+    description: 'Pasta tossed with sautéed carrots, cabbage, potatoes, garlic, and tomato sauce.',
+    price_etb: 150,
+    tag: 'Veggie Pasta',
+    image_key: 'beyaynetu',
+  },
+  {
+    id: 'atikilit',
+    name_en: 'Atikilit',
+    name_am: 'አትክልት',
+    description: 'Warm turmeric-spiced mixed vegetables (potato, carrot, cabbage, green chili) over injera.',
+    price_etb: 150,
+    tag: 'Mixed Veggies',
+    image_key: 'beyaynetu',
+  },
+] as const;
+
+function calcHaversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
+
+function buildWalletCardMetrics(paidDays: number, usedDays: number, planDays: number) {
+  const safePlan = Math.max(1, Number(planDays) || 5);
+  const remaining = Math.max(0, Number(paidDays || 0) - Number(usedDays || 0));
+  const clampedForRatio = Math.min(safePlan, remaining);
+  const greenPercent = remaining <= 0 ? 0 : Math.min(100, Math.round((clampedForRatio / safePlan) * 100));
+  const redPercent = 100 - greenPercent;
+  const cardState: 'green_full' | 'green_partial' | 'red_empty' =
+    remaining <= 0 ? 'red_empty' : greenPercent >= 100 ? 'green_full' : 'green_partial';
+  return {
+    remaining_days: remaining,
+    remaining_etb: remaining * 150,
+    green_percent: greenPercent,
+    red_percent: redPercent,
+    card_state: cardState,
+  };
+}
+
+async function hydrateMisaTeam(teamId: number) {
+  const team = await db.get<{
+    id: number;
+    team_code: string;
+    team_name: string;
+    creator_user_id: number;
+    creator_name: string;
+    location_name: string;
+    base_lat: number;
+    base_lng: number;
+    service_mode: 'mesob' | 'separate';
+    payment_mode: 'single_payer' | 'equb';
+    plan_days: number;
+    paid_days: number;
+    used_days: number;
+    streak_days: number;
+    free_meals_unlocked: number;
+    free_meals_claimed: number;
+    equb_round: number;
+    created_at: string;
+  }>(`SELECT * FROM misa_teams WHERE id = ?`, teamId);
+  if (!team) return null;
+
+  const membersRaw = await db.all<{
+    id: number;
+    team_id: number;
+    slot_number: number;
+    user_id: number | null;
+    member_name: string;
+    phone: string | null;
+    wallet_card_code: string;
+    lat: number;
+    lng: number;
+    distance_meters: number;
+    preferred_food_id: string;
+    paid_days: number;
+    used_days: number;
+    equb_contributions: number;
+    is_creator: number;
+    created_at: string;
+  }>(`SELECT * FROM misa_team_members WHERE team_id = ? ORDER BY slot_number ASC`, teamId);
+
+  const members = membersRaw.map((m) => ({
+    ...m,
+    ...buildWalletCardMetrics(m.paid_days, m.used_days, team.plan_days),
+  }));
+
+  const teamRemainingMin =
+    members.length > 0
+      ? Math.min(...members.map((m) => m.remaining_days))
+      : Math.max(0, team.paid_days - team.used_days);
+  const teamEffectivePaid = team.used_days + teamRemainingMin;
+  const teamCard = buildWalletCardMetrics(teamEffectivePaid, team.used_days, team.plan_days);
+
+  const transactions = await db.all(
+    `SELECT * FROM misa_wallet_transactions WHERE team_id = ? ORDER BY id DESC LIMIT 15`,
+    teamId
+  );
+  const ordersRaw = await db.all<{
+    id: number;
+    team_id: number;
+    order_code: string;
+    day_number: number;
+    service_mode: 'mesob' | 'separate';
+    items_json: string;
+    member_count: number;
+    total_etb: number;
+    is_free_reward: number;
+    delivery_to_name: string;
+    delivery_location: string;
+    status: string;
+    created_at: string;
+  }>(`SELECT * FROM misa_orders WHERE team_id = ? ORDER BY id DESC LIMIT 15`, teamId);
+
+  const orders = ordersRaw.map((o) => {
+    let items: unknown[] = [];
+    try {
+      items = JSON.parse(o.items_json);
+    } catch {
+      items = [];
+    }
+    return { ...o, items };
+  });
+
+  const availableRewards = Math.max(0, team.free_meals_unlocked - team.free_meals_claimed);
+  return {
+    ...team,
+    wallet_card: {
+      ...teamCard,
+      total_team_remaining_etb: teamRemainingMin * Math.max(1, members.length) * 150,
+    },
+    available_free_meals: availableRewards,
+    members,
+    transactions,
+    orders,
+  };
+}
+
+app.get('/api/misa/foods', (_req, res) => {
+  res.json(MISA_150_MENU);
+});
+
+app.get('/api/misa/teams', authenticateToken, async (req: AuthedRequest, res) => {
+  const rows = await db.all<{ id: number }>(
+    `SELECT DISTINCT t.id
+     FROM misa_teams t
+     LEFT JOIN misa_team_members m ON m.team_id = t.id
+     WHERE t.creator_user_id = ? OR m.user_id = ?
+     ORDER BY t.id DESC`,
+    req.user!.id,
+    req.user!.id
+  );
+  const hydrated = [];
+  for (const r of rows) {
+    const t = await hydrateMisaTeam(r.id);
+    if (t) hydrated.push(t);
+  }
+  res.json(hydrated);
+});
+
+app.get('/api/misa/teams/lookup/:code', authenticateToken, async (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (!code) {
+    res.status(400).json({ error: 'Enter a team invite code (e.g. MISA-4821).' });
+    return;
+  }
+  const team = await db.get<{
+    id: number;
+    team_code: string;
+    team_name: string;
+    creator_name: string;
+    location_name: string;
+    base_lat: number;
+    base_lng: number;
+    service_mode: string;
+    payment_mode: string;
+    plan_days: number;
+  }>(`SELECT id, team_code, team_name, creator_name, location_name, base_lat, base_lng, service_mode, payment_mode, plan_days FROM misa_teams WHERE UPPER(team_code) = ?`, code);
+  if (!team) {
+    res.status(404).json({ error: `No ምሳ በ 150 team found for code "${code}".` });
+    return;
+  }
+  const cntRow = await db.get<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM misa_team_members WHERE team_id = ?`,
+    team.id
+  );
+  res.json({ ...team, member_count: Number(cntRow?.cnt || 0), max_members: 5 });
+});
+
+app.post('/api/misa/teams', authenticateToken, async (req: AuthedRequest, res) => {
+  const {
+    subcity,
+    creator_name,
+    creator_phone,
+    specific_place,
+    team_name,
+    location_name,
+    service_mode,
+    payment_mode,
+    plan_days,
+    creator_preferred_food_id,
+    initial_members,
+  } = req.body as {
+    subcity?: string;
+    creator_name?: string;
+    creator_phone?: string;
+    specific_place?: string;
+    team_name?: string;
+    location_name?: string;
+    service_mode?: string;
+    payment_mode?: string;
+    plan_days?: number;
+    creator_preferred_food_id?: string;
+    initial_members?: Array<{
+      name?: string;
+      phone?: string;
+      preferred_food_id?: string;
+    }>;
+  };
+
+  const resolvedSubcity = subcity?.trim() || 'Bole';
+  const resolvedPlace = (specific_place || location_name || '').trim();
+  const resolvedCreatorName = (creator_name || req.user!.name || '').trim();
+  const fallbackUserPhone =
+    req.user!.phone && !req.user!.phone.startsWith('google:') && !req.user!.phone.startsWith('firebase:')
+      ? req.user!.phone
+      : '';
+  const resolvedPhone = (creator_phone || fallbackUserPhone).trim();
+
+  if (resolvedCreatorName.length < 2) {
+    res.status(400).json({ error: 'Creator name is required.' });
+    return;
+  }
+  if (resolvedPhone.length < 7) {
+    res.status(400).json({ error: 'Valid phone number is required.' });
+    return;
+  }
+  if (resolvedPlace.length < 2) {
+    res.status(400).json({ error: 'Specific place (building, road, office) is required.' });
+    return;
+  }
+
+  const combinedLocation = `${resolvedPlace} (${resolvedSubcity})`;
+  const resolvedTeamName = team_name?.trim() || `${resolvedPlace} Team`;
+  const lat = 9.0054;
+  const lng = 38.7636;
+
+  const safeService: 'mesob' | 'separate' = service_mode === 'separate' ? 'separate' : 'mesob';
+  const safePayment: 'single_payer' | 'equb' = payment_mode === 'equb' ? 'equb' : 'single_payer';
+  const safePlanDays = Math.min(14, Math.max(1, Math.round(Number(plan_days) || 5)));
+  const validFoodIds = new Set<string>(MISA_150_MENU.map((f) => f.id));
+  const creatorFood =
+    creator_preferred_food_id && validFoodIds.has(creator_preferred_food_id)
+      ? creator_preferred_food_id
+      : 'beyaynetu';
+
+  const extras = Array.isArray(initial_members)
+    ? initial_members.filter((m) => m?.name && m.name.trim().length >= 2).slice(0, 4)
+    : [];
+
+  const teamSuffix = String(Math.floor(1000 + Math.random() * 9000));
+  const teamCode = `MISA-${teamSuffix}`;
+
+  const createdTeamId = await db.transaction(async (tx) => {
+    const tRes = await tx.run(
+      `INSERT INTO misa_teams
+       (team_code, team_name, creator_user_id, creator_name, location_name, base_lat, base_lng, service_mode, payment_mode, plan_days)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      teamCode,
+      resolvedTeamName,
+      req.user!.id,
+      resolvedCreatorName,
+      combinedLocation,
+      lat,
+      lng,
+      safeService,
+      safePayment,
+      safePlanDays
+    );
+    const tId = Number(tRes.lastInsertRowid);
+
+    await tx.run(
+      `INSERT INTO misa_team_members
+       (team_id, slot_number, user_id, member_name, phone, wallet_card_code, lat, lng, distance_meters, preferred_food_id, is_creator)
+       VALUES (?, 1, ?, ?, ?, ?, ?, ?, 0, ?, 1)`,
+      tId,
+      req.user!.id,
+      resolvedCreatorName,
+      resolvedPhone || null,
+      `ISAW-WC-${teamSuffix}-1`,
+      lat,
+      lng,
+      creatorFood
+    );
+
+    let slot = 2;
+    for (const m of extras) {
+      const foodId = m.preferred_food_id && validFoodIds.has(m.preferred_food_id) ? m.preferred_food_id : 'shiro';
+      await tx.run(
+        `INSERT INTO misa_team_members
+         (team_id, slot_number, user_id, member_name, phone, wallet_card_code, lat, lng, distance_meters, preferred_food_id, is_creator)
+         VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 0, ?, 0)`,
+        tId,
+        slot,
+        m.name!.trim(),
+        m.phone?.trim() || null,
+        `ISAW-WC-${teamSuffix}-${slot}`,
+        lat,
+        lng,
+        foodId
+      );
+      slot++;
+    }
+
+    return tId;
+  });
+
+  const hydrated = await hydrateMisaTeam(createdTeamId);
+  res.status(201).json({ success: true, team: hydrated });
+});
+
+async function addOrJoinMisaMember(params: {
+  teamId: number;
+  actingUserId: number;
+  attachUserId: number | null;
+  memberName: string;
+  phone?: string | null;
+  preferredFoodId?: string;
+}) {
+  const team = await db.get<{
+    id: number;
+    team_code: string;
+    creator_user_id: number;
+    location_name: string;
+    base_lat: number;
+    base_lng: number;
+    payment_mode: string;
+    paid_days: number;
+    used_days: number;
+  }>(`SELECT * FROM misa_teams WHERE id = ?`, params.teamId);
+
+  if (!team) {
+    return { status: 404, error: 'Team not found.' };
+  }
+
+  const existingMembers = await db.all<{ slot_number: number; user_id: number | null }>(
+    `SELECT slot_number, user_id FROM misa_team_members WHERE team_id = ? ORDER BY slot_number ASC`,
+    team.id
+  );
+  if (existingMembers.length >= 5) {
+    return { status: 400, error: 'This team already has all 5 members.' };
+  }
+  if (params.attachUserId && existingMembers.some((m) => m.user_id === params.attachUserId)) {
+    return { status: 409, error: 'Your account is already a member of this team.' };
+  }
+
+  const usedSlots = new Set(existingMembers.map((m) => m.slot_number));
+  let nextSlot = 1;
+  while (usedSlots.has(nextSlot) && nextSlot <= 5) nextSlot++;
+  if (nextSlot > 5) {
+    return { status: 400, error: 'All 5 slots are full.' };
+  }
+
+  const validFoodIds = new Set<string>(MISA_150_MENU.map((f) => f.id));
+  const foodId =
+    params.preferredFoodId && validFoodIds.has(params.preferredFoodId) ? params.preferredFoodId : 'beyaynetu';
+  const suffix = team.team_code.replace('MISA-', '') || String(team.id);
+  const walletCode = `ISAW-WC-${suffix}-${nextSlot}`;
+
+  const initialPaid = team.payment_mode === 'single_payer' ? team.paid_days : 0;
+  const initialUsed = team.payment_mode === 'single_payer' ? team.used_days : 0;
+
+  await db.run(
+    `INSERT INTO misa_team_members
+     (team_id, slot_number, user_id, member_name, phone, wallet_card_code, lat, lng, distance_meters, preferred_food_id, paid_days, used_days, is_creator)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0)`,
+    team.id,
+    nextSlot,
+    params.attachUserId,
+    params.memberName,
+    params.phone || null,
+    walletCode,
+    team.base_lat,
+    team.base_lng,
+    foodId,
+    initialPaid,
+    initialUsed
+  );
+
+  return { status: 201, team: await hydrateMisaTeam(team.id) };
+}
+
+app.post('/api/misa/teams/:id/members', authenticateToken, async (req: AuthedRequest, res) => {
+  const teamId = Number(req.params.id);
+  const team = await db.get<{ creator_user_id: number }>(
+    `SELECT creator_user_id FROM misa_teams WHERE id = ?`,
+    teamId
+  );
+  if (!team) {
+    res.status(404).json({ error: 'Team not found.' });
+    return;
+  }
+  if (team.creator_user_id !== req.user!.id && req.user!.role !== 'admin') {
+    res.status(403).json({ error: 'Only the team creator can directly add teammates (or teammates can join with the invite code).' });
+    return;
+  }
+  const { member_name, phone, preferred_food_id } = req.body as {
+    member_name?: string;
+    phone?: string;
+    preferred_food_id?: string;
+  };
+  if (!member_name?.trim() || member_name.trim().length < 2) {
+    res.status(400).json({ error: 'Member name (at least 2 characters) is required.' });
+    return;
+  }
+
+  const result = await addOrJoinMisaMember({
+    teamId,
+    actingUserId: req.user!.id,
+    attachUserId: null,
+    memberName: member_name.trim(),
+    phone: phone?.trim() || null,
+    preferredFoodId: preferred_food_id,
+  });
+  if (result.error) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.status(201).json({ success: true, team: result.team });
+});
+
+app.post('/api/misa/teams/join', authenticateToken, async (req: AuthedRequest, res) => {
+  const { team_code, member_name, phone, preferred_food_id } = req.body as {
+    team_code?: string;
+    member_name?: string;
+    phone?: string;
+    preferred_food_id?: string;
+  };
+  const code = String(team_code || '').trim().toUpperCase();
+  if (!code) {
+    res.status(400).json({ error: 'Team invite code is required.' });
+    return;
+  }
+  const team = await db.get<{ id: number }>(`SELECT id FROM misa_teams WHERE UPPER(team_code) = ?`, code);
+  if (!team) {
+    res.status(404).json({ error: `Team code "${code}" not found.` });
+    return;
+  }
+
+  const userPhone =
+    phone?.trim() ||
+    (req.user!.phone && !req.user!.phone.startsWith('google:') && !req.user!.phone.startsWith('firebase:')
+      ? req.user!.phone
+      : null);
+
+  const result = await addOrJoinMisaMember({
+    teamId: team.id,
+    actingUserId: req.user!.id,
+    attachUserId: req.user!.id,
+    memberName: member_name?.trim() || req.user!.name,
+    phone: userPhone,
+    preferredFoodId: preferred_food_id,
+  });
+  if (result.error) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.status(201).json({ success: true, team: result.team });
+});
+
+app.patch('/api/misa/teams/:id/settings', authenticateToken, async (req: AuthedRequest, res) => {
+  const teamId = Number(req.params.id);
+  const team = await db.get<{ id: number; creator_user_id: number }>(
+    `SELECT id, creator_user_id FROM misa_teams WHERE id = ?`,
+    teamId
+  );
+  if (!team) {
+    res.status(404).json({ error: 'Team not found.' });
+    return;
+  }
+  const membership = await db.get<{ id: number }>(
+    `SELECT id FROM misa_team_members WHERE team_id = ? AND user_id = ?`,
+    teamId,
+    req.user!.id
+  );
+  const isCreator = team.creator_user_id === req.user!.id || req.user!.role === 'admin';
+  if (!isCreator && !membership) {
+    res.status(403).json({ error: 'You do not belong to this team.' });
+    return;
+  }
+
+  const {
+    service_mode,
+    payment_mode,
+    plan_days,
+    member_id,
+    preferred_food_id,
+    member_selections,
+  } = req.body as {
+    service_mode?: 'mesob' | 'separate';
+    payment_mode?: 'single_payer' | 'equb';
+    plan_days?: number;
+    member_id?: number;
+    preferred_food_id?: string;
+    member_selections?: Array<{ member_id: number; preferred_food_id: string }>;
+  };
+
+  if (isCreator) {
+    if (service_mode === 'mesob' || service_mode === 'separate') {
+      await db.run(`UPDATE misa_teams SET service_mode = ? WHERE id = ?`, service_mode, teamId);
+    }
+    if (payment_mode === 'single_payer' || payment_mode === 'equb') {
+      await db.run(`UPDATE misa_teams SET payment_mode = ? WHERE id = ?`, payment_mode, teamId);
+    }
+    if (plan_days !== undefined) {
+      const safeDays = Math.min(14, Math.max(1, Math.round(Number(plan_days) || 5)));
+      await db.run(`UPDATE misa_teams SET plan_days = ? WHERE id = ?`, safeDays, teamId);
+    }
+  }
+
+  const validFoodIds = new Set<string>(MISA_150_MENU.map((f) => f.id));
+  const selectionPairs: Array<{ member_id: number; preferred_food_id: string }> = [];
+  if (member_id && preferred_food_id) {
+    selectionPairs.push({ member_id: Number(member_id), preferred_food_id });
+  }
+  if (Array.isArray(member_selections)) {
+    for (const s of member_selections) {
+      if (s && s.member_id && s.preferred_food_id) {
+        selectionPairs.push({ member_id: Number(s.member_id), preferred_food_id: s.preferred_food_id });
+      }
+    }
+  }
+
+  for (const pair of selectionPairs) {
+    if (!validFoodIds.has(pair.preferred_food_id)) continue;
+    const targetMember = await db.get<{ id: number; user_id: number | null }>(
+      `SELECT id, user_id FROM misa_team_members WHERE id = ? AND team_id = ?`,
+      pair.member_id,
+      teamId
+    );
+    if (targetMember && (isCreator || targetMember.user_id === req.user!.id)) {
+      await db.run(
+        `UPDATE misa_team_members SET preferred_food_id = ? WHERE id = ?`,
+        pair.preferred_food_id,
+        targetMember.id
+      );
+    }
+  }
+
+  res.json({ success: true, team: await hydrateMisaTeam(teamId) });
+});
+
+app.post('/api/misa/teams/:id/pay', authenticateToken, async (req: AuthedRequest, res) => {
+  const teamId = Number(req.params.id);
+  const team = await db.get<{
+    id: number;
+    team_name: string;
+    creator_user_id: number;
+    payment_mode: string;
+    plan_days: number;
+    paid_days: number;
+    used_days: number;
+    equb_round: number;
+  }>(`SELECT * FROM misa_teams WHERE id = ?`, teamId);
+  if (!team) {
+    res.status(404).json({ error: 'Team not found.' });
+    return;
+  }
+
+  const members = await db.all<{
+    id: number;
+    slot_number: number;
+    user_id: number | null;
+    member_name: string;
+    paid_days: number;
+    used_days: number;
+  }>(`SELECT * FROM misa_team_members WHERE team_id = ? ORDER BY slot_number ASC`, teamId);
+  const isMember =
+    team.creator_user_id === req.user!.id ||
+    req.user!.role === 'admin' ||
+    members.some((m) => m.user_id === req.user!.id);
+  if (!isMember) {
+    res.status(403).json({ error: 'Only team members can fund this iSaw Wallet Card.' });
+    return;
+  }
+
+  const { scope, member_id, days, payment_method, payment_reference } = req.body as {
+    scope?: 'team_plan' | 'equb_round' | 'member';
+    member_id?: number;
+    days?: number;
+    payment_method?: string;
+    payment_reference?: string;
+  };
+
+  const payMethod = payment_method?.trim() || 'Telebirr';
+  const payRef = payment_reference?.trim() || `M150-${Math.floor(100000 + Math.random() * 900000)}`;
+  const targetDays = Math.min(14, Math.max(1, Math.round(Number(days) || team.plan_days || 5)));
+
+  await db.transaction(async (tx) => {
+    if (scope === 'member' && member_id) {
+      const m = members.find((x) => x.id === Number(member_id));
+      if (!m) throw new Error('Member not found.');
+      const amount = targetDays * 150;
+      await tx.run(`UPDATE misa_team_members SET paid_days = paid_days + ? WHERE id = ?`, targetDays, m.id);
+      await tx.run(
+        `INSERT INTO misa_wallet_transactions (team_id, member_id, actor_name, tx_type, days_delta, amount_etb, payment_method, payment_reference, note)
+         VALUES (?, ?, ?, 'member_topup', ?, ?, ?, ?, ?)`,
+        teamId,
+        m.id,
+        m.member_name,
+        targetDays,
+        amount,
+        payMethod,
+        payRef,
+        `${m.member_name} funded ${targetDays} day(s) on iSaw Wallet Card`
+      );
+      return;
+    }
+
+    if (scope === 'equb_round') {
+      const payerIndex = (Math.max(1, team.equb_round) - 1) % Math.max(1, members.length);
+      const payer = members.find((m) => m.id === Number(member_id)) || members[payerIndex];
+      const memberCount = Math.max(1, members.length);
+      const amount = targetDays * memberCount * 150;
+
+      for (const m of members) {
+        await tx.run(`UPDATE misa_team_members SET paid_days = paid_days + ? WHERE id = ?`, targetDays, m.id);
+      }
+      if (payer) {
+        await tx.run(
+          `UPDATE misa_team_members SET equb_contributions = equb_contributions + 1 WHERE id = ?`,
+          payer.id
+        );
+      }
+      const nextRound = (Math.max(1, team.equb_round) % memberCount) + 1;
+      await tx.run(
+        `UPDATE misa_teams SET paid_days = paid_days + ?, equb_round = ?, payment_mode = 'equb' WHERE id = ?`,
+        targetDays,
+        nextRound,
+        teamId
+      );
+      await tx.run(
+        `INSERT INTO misa_wallet_transactions (team_id, member_id, actor_name, tx_type, days_delta, amount_etb, payment_method, payment_reference, note)
+         VALUES (?, ?, ?, 'equb_turn', ?, ?, ?, ?, ?)`,
+        teamId,
+        payer?.id ?? null,
+        payer?.member_name || req.user!.name,
+        targetDays,
+        amount,
+        `Equb (${payMethod})`,
+        payRef,
+        `Equb Round #${team.equb_round} paid by ${payer?.member_name || req.user!.name} for ${memberCount} members × ${targetDays} day(s)`
+      );
+      return;
+    }
+
+    // Default: Single payer funds all team members upfront (day 1 -> full green!)
+    const payer = members.find((m) => m.id === Number(member_id)) || members[0];
+    const memberCount = Math.max(1, members.length);
+    const amount = targetDays * memberCount * 150;
+    for (const m of members) {
+      await tx.run(`UPDATE misa_team_members SET paid_days = paid_days + ? WHERE id = ?`, targetDays, m.id);
+    }
+    await tx.run(`UPDATE misa_teams SET paid_days = paid_days + ? WHERE id = ?`, targetDays, teamId);
+    await tx.run(
+      `INSERT INTO misa_wallet_transactions (team_id, member_id, actor_name, tx_type, days_delta, amount_etb, payment_method, payment_reference, note)
+       VALUES (?, ?, ?, 'topup_all', ?, ?, ?, ?, ?)`,
+      teamId,
+      payer?.id ?? null,
+      payer?.member_name || req.user!.name,
+      targetDays,
+      amount,
+      payMethod,
+      payRef,
+      `${payer?.member_name || req.user!.name} prepaid ${targetDays} day(s) for all ${memberCount} members (${amount.toLocaleString()} ETB)`
+    );
+  });
+
+  res.json({ success: true, team: await hydrateMisaTeam(teamId) });
+});
+
+app.post('/api/misa/teams/:id/order', authenticateToken, async (req: AuthedRequest, res) => {
+  const teamId = Number(req.params.id);
+  const team = await db.get<{
+    id: number;
+    team_name: string;
+    creator_user_id: number;
+    creator_name: string;
+    location_name: string;
+    base_lat: number;
+    base_lng: number;
+    service_mode: 'mesob' | 'separate';
+    plan_days: number;
+    paid_days: number;
+    used_days: number;
+    streak_days: number;
+  }>(`SELECT * FROM misa_teams WHERE id = ?`, teamId);
+  if (!team) {
+    res.status(404).json({ error: 'Team not found.' });
+    return;
+  }
+
+  const members = await db.all<{
+    id: number;
+    slot_number: number;
+    user_id: number | null;
+    member_name: string;
+    lat: number;
+    lng: number;
+    distance_meters: number;
+    preferred_food_id: string;
+    paid_days: number;
+    used_days: number;
+  }>(`SELECT * FROM misa_team_members WHERE team_id = ? ORDER BY slot_number ASC`, teamId);
+
+  const isMember =
+    team.creator_user_id === req.user!.id ||
+    req.user!.role === 'admin' ||
+    members.some((m) => m.user_id === req.user!.id);
+  if (!isMember) {
+    res.status(403).json({ error: 'Only team members can place a group lunch order.' });
+    return;
+  }
+  if (members.length < 5) {
+    res.status(400).json({
+      error: `ምሳ በ 150 group orders require 5 members (${members.length}/5 added so far). Add or invite ${5 - members.length} more teammate(s).`,
+    });
+    return;
+  }
+
+  const unpaid = members.filter((m) => m.paid_days - m.used_days < 1);
+  if (unpaid.length > 0) {
+    res.status(402).json({
+      error: `iSaw Wallet Card is RED for ${unpaid.map((u) => u.member_name).join(', ')}. Pay for today or fund the team plan first.`,
+    });
+    return;
+  }
+
+  const { service_mode, selections } = req.body as {
+    service_mode?: 'mesob' | 'separate';
+    selections?: Record<string, string>;
+  };
+  const chosenMode: 'mesob' | 'separate' =
+    service_mode === 'separate' || service_mode === 'mesob' ? service_mode : team.service_mode;
+
+  const menuMap = new Map<string, (typeof MISA_150_MENU)[number]>(
+    MISA_150_MENU.map((f) => [f.id, f])
+  );
+  const itemsPayload = members.map((m) => {
+    const reqFoodId = selections?.[String(m.id)] || m.preferred_food_id || 'beyaynetu';
+    const dish = menuMap.get(reqFoodId) || MISA_150_MENU[0];
+    return {
+      member_id: m.id,
+      slot_number: m.slot_number,
+      member_name: m.member_name,
+      food_id: dish.id,
+      food_name_en: dish.name_en,
+      food_name_am: dish.name_am,
+      price_etb: 150,
+    };
+  });
+
+  const orderCode = `M150-${Math.floor(100000 + Math.random() * 900000)}`;
+  const nextDayNum = team.used_days + 1;
+  const nextStreak = team.streak_days + 1;
+  const unlockedRewardNow = nextStreak > 0 && nextStreak % 5 === 0 ? 1 : 0;
+
+  await db.transaction(async (tx) => {
+    for (const item of itemsPayload) {
+      await tx.run(
+        `UPDATE misa_team_members SET used_days = used_days + 1, preferred_food_id = ? WHERE id = ?`,
+        item.food_id,
+        item.member_id
+      );
+    }
+
+    await tx.run(
+      `UPDATE misa_teams
+       SET used_days = used_days + 1,
+           service_mode = ?,
+           streak_days = ?,
+           free_meals_unlocked = free_meals_unlocked + ?
+       WHERE id = ?`,
+      chosenMode,
+      nextStreak,
+      unlockedRewardNow,
+      teamId
+    );
+
+    await tx.run(
+      `INSERT INTO misa_orders
+       (team_id, order_code, day_number, service_mode, items_json, member_count, total_etb, is_free_reward, delivery_to_name, delivery_location, status)
+       VALUES (?, ?, ?, ?, ?, 5, 750, 0, ?, ?, 'preparing')`,
+      teamId,
+      orderCode,
+      nextDayNum,
+      chosenMode,
+      JSON.stringify(itemsPayload),
+      team.creator_name,
+      team.location_name
+    );
+
+    await tx.run(
+      `INSERT INTO misa_wallet_transactions (team_id, member_id, actor_name, tx_type, days_delta, amount_etb, payment_method, payment_reference, note)
+       VALUES (?, NULL, ?, 'daily_order', -1, 750, 'iSaw Wallet Card', ?, ?)`,
+      teamId,
+      req.user!.name,
+      orderCode,
+      `Day #${nextDayNum} lunch ordered (${chosenMode === 'mesob' ? '5 Foods in 1 Mesob' : '5 Separate Dishes'}) — 1 day deducted from each wallet card`
+    );
+  });
+
+  if (unlockedRewardNow) {
+    await createNotification(
+      team.creator_user_id,
+      `Free Meal Unlocked (${team.team_name})`,
+      `All 5 members ordered for 5 days! Claim 1 free 150 ETB meal delivered to ${team.creator_name}.`,
+      'system',
+      'misa150'
+    );
+  }
+
+  res.status(201).json({
+    success: true,
+    order_code: orderCode,
+    unlocked_free_meal: unlockedRewardNow > 0,
+    team: await hydrateMisaTeam(teamId),
+  });
+});
+
+app.post('/api/misa/teams/:id/claim-reward', authenticateToken, async (req: AuthedRequest, res) => {
+  const teamId = Number(req.params.id);
+  const team = await db.get<{
+    id: number;
+    team_name: string;
+    creator_user_id: number;
+    creator_name: string;
+    location_name: string;
+    free_meals_unlocked: number;
+    free_meals_claimed: number;
+    used_days: number;
+  }>(`SELECT * FROM misa_teams WHERE id = ?`, teamId);
+  if (!team) {
+    res.status(404).json({ error: 'Team not found.' });
+    return;
+  }
+
+  const membership = await db.get<{ id: number }>(
+    `SELECT id FROM misa_team_members WHERE team_id = ? AND user_id = ?`,
+    teamId,
+    req.user!.id
+  );
+  if (team.creator_user_id !== req.user!.id && !membership && req.user!.role !== 'admin') {
+    res.status(403).json({ error: 'Only team members can claim this reward.' });
+    return;
+  }
+  if (team.free_meals_unlocked <= team.free_meals_claimed) {
+    res.status(400).json({ error: 'Order for 5 full days with all 5 members to unlock your next free meal.' });
+    return;
+  }
+
+  const { food_id } = req.body as { food_id?: string };
+  const dish = MISA_150_MENU.find((f) => f.id === food_id) || MISA_150_MENU[0];
+  const rewardCode = `M150-FREE-${Math.floor(10000 + Math.random() * 90000)}`;
+
+  await db.transaction(async (tx) => {
+    await tx.run(
+      `UPDATE misa_teams SET free_meals_claimed = free_meals_claimed + 1 WHERE id = ?`,
+      teamId
+    );
+    await tx.run(
+      `INSERT INTO misa_orders
+       (team_id, order_code, day_number, service_mode, items_json, member_count, total_etb, is_free_reward, delivery_to_name, delivery_location, status)
+       VALUES (?, ?, ?, 'separate', ?, 1, 0, 1, ?, ?, 'dispatched_free_reward')`,
+      teamId,
+      rewardCode,
+      team.used_days,
+      JSON.stringify([
+        {
+          slot_number: 1,
+          member_name: `${team.creator_name} (Team Creator Bonus)`,
+          food_id: dish.id,
+          food_name_en: dish.name_en,
+          food_name_am: dish.name_am,
+          price_etb: 0,
+        },
+      ]),
+      team.creator_name,
+      team.location_name
+    );
+    await tx.run(
+      `INSERT INTO misa_wallet_transactions (team_id, member_id, actor_name, tx_type, days_delta, amount_etb, payment_method, payment_reference, note)
+       VALUES (?, NULL, ?, 'free_reward', 0, 0, '5-Day Streak Reward', ?, ?)`,
+      teamId,
+      team.creator_name,
+      rewardCode,
+      `Free 150 ETB bonus meal (${dish.name_en}) dispatched to team creator ${team.creator_name}`
+    );
+  });
+
+  res.status(201).json({
+    success: true,
+    reward_code: rewardCode,
+    delivered_to: team.creator_name,
+    team: await hydrateMisaTeam(teamId),
+  });
+});
+
+// ============================================================================
+// DELALAW (BROKER: HOUSES SELL/BUY/RENT & HOME HELPER HIRING / WORK)
+// ============================================================================
+
+const DELALAW_BROKER_PHONE = '0949497301';
+const DELALAW_BROKER_TELEGRAM = 'https://t.me/+5ac4KFKKo_xlZDI8';
+
+async function resolveOptionalUser(req: AuthedRequest) {
+  try {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    if (!token) return null;
+    const decoded = verifyToken(token);
+    if (!decoded) return null;
+    const user = await db.get<AuthedRequest['user']>(
+      `SELECT id, name, phone, email, role, region, pickup_address, is_online, status, auth_provider, avatar_url
+       FROM users WHERE id = ?`,
+      decoded.id
+    );
+    if (!user || user.status === 'suspended' || user.status === 'inactive') return null;
+    req.user = user;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+function parseBrokerPhone(raw?: string | null): string | null {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return null;
+  const local = normalizeLocalEthiopianPhone(cleaned);
+  if (!local) return null;
+  if (/^0[79]\d{8}$/.test(local)) return local;
+  return null;
+}
+
+function genDelalawCode(prefix: string): string {
+  const num = crypto.randomInt(100000, 999999);
+  return `${prefix}-${num}`;
+}
+
+app.get('/api/delalaw/overview', async (req: AuthedRequest, res) => {
+  const currentUser = await resolveOptionalUser(req);
+  const isAdmin = currentUser?.role === 'admin';
+
+  const housesRaw = await db.all<{
+    id: number;
+    listing_code: string;
+    user_id: number | null;
+    listing_type: 'sell' | 'rent';
+    title: string;
+    subcity: string;
+    known_place: string;
+    price_etb: number;
+    bedrooms: number | null;
+    area_sqm: number | null;
+    description: string | null;
+    owner_name: string | null;
+    owner_phone: string;
+    status: 'active' | 'pending' | 'closed';
+    created_at: string;
+  }>(
+    isAdmin
+      ? `SELECT * FROM delalaw_houses ORDER BY id DESC LIMIT 100`
+      : `SELECT id, listing_code, user_id, listing_type, title, subcity, known_place, price_etb, bedrooms, area_sqm, description, status, created_at
+         FROM delalaw_houses
+         WHERE status = 'active'
+         ORDER BY id DESC LIMIT 100`
+  );
+
+  const helpersRaw = await db.all<{
+    id: number;
+    helper_code: string;
+    user_id: number | null;
+    full_name: string;
+    preferred_subcity: string;
+    preferred_place: string;
+    worker_phone: string;
+    min_salary_etb: number;
+    work_arrangement: 'live_in' | 'daily_commute' | 'flexible';
+    skills_note: string | null;
+    status: 'available' | 'placed' | 'paused';
+    created_at: string;
+  }>(
+    isAdmin
+      ? `SELECT * FROM delalaw_helpers ORDER BY id DESC LIMIT 100`
+      : `SELECT id, helper_code, user_id, full_name, preferred_subcity, preferred_place, min_salary_etb, work_arrangement, skills_note, status, created_at
+         FROM delalaw_helpers
+         WHERE status = 'available'
+         ORDER BY id DESC LIMIT 100`
+  );
+
+  const hireRequestsRaw = await db.all<{
+    id: number;
+    request_code: string;
+    helper_id: number | null;
+    employer_name: string;
+    employer_phone: string;
+    work_subcity: string;
+    work_place: string;
+    max_salary_etb: number;
+    notes: string | null;
+    status: 'open' | 'matched' | 'closed';
+    created_at: string;
+    helper_name?: string | null;
+    helper_code?: string | null;
+    worker_phone?: string | null;
+  }>(
+    isAdmin
+      ? `SELECT hr.*, h.full_name AS helper_name, h.helper_code AS helper_code, h.worker_phone AS worker_phone
+         FROM delalaw_hire_requests hr
+         LEFT JOIN delalaw_helpers h ON h.id = hr.helper_id
+         ORDER BY hr.id DESC LIMIT 100`
+      : `SELECT id, request_code, helper_id, work_subcity, work_place, max_salary_etb, notes, status, created_at
+         FROM delalaw_hire_requests
+         WHERE status = 'open'
+         ORDER BY id DESC LIMIT 50`
+  );
+
+  const houseInquiries = isAdmin
+    ? await db.all<{
+        id: number;
+        inquiry_code: string;
+        house_id: number | null;
+        inquiry_type: 'buy' | 'rent';
+        inquirer_name: string;
+        inquirer_phone: string;
+        preferred_subcity: string | null;
+        max_budget_etb: number | null;
+        message: string | null;
+        status: 'new' | 'contacted' | 'closed';
+        created_at: string;
+        listing_code?: string | null;
+        house_title?: string | null;
+        house_subcity?: string | null;
+        house_place?: string | null;
+        house_price_etb?: number | null;
+        owner_name?: string | null;
+        owner_phone?: string | null;
+      }>(
+        `SELECT inq.*, h.listing_code AS listing_code, h.title AS house_title, h.subcity AS house_subcity,
+                h.known_place AS house_place, h.price_etb AS house_price_etb,
+                h.owner_name AS owner_name, h.owner_phone AS owner_phone
+         FROM delalaw_house_inquiries inq
+         LEFT JOIN delalaw_houses h ON h.id = inq.house_id
+         ORDER BY inq.id DESC LIMIT 100`
+      )
+    : [];
+
+  // Enforce strict server-side projection: never serialize customer/worker/owner phone numbers unless admin
+  const houses = housesRaw.map((h) => ({
+    id: h.id,
+    listing_code: h.listing_code,
+    listing_type: h.listing_type,
+    title: h.title,
+    subcity: h.subcity,
+    known_place: h.known_place,
+    price_etb: h.price_etb,
+    bedrooms: h.bedrooms,
+    area_sqm: h.area_sqm,
+    description: h.description,
+    status: h.status,
+    created_at: h.created_at,
+    phone_hidden: !isAdmin,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+    ...(isAdmin ? { owner_name: h.owner_name, owner_phone: h.owner_phone } : {}),
+  }));
+
+  const helpers = helpersRaw.map((w) => ({
+    id: w.id,
+    helper_code: w.helper_code,
+    full_name: w.full_name,
+    preferred_subcity: w.preferred_subcity,
+    preferred_place: w.preferred_place,
+    min_salary_etb: w.min_salary_etb,
+    work_arrangement: w.work_arrangement,
+    skills_note: w.skills_note,
+    status: w.status,
+    created_at: w.created_at,
+    phone_hidden: !isAdmin,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+    ...(isAdmin ? { worker_phone: w.worker_phone } : {}),
+  }));
+
+  const hireRequests = hireRequestsRaw.map((hr) => ({
+    id: hr.id,
+    request_code: hr.request_code,
+    helper_id: hr.helper_id,
+    work_subcity: hr.work_subcity,
+    work_place: hr.work_place,
+    max_salary_etb: hr.max_salary_etb,
+    notes: hr.notes,
+    status: hr.status,
+    created_at: hr.created_at,
+    phone_hidden: !isAdmin,
+    broker_phone: DELALAW_BROKER_PHONE,
+    ...(isAdmin
+      ? {
+          employer_name: hr.employer_name,
+          employer_phone: hr.employer_phone,
+          helper_name: hr.helper_name ?? null,
+          helper_code: hr.helper_code ?? null,
+          worker_phone: hr.worker_phone ?? null,
+        }
+      : {}),
+  }));
+
+  res.json({
+    is_admin_view: isAdmin,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+    houses,
+    helpers,
+    hire_requests: hireRequests,
+    house_inquiries: houseInquiries,
+  });
+});
+
+app.post('/api/delalaw/houses', async (req: AuthedRequest, res) => {
+  const currentUser = await resolveOptionalUser(req);
+  if (!checkRateLimit('delalaw_house_post', getClientIp(req), 12, 15 * 60 * 1000)) {
+    res.status(429).json({ error: 'Too many house posts. Please try again in a few minutes.' });
+    return;
+  }
+
+  const {
+    listing_type,
+    title,
+    subcity,
+    known_place,
+    price_etb,
+    bedrooms,
+    area_sqm,
+    description,
+    owner_name,
+    owner_phone,
+  } = req.body as {
+    listing_type?: string;
+    title?: string;
+    subcity?: string;
+    known_place?: string;
+    price_etb?: number | string;
+    bedrooms?: number | string | null;
+    area_sqm?: number | string | null;
+    description?: string;
+    owner_name?: string;
+    owner_phone?: string;
+  };
+
+  const cleanType: 'sell' | 'rent' = listing_type === 'rent' ? 'rent' : 'sell';
+  const cleanSubcity = String(subcity || '').trim();
+  const cleanPlace = String(known_place || '').trim();
+  const numericPrice = Number(price_etb);
+  const validPhone = parseBrokerPhone(owner_phone);
+
+  if (!cleanSubcity) {
+    res.status(400).json({ error: 'Subcity is required.' });
+    return;
+  }
+  if (cleanPlace.length < 2) {
+    res.status(400).json({ error: 'Known place / landmark is required.' });
+    return;
+  }
+  if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+    res.status(400).json({ error: 'Enter a valid price in ETB.' });
+    return;
+  }
+  if (!validPhone) {
+    res.status(400).json({ error: 'Enter a valid Ethiopian phone number (09... or 07...).' });
+    return;
+  }
+
+  const bedNum = bedrooms !== undefined && bedrooms !== null && String(bedrooms).trim() !== ''
+    ? Math.max(0, Math.min(30, Math.round(Number(bedrooms))))
+    : null;
+  const sqmNum = area_sqm !== undefined && area_sqm !== null && String(area_sqm).trim() !== ''
+    ? Math.max(10, Math.min(50000, Math.round(Number(area_sqm))))
+    : null;
+
+  const autoTitle =
+    String(title || '').trim() ||
+    `${bedNum ? `${bedNum}-Bed ` : ''}House ${cleanType === 'sell' ? 'for Sale' : 'for Rent'} · ${cleanPlace}`;
+  const listingCode = genDelalawCode('DLH');
+
+  const ins = await db.run(
+    `INSERT INTO delalaw_houses
+     (listing_code, user_id, listing_type, title, subcity, known_place, price_etb, bedrooms, area_sqm, description, owner_name, owner_phone, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+    listingCode,
+    currentUser?.id ?? null,
+    cleanType,
+    autoTitle.slice(0, 200),
+    cleanSubcity.slice(0, 100),
+    cleanPlace.slice(0, 220),
+    numericPrice,
+    bedNum,
+    sqmNum,
+    description ? String(description).trim().slice(0, 1000) : null,
+    owner_name ? String(owner_name).trim().slice(0, 120) : currentUser?.name || null,
+    validPhone
+  );
+
+  await notifyAdmins(
+    `Delalaw House ${cleanType === 'sell' ? 'Sale' : 'Rent'} (${listingCode})`,
+    `${cleanSubcity} · ${cleanPlace} · ${numericPrice.toLocaleString()} ETB · Owner Phone: ${validPhone}`,
+    'delalaw',
+    'admin'
+  );
+  void notifyTelegramAdmins(
+    'delalaw_house',
+    `Delalaw New House (${cleanType.toUpperCase()})\nCode: ${listingCode}\nSubcity: ${cleanSubcity}\nPlace: ${cleanPlace}\nPrice: ${numericPrice.toLocaleString()} ETB\nOwner Phone: ${validPhone}`
+  );
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' });
+
+  res.status(201).json({
+    success: true,
+    id: ins.lastInsertRowid,
+    listing_code: listingCode,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+    message: 'House posted. Your phone number is hidden from public buyers and visible only to Admin.',
+  });
+});
+
+app.post('/api/delalaw/houses/inquire', async (req: AuthedRequest, res) => {
+  const currentUser = await resolveOptionalUser(req);
+  if (!checkRateLimit('delalaw_inq_post', getClientIp(req), 15, 15 * 60 * 1000)) {
+    res.status(429).json({ error: 'Too many requests. Please call 0949497301 directly.' });
+    return;
+  }
+
+  const { house_id, inquiry_type, inquirer_name, inquirer_phone, preferred_subcity, max_budget_etb, message } =
+    req.body as {
+      house_id?: number | null;
+      inquiry_type?: string;
+      inquirer_name?: string;
+      inquirer_phone?: string;
+      preferred_subcity?: string;
+      max_budget_etb?: number | string | null;
+      message?: string;
+    };
+
+  const cleanName = String(inquirer_name || '').trim();
+  const validPhone = parseBrokerPhone(inquirer_phone);
+  if (cleanName.length < 2) {
+    res.status(400).json({ error: 'Your name is required.' });
+    return;
+  }
+  if (!validPhone) {
+    res.status(400).json({ error: 'Enter a valid Ethiopian phone number (09... or 07...).' });
+    return;
+  }
+
+  let houseRow: {
+    id: number;
+    listing_code: string;
+    listing_type: 'sell' | 'rent';
+    subcity: string;
+    known_place: string;
+    price_etb: number;
+    owner_phone: string;
+  } | undefined;
+  if (house_id) {
+    houseRow = await db.get(
+      `SELECT id, listing_code, listing_type, subcity, known_place, price_etb, owner_phone FROM delalaw_houses WHERE id = ?`,
+      Number(house_id)
+    );
+    if (!houseRow) {
+      res.status(404).json({ error: 'Selected house listing was not found.' });
+      return;
+    }
+  }
+
+  const cleanType: 'buy' | 'rent' =
+    inquiry_type === 'rent' || houseRow?.listing_type === 'rent' ? 'rent' : 'buy';
+  const budget = max_budget_etb !== undefined && max_budget_etb !== null && String(max_budget_etb).trim() !== ''
+    ? Number(max_budget_etb)
+    : null;
+  const inquiryCode = genDelalawCode('DLI');
+
+  await db.run(
+    `INSERT INTO delalaw_house_inquiries
+     (inquiry_code, house_id, user_id, inquiry_type, inquirer_name, inquirer_phone, preferred_subcity, max_budget_etb, message, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`,
+    inquiryCode,
+    houseRow?.id ?? null,
+    currentUser?.id ?? null,
+    cleanType,
+    cleanName.slice(0, 120),
+    validPhone,
+    preferred_subcity ? String(preferred_subcity).trim().slice(0, 100) : houseRow?.subcity ?? null,
+    Number.isFinite(budget) && (budget ?? 0) > 0 ? budget : null,
+    message ? String(message).trim().slice(0, 1000) : null
+  );
+
+  await notifyAdmins(
+    `Delalaw House ${cleanType === 'buy' ? 'Buyer' : 'Renter'} Lead (${inquiryCode})`,
+    `${cleanName} (${validPhone}) interested in ${
+      houseRow
+        ? `${houseRow.listing_code} (${houseRow.subcity} · ${houseRow.known_place}, Owner: ${houseRow.owner_phone})`
+        : `${preferred_subcity || 'Addis Ababa'} house`
+    }`,
+    'delalaw',
+    'admin'
+  );
+  void notifyTelegramAdmins(
+    'delalaw_house_inquiry',
+    `Delalaw House Lead (${inquiryCode})\nClient: ${cleanName} (${validPhone})\nType: ${cleanType.toUpperCase()}${
+      houseRow
+        ? `\nHouse: ${houseRow.listing_code} (${houseRow.subcity} - ${houseRow.known_place})\nOwner Phone: ${houseRow.owner_phone}`
+        : `\nSubcity: ${preferred_subcity || 'Any'}`
+    }`
+  );
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' }, { roles: ['admin'] });
+
+  res.status(201).json({
+    success: true,
+    inquiry_code: inquiryCode,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+  });
+});
+
+app.post('/api/delalaw/helpers', async (req: AuthedRequest, res) => {
+  const currentUser = await resolveOptionalUser(req);
+  if (!checkRateLimit('delalaw_helper_post', getClientIp(req), 12, 15 * 60 * 1000)) {
+    res.status(429).json({ error: 'Too many submissions. Please contact 0949497301.' });
+    return;
+  }
+
+  const {
+    full_name,
+    preferred_subcity,
+    preferred_place,
+    worker_phone,
+    min_salary_etb,
+    work_arrangement,
+    skills_note,
+  } = req.body as {
+    full_name?: string;
+    preferred_subcity?: string;
+    preferred_place?: string;
+    worker_phone?: string;
+    min_salary_etb?: number | string;
+    work_arrangement?: string;
+    skills_note?: string;
+  };
+
+  const cleanName = String(full_name || '').trim();
+  const cleanSubcity = String(preferred_subcity || '').trim();
+  const cleanPlace = String(preferred_place || '').trim();
+  const validPhone = parseBrokerPhone(worker_phone);
+  const salaryNum = Number(min_salary_etb);
+
+  if (cleanName.length < 2) {
+    res.status(400).json({ error: 'Worker name is required.' });
+    return;
+  }
+  if (!cleanSubcity || cleanPlace.length < 2) {
+    res.status(400).json({ error: 'Preferred work subcity and specific place are required.' });
+    return;
+  }
+  if (!validPhone) {
+    res.status(400).json({ error: 'Enter a valid Ethiopian phone number (09... or 07...).' });
+    return;
+  }
+  if (!Number.isFinite(salaryNum) || salaryNum <= 0) {
+    res.status(400).json({ error: 'Enter a valid minimum monthly salary in ETB.' });
+    return;
+  }
+
+  const arrangement: 'live_in' | 'daily_commute' | 'flexible' =
+    work_arrangement === 'live_in' || work_arrangement === 'daily_commute'
+      ? work_arrangement
+      : 'flexible';
+  const helperCode = genDelalawCode('DLW');
+
+  const ins = await db.run(
+    `INSERT INTO delalaw_helpers
+     (helper_code, user_id, full_name, preferred_subcity, preferred_place, worker_phone, min_salary_etb, work_arrangement, skills_note, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')`,
+    helperCode,
+    currentUser?.id ?? null,
+    cleanName.slice(0, 120),
+    cleanSubcity.slice(0, 100),
+    cleanPlace.slice(0, 220),
+    validPhone,
+    salaryNum,
+    arrangement,
+    skills_note ? String(skills_note).trim().slice(0, 1000) : null
+  );
+
+  await notifyAdmins(
+    `Delalaw New Home Helper (${helperCode})`,
+    `${cleanName} · Area: ${cleanSubcity} (${cleanPlace}) · Min Salary: ${salaryNum.toLocaleString()} ETB · Phone: ${validPhone}`,
+    'delalaw',
+    'admin'
+  );
+  void notifyTelegramAdmins(
+    'delalaw_helper',
+    `Delalaw Home Helper Registered (${helperCode})\nName: ${cleanName}\nWork Area: ${cleanSubcity} - ${cleanPlace}\nMin Salary: ${salaryNum.toLocaleString()} ETB\nWorker Phone: ${validPhone}`
+  );
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' });
+
+  res.status(201).json({
+    success: true,
+    id: ins.lastInsertRowid,
+    helper_code: helperCode,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+    message: 'Profile posted. Your phone number is hidden from employers and visible only to Admin.',
+  });
+});
+
+app.post('/api/delalaw/hire-requests', async (req: AuthedRequest, res) => {
+  const currentUser = await resolveOptionalUser(req);
+  if (!checkRateLimit('delalaw_hire_post', getClientIp(req), 12, 15 * 60 * 1000)) {
+    res.status(429).json({ error: 'Too many requests. Please call 0949497301 directly.' });
+    return;
+  }
+
+  const { helper_id, employer_name, employer_phone, work_subcity, work_place, max_salary_etb, notes } =
+    req.body as {
+      helper_id?: number | null;
+      employer_name?: string;
+      employer_phone?: string;
+      work_subcity?: string;
+      work_place?: string;
+      max_salary_etb?: number | string;
+      notes?: string;
+    };
+
+  const cleanName = String(employer_name || '').trim();
+  const validPhone = parseBrokerPhone(employer_phone);
+  const cleanSubcity = String(work_subcity || '').trim();
+  const cleanPlace = String(work_place || '').trim();
+  const maxSalary = Number(max_salary_etb);
+
+  if (cleanName.length < 2) {
+    res.status(400).json({ error: 'Employer name is required.' });
+    return;
+  }
+  if (!validPhone) {
+    res.status(400).json({ error: 'Enter a valid Ethiopian phone number (09... or 07...).' });
+    return;
+  }
+  if (!cleanSubcity || cleanPlace.length < 2) {
+    res.status(400).json({ error: 'Work subcity and specific place are required.' });
+    return;
+  }
+  if (!Number.isFinite(maxSalary) || maxSalary <= 0) {
+    res.status(400).json({ error: 'Enter a valid maximum monthly salary in ETB.' });
+    return;
+  }
+
+  let matchedHelper: { id: number; helper_code: string; full_name: string; worker_phone: string } | undefined;
+  if (helper_id) {
+    matchedHelper = await db.get(
+      `SELECT id, helper_code, full_name, worker_phone FROM delalaw_helpers WHERE id = ?`,
+      Number(helper_id)
+    );
+    if (!matchedHelper) {
+      res.status(404).json({ error: 'Selected helper profile was not found.' });
+      return;
+    }
+  }
+
+  const requestCode = genDelalawCode('DLR');
+  await db.run(
+    `INSERT INTO delalaw_hire_requests
+     (request_code, helper_id, user_id, employer_name, employer_phone, work_subcity, work_place, max_salary_etb, notes, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`,
+    requestCode,
+    matchedHelper?.id ?? null,
+    currentUser?.id ?? null,
+    cleanName.slice(0, 120),
+    validPhone,
+    cleanSubcity.slice(0, 100),
+    cleanPlace.slice(0, 220),
+    maxSalary,
+    notes ? String(notes).trim().slice(0, 1000) : null
+  );
+
+  await notifyAdmins(
+    `Delalaw Hire Request (${requestCode})`,
+    `${cleanName} (${validPhone}) needs helper in ${cleanSubcity} (${cleanPlace}), Max ${maxSalary.toLocaleString()} ETB${
+      matchedHelper ? ` · Selected: ${matchedHelper.full_name} (${matchedHelper.worker_phone})` : ''
+    }`,
+    'delalaw',
+    'admin'
+  );
+  void notifyTelegramAdmins(
+    'delalaw_hire_request',
+    `Delalaw Hire Request (${requestCode})\nEmployer: ${cleanName} (${validPhone})\nWork Area: ${cleanSubcity} - ${cleanPlace}\nMax Salary: ${maxSalary.toLocaleString()} ETB${
+      matchedHelper
+        ? `\nMatched Helper: ${matchedHelper.full_name} (${matchedHelper.helper_code}) · Worker Phone: ${matchedHelper.worker_phone}`
+        : ''
+    }`
+  );
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' }, { roles: ['admin'] });
+
+  res.status(201).json({
+    success: true,
+    request_code: requestCode,
+    broker_phone: DELALAW_BROKER_PHONE,
+    broker_telegram: DELALAW_BROKER_TELEGRAM,
+  });
+});
+
+app.patch('/api/admin/delalaw/houses/:id', authenticateToken, requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const { status } = req.body as { status?: string };
+  if (status === 'delete') {
+    await db.run(`DELETE FROM delalaw_houses WHERE id = ?`, id);
+    broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' });
+    res.json({ success: true });
+    return;
+  }
+  const safeStatus = status === 'pending' || status === 'closed' ? status : 'active';
+  await db.run(`UPDATE delalaw_houses SET status = ? WHERE id = ?`, safeStatus, id);
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' });
+  res.json({ success: true, status: safeStatus });
+});
+
+app.patch('/api/admin/delalaw/helpers/:id', authenticateToken, requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const { status } = req.body as { status?: string };
+  if (status === 'delete') {
+    await db.run(`DELETE FROM delalaw_helpers WHERE id = ?`, id);
+    broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' });
+    res.json({ success: true });
+    return;
+  }
+  const safeStatus = status === 'placed' || status === 'paused' ? status : 'available';
+  await db.run(`UPDATE delalaw_helpers SET status = ? WHERE id = ?`, safeStatus, id);
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' });
+  res.json({ success: true, status: safeStatus });
+});
+
+app.patch('/api/admin/delalaw/inquiries/:id', authenticateToken, requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const { status } = req.body as { status?: string };
+  const safeStatus = status === 'contacted' || status === 'closed' ? status : 'new';
+  await db.run(`UPDATE delalaw_house_inquiries SET status = ? WHERE id = ?`, safeStatus, id);
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' }, { roles: ['admin'] });
+  res.json({ success: true, status: safeStatus });
+});
+
+app.patch('/api/admin/delalaw/hire-requests/:id', authenticateToken, requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const { status } = req.body as { status?: string };
+  const safeStatus = status === 'matched' || status === 'closed' ? status : 'open';
+  await db.run(`UPDATE delalaw_hire_requests SET status = ? WHERE id = ?`, safeStatus, id);
+  broadcastRealtime('delivery:sync', { kind: 'delalaw_updated' }, { roles: ['admin'] });
+  res.json({ success: true, status: safeStatus });
+});
+
+// ============================================================================
 // VITE DEV / PRODUCTION STATIC SERVING
 // ============================================================================
 

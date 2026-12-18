@@ -52,6 +52,8 @@ import { AdminShopsTab } from './AdminShopsTab';
 import { AdminSmsTab } from './AdminSmsTab';
 import { AdminTradeTab } from './AdminTradeTab';
 import { AdminUsersTab } from './AdminUsersTab';
+import { AdminDelalawTab } from './AdminDelalawTab';
+import type { DelalawOverviewResponse } from './DelalawView';
 import { SecureProofImage } from './SecureProofImage';
 import { ReceiptAnnotatorModal } from './ReceiptAnnotatorModal';
 import { useI18n } from '../lib/i18n';
@@ -73,6 +75,7 @@ type AdminTab =
   | 'shops'
   | 'trade'
   | 'users'
+  | 'delalaw'
   | 'sms'
   | 'fleet';
 
@@ -98,6 +101,7 @@ export function AdminControlView({
   const [bypassData, setBypassData] = useState<AdminBypassReportsResponse | null>(null);
   const [smsData, setSmsData] = useState<AdminSmsResponse | null>(null);
   const [telegramData, setTelegramData] = useState<AdminTelegramResponse | null>(null);
+  const [delalawData, setDelalawData] = useState<DelalawOverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Filters & Selections
@@ -149,7 +153,7 @@ export function AdminControlView({
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const [all, pend, unass, pay, ag, rep, esc, ords, sh, usr, trd, byp, sms, tg] = await Promise.all([
+      const [all, pend, unass, pay, ag, rep, esc, ords, sh, usr, trd, byp, sms, tg, del] = await Promise.all([
         apiFetch<AdminDeliveryRow[]>('/api/admin/deliveries'),
         apiFetch<AdminDeliveryRow[]>('/api/admin/deliveries/pending'),
         apiFetch<UnassignedItemRow[]>('/api/admin/deliveries/unassigned'),
@@ -164,6 +168,7 @@ export function AdminControlView({
         apiFetch<AdminBypassReportsResponse>('/api/admin/bypass-reports'),
         apiFetch<AdminSmsResponse>('/api/admin/sms'),
         apiFetch<AdminTelegramResponse>('/api/admin/telegram'),
+        apiFetch<DelalawOverviewResponse>('/api/delalaw/overview'),
       ]);
       setAllDeliveries(all);
       setPendingApprovals(pend);
@@ -179,6 +184,7 @@ export function AdminControlView({
       setBypassData(byp);
       setSmsData(sms);
       setTelegramData(tg);
+      setDelalawData(del);
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -625,6 +631,13 @@ export function AdminControlView({
             },
             { id: 'trade', label: `RFQs & Trade (${tradeData?.summary.open_rfqs ?? 0})` },
             { id: 'users', label: `Users (${usersData?.summary.total ?? 0})` },
+            {
+              id: 'delalaw',
+              label: `Delalaw (${
+                (delalawData?.house_inquiries.length ?? 0) +
+                (delalawData?.hire_requests.length ?? 0)
+              })`,
+            },
             {
               id: 'sms',
               label: `SMS & Telegram (${(smsData?.summary.total ?? 0) + (telegramData?.summary.total ?? 0)})`,
@@ -1378,6 +1391,26 @@ export function AdminControlView({
         <AdminUsersTab
           data={usersData}
           currentAdminId={user.id}
+          loading={loading}
+          onRefresh={loadAll}
+          onToast={onToast}
+        />
+      )}
+
+      {/* TAB 12: DELALAW BROKER LEADS & PHONES */}
+      {tab === 'delalaw' && (
+        <AdminDelalawTab
+          data={delalawData}
+          loading={loading}
+          onRefresh={loadAll}
+          onToast={onToast}
+        />
+      )}
+
+      {/* TAB 12: DELALAW BROKER LEADS & PHONES */}
+      {tab === 'delalaw' && (
+        <AdminDelalawTab
+          data={delalawData}
           loading={loading}
           onRefresh={loadAll}
           onToast={onToast}

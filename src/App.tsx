@@ -8,6 +8,9 @@ import { SellerHubView } from './components/SellerHubView';
 import { AgentConsoleView } from './components/AgentConsoleView';
 import { AdminControlView } from './components/AdminControlView';
 import { ServicesView } from './components/ServicesView';
+import { MisaFoodsView } from './components/MisaFoodsView';
+import { DelalawView } from './components/DelalawView';
+import { DelalawView } from './components/DelalawView';
 import { AssistantDrawer } from './components/AssistantDrawer';
 import { DestinationPromptModal } from './components/DestinationPromptModal';
 import { Footer } from './components/Footer';
@@ -32,11 +35,13 @@ interface ToastState {
 
 export default function App() {
   const { t } = useI18n();
-  const [view, setView] = useState<AppView>(() =>
-    typeof window !== 'undefined' && window.location.pathname === '/services'
-      ? 'services'
-      : 'shop'
-  );
+  const [view, setView] = useState<AppView>(() => {
+    if (typeof window === 'undefined') return 'shop';
+    if (window.location.pathname === '/services') return 'services';
+    if (window.location.pathname === '/misa-150' || window.location.pathname === '/foods') return 'misa150';
+    if (window.location.pathname === '/delalaw' || window.location.pathname === '/broker') return 'delalaw';
+    return 'shop';
+  });
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -177,7 +182,14 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const targetPath = view === 'services' ? '/services' : '/';
+    const targetPath =
+      view === 'services'
+        ? '/services'
+        : view === 'misa150'
+        ? '/misa-150'
+        : view === 'delalaw'
+        ? '/delalaw'
+        : '/';
     if (window.location.pathname !== targetPath) {
       window.history.replaceState(null, '', targetPath);
     }
@@ -323,6 +335,23 @@ export default function App() {
         )}
 
         {view === 'services' && <ServicesView user={user} onToast={showToast} />}
+
+        {view === 'misa150' && (
+          <MisaFoodsView
+            user={user}
+            syncTick={syncTick}
+            onOpenAccount={() => setAccountOpen(true)}
+            onToast={showToast}
+          />
+        )}
+
+        {view === 'delalaw' && (
+          <DelalawView user={user} syncTick={syncTick} onToast={showToast} />
+        )}
+
+        {view === 'delalaw' && (
+          <DelalawView user={user} syncTick={syncTick} onToast={showToast} />
+        )}
 
         {view === 'track' && (
           <BuyerTrackerView
