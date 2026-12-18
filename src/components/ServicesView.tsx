@@ -23,6 +23,8 @@ import {
 import type { User } from '../types';
 import { apiFetch } from '../lib/api';
 import { useFormTranslations } from '../lib/formTranslations';
+import { useI18n } from '../lib/i18n';
+import { useExtraTranslations } from '../lib/amharicHelpers';
 
 const SERVICE_TELEGRAM_URL = 'https://t.me/+5ac4KFKKo_xlZDI8';
 const SERVICE_PHONE_DISPLAY = '0949497301';
@@ -316,8 +318,11 @@ const SERVICES_CATALOG: ServiceItem[] = [
 ];
 
 export function ServicesView({ user, onToast }: ServicesViewProps) {
+  const { lang } = useI18n();
   const ft = useFormTranslations();
+  const extra = useExtraTranslations();
   const s = ft.services;
+  const svcExtra = extra.services;
   const [activeCategory, setActiveCategory] = useState<ServiceCategoryId>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -340,6 +345,19 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
     'Digital Files (PDF/ZIP/Images)': s.recvOptFiles,
     'Application / Submission Confirmation & Reference Info': s.recvOptConfirm,
     'Status Update via Phone / Telegram / WhatsApp': s.recvOptStatus,
+  };
+
+  const getServiceDisplay = (item: ServiceItem) => {
+    const loc = svcExtra.catalog[item.id as keyof typeof svcExtra.catalog];
+    return {
+      category: loc?.category || categoryLabelMap[item.category],
+      title: loc?.title || item.title,
+      subtitle: lang === 'am' ? undefined : item.amharicSubtitle,
+      summary: loc?.summary || item.summary,
+      aboutText: loc?.aboutText || item.aboutText,
+      deliveryNote: loc?.deliveryNote || item.deliveryNote,
+      requiredFromCustomer: loc?.requiredFromCustomer || item.requiredFromCustomer,
+    };
   };
 
   // Popup modals: About Service detail popup vs Request Service modal
@@ -369,17 +387,22 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
     return SERVICES_CATALOG.filter((item) => {
       if (activeCategory !== 'All' && item.category !== activeCategory) return false;
       if (!q) return true;
+      const loc = svcExtra.catalog[item.id as keyof typeof svcExtra.catalog];
       return (
         item.title.toLowerCase().includes(q) ||
+        (loc?.title || '').toLowerCase().includes(q) ||
         (item.amharicSubtitle || '').toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
+        (loc?.summary || '').toLowerCase().includes(q) ||
         item.aboutText.toLowerCase().includes(q) ||
+        (loc?.aboutText || '').toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
+        (loc?.category || '').toLowerCase().includes(q) ||
         item.requiredFromCustomer.some((reqLine) => reqLine.toLowerCase().includes(q)) ||
         item.keywords.some((kw) => kw.toLowerCase().includes(q))
       );
     });
-  }, [activeCategory, searchQuery]);
+  }, [activeCategory, searchQuery, svcExtra]);
 
   const openRequestModal = (service: ServiceItem) => {
     setAboutModalService(null);
@@ -457,9 +480,10 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
     setSubmitting(true);
 
     try {
-      const serviceName = selectedService.amharicSubtitle
-        ? `${selectedService.title} (${selectedService.amharicSubtitle})`
-        : selectedService.title;
+      const disp = getServiceDisplay(selectedService);
+      const serviceName = disp.subtitle
+        ? `${disp.title} (${disp.subtitle})`
+        : disp.title;
       const combinedDetails = buildCombinedDetails();
 
       let res: SubmittedRequest;
@@ -498,9 +522,9 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
 
       setSubmittedConfirmation(res);
       setRecentRequests((prev) => [res, ...prev.slice(0, 3)]);
-      onToast?.(`Service request ${res.reference_code} received`, 'ok');
+      onToast?.(`${svcExtra.toastReceived} (${res.reference_code})`, 'ok');
     } catch (err) {
-      setSubmitError((err as Error).message || 'Could not submit service request.');
+      setSubmitError((err as Error).message || svcExtra.toastReceived);
     } finally {
       setSubmitting(false);
     }
@@ -610,18 +634,21 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
         {/* Session Submission Confirmation Strip */}
         {recentRequests.length > 0 && (
           <section
-            aria-label="Recent service requests"
+            aria-label={svcExtra.toastReceived}
             className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-center gap-2.5 text-xs text-slate-700">
               <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
               <span>
-                Request{' '}
+                {svcExtra.requestPrefix}{' '}
                 <strong className="font-mono text-[#1E293B]">
                   {recentRequests[0].reference_code}
                 </strong>{' '}
-                for <strong>{recentRequests[0].service_name}</strong> submitted (
-                {recentRequests[0].preferred_mode}).
+                {svcExtra.forService} <strong>{recentRequests[0].service_name}</strong> (
+                {recentRequests[0].preferred_mode === 'Online via Telegram/WhatsApp'
+                  ? s.modeOnline
+                  : s.modeInPerson}
+                ).
               </span>
             </div>
             <a
@@ -631,7 +658,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F2542D] hover:underline whitespace-nowrap shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
-              For more detail on Telegram
+              {svcExtra.telegramMoreDetail}
             </a>
           </section>
         )}
@@ -667,6 +694,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
           >
             {filteredServices.map((service) => {
               const Icon = service.icon;
+              const disp = getServiceDisplay(service);
               return (
                 <article
                   key={service.id}
@@ -687,20 +715,20 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                       </div>
                     </div>
 
-                    {/* Title & Optional Amharic Subtitle */}
+                    {/* Title & Optional Subtitle */}
                     <div className="space-y-1">
                       <h2 className="font-display text-base font-bold text-[#1E293B] leading-snug group-hover:text-[#F2542D] transition-colors">
-                        {service.title}
+                        {disp.title}
                       </h2>
-                      {service.amharicSubtitle && (
+                      {disp.subtitle && (
                         <p className="text-xs font-medium text-slate-600 leading-snug">
-                          {service.amharicSubtitle}
+                          {disp.subtitle}
                         </p>
                       )}
                     </div>
 
                     {/* Concise Summary */}
-                    <p className="text-xs text-slate-600 leading-relaxed">{service.summary}</p>
+                    <p className="text-xs text-slate-600 leading-relaxed">{disp.summary}</p>
 
                     {/* Delivery & Sending/Receiving Quiet Line */}
                     <div className="pt-1 space-y-1 text-[11px] text-slate-500">
@@ -715,7 +743,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                               : 'font-medium text-slate-600'
                           }
                         >
-                          {service.deliveryNote}
+                          {disp.deliveryNote}
                         </span>
                       </div>
                       <div className="truncate">
@@ -752,7 +780,9 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
       </div>
 
       {/* Detail Popup Modal: "About Service" */}
-      {aboutModalService && (
+      {aboutModalService && (() => {
+        const aboutDisplay = getServiceDisplay(aboutModalService);
+        return (
         <div
           role="dialog"
           aria-modal="true"
@@ -771,21 +801,21 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     {aboutModalService.orderNum}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{aboutModalService.category}</span>
+                  <span>{categoryLabelMap[aboutModalService.category]}</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-[#F2542D] font-semibold">
-                    {aboutModalService.deliveryNote}
+                    {aboutDisplay.deliveryNote}
                   </span>
                 </div>
                 <h2
                   id="about-service-modal-title"
                   className="font-display text-lg sm:text-xl font-bold text-[#1E293B] mt-1 leading-snug"
                 >
-                  {aboutModalService.title}
+                  {aboutDisplay.title}
                 </h2>
-                {aboutModalService.amharicSubtitle && (
+                {aboutDisplay.subtitle && (
                   <p className="text-xs font-medium text-slate-600 mt-0.5">
-                    {aboutModalService.amharicSubtitle}
+                    {aboutDisplay.subtitle}
                   </p>
                 )}
               </div>
@@ -793,7 +823,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
               <button
                 type="button"
                 onClick={() => setAboutModalService(null)}
-                aria-label="Close service details"
+                aria-label={s.closeBtn}
                 className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#1E293B] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -804,18 +834,16 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
               <div>
                 <h3 className="text-xs font-semibold text-[#1E293B] uppercase tracking-wider">
-                  About This Service
+                  {svcExtra.aboutThisService}
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed mt-1.5">
-                  {aboutModalService.aboutText}
+                  {aboutDisplay.aboutText}
                 </p>
                 {aboutModalService.supportsOnsiteVisit && (
                   <div className="mt-3 p-3 rounded-xl bg-[#FFF1EE] border border-[#F2542D]/25 text-xs text-[#1E293B] flex items-start gap-2">
                     <MapPin className="w-4 h-4 text-[#F2542D] shrink-0 mt-0.5" />
                     <span>
-                      <strong>In-Person / On-Site Support Available:</strong> If your maintenance
-                      issue cannot be fixed remotely, our technician can come directly to your home,
-                      office, or shop.
+                      <strong>{svcExtra.onsiteSupportStrong}</strong> {svcExtra.onsiteSupportBody}
                     </span>
                   </div>
                 )}
@@ -823,10 +851,10 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
 
               <div>
                 <h3 className="text-xs font-semibold text-[#1E293B] uppercase tracking-wider">
-                  Required from Customer
+                  {svcExtra.requiredFromCustomer}
                 </h3>
                 <ul className="mt-2 space-y-2 text-xs sm:text-sm text-slate-700">
-                  {aboutModalService.requiredFromCustomer.map((reqItem) => (
+                  {aboutDisplay.requiredFromCustomer.map((reqItem) => (
                     <li key={reqItem} className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                       <span>{reqItem}</span>
@@ -838,13 +866,13 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
                   <h4 className="text-xs font-semibold text-[#1E293B]">
-                    How You Send Files / Details
+                    {svcExtra.howSend}
                   </h4>
                   <ul className="space-y-1.5 text-xs text-slate-600">
                     {aboutModalService.recommendedSending.map((method) => (
                       <li key={method} className="flex items-start gap-2">
                         <span className="text-[#F2542D] font-bold">•</span>
-                        <span>{method}</span>
+                        <span>{sendingLabelMap[method]}</span>
                       </li>
                     ))}
                   </ul>
@@ -852,13 +880,13 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
 
                 <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
                   <h4 className="text-xs font-semibold text-[#1E293B]">
-                    How You Receive Output
+                    {svcExtra.howReceive}
                   </h4>
                   <ul className="space-y-1.5 text-xs text-slate-600">
                     {aboutModalService.recommendedReceiving.map((method) => (
                       <li key={method} className="flex items-start gap-2">
                         <span className="text-[#059669] font-bold">•</span>
-                        <span>{method}</span>
+                        <span>{receivingLabelMap[method]}</span>
                       </li>
                     ))}
                   </ul>
@@ -883,7 +911,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                   className="inline-flex items-center gap-1.5 font-semibold text-[#F2542D] hover:underline"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Telegram (More Detail)</span>
+                  <span>{svcExtra.telegramMoreDetail}</span>
                 </a>
               </div>
 
@@ -907,10 +935,13 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Detail Popup Modal: "Request Service" */}
-      {selectedService && (
+      {selectedService && (() => {
+        const selectedDisplay = getServiceDisplay(selectedService);
+        return (
         <div
           role="dialog"
           aria-modal="true"
@@ -942,7 +973,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
               <button
                 type="button"
                 onClick={closeRequestModal}
-                aria-label="Close service request modal"
+                aria-label={s.closeBtn}
                 className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#1E293B] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -955,13 +986,15 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
               <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-[11px] font-medium text-slate-500">Selected Service</div>
-                    <div className="font-display text-sm font-bold text-[#1E293B]">
-                      {selectedService.title}
+                    <div className="text-[11px] font-medium text-slate-500">
+                      {svcExtra.selectedService}
                     </div>
-                    {selectedService.amharicSubtitle && (
+                    <div className="font-display text-sm font-bold text-[#1E293B]">
+                      {selectedDisplay.title}
+                    </div>
+                    {selectedDisplay.subtitle && (
                       <div className="text-xs text-slate-600 mt-0.5">
-                        {selectedService.amharicSubtitle}
+                        {selectedDisplay.subtitle}
                       </div>
                     )}
                   </div>
@@ -974,23 +1007,23 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     }}
                     className="text-[11px] font-semibold text-[#F2542D] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    View About Service
+                    {svcExtra.viewAboutService}
                   </button>
                 </div>
 
                 {selectedService.supportsOnsiteVisit && (
                   <p className="text-[11px] text-[#1E293B] bg-[#FFF1EE] border border-[#F2542D]/20 rounded-lg px-2.5 py-1.5">
-                    Need in-person maintenance? Select <strong>In-Person Visit</strong> and enter your
-                    location — our technician can come to you directly.
+                    {svcExtra.onsiteTipBefore} <strong>{svcExtra.onsiteTipStrong}</strong>{' '}
+                    {svcExtra.onsiteTipAfter}
                   </p>
                 )}
 
                 <div className="pt-2 border-t border-slate-200">
                   <div className="text-[11px] font-semibold text-[#1E293B] mb-1">
-                    Checklist to prepare:
+                    {svcExtra.checklistToPrepare}
                   </div>
                   <ul className="space-y-0.5 text-[11px] text-slate-600">
-                    {selectedService.requiredFromCustomer.map((item) => (
+                    {selectedDisplay.requiredFromCustomer.map((item) => (
                       <li key={item} className="flex items-start gap-1.5">
                         <span className="text-[#F2542D] font-bold">•</span>
                         <span>{item}</span>
@@ -1009,8 +1042,17 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                     </div>
                     <p className="text-xs text-emerald-800 leading-relaxed">
                       <strong className="font-mono">{submittedConfirmation.reference_code}</strong> ·{' '}
-                      <strong>{submittedConfirmation.sending_method}</strong> →{' '}
-                      <strong>{submittedConfirmation.receiving_method}</strong>.
+                      <strong>
+                        {sendingLabelMap[submittedConfirmation.sending_method as SendingMethod] ||
+                          submittedConfirmation.sending_method}
+                      </strong>{' '}
+                      →{' '}
+                      <strong>
+                        {receivingLabelMap[
+                          submittedConfirmation.receiving_method as ReceivingMethod
+                        ] || submittedConfirmation.receiving_method}
+                      </strong>
+                      .
                     </p>
                     {submittedConfirmation.attached_files &&
                       submittedConfirmation.attached_files.length > 0 && (
@@ -1040,7 +1082,9 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-lg border border-slate-200 bg-white hover:border-[#059669] text-[#1E293B] text-xs font-semibold transition-colors whitespace-nowrap"
                       >
                         <MessageCircle className="w-3.5 h-3.5 text-[#059669] shrink-0" />
-                        <span>WhatsApp · {SERVICE_PHONE_DISPLAY}</span>
+                        <span>
+                          {svcExtra.whatsapp} · {SERVICE_PHONE_DISPLAY}
+                        </span>
                       </a>
                     </div>
                   </div>
@@ -1312,7 +1356,7 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-lg border border-slate-200 bg-white hover:border-[#059669] hover:text-[#059669] text-[#1E293B] text-xs font-semibold transition-colors whitespace-nowrap"
                       >
                         <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>WhatsApp</span>
+                        <span>{svcExtra.whatsapp}</span>
                       </a>
                     </div>
 
@@ -1331,7 +1375,8 @@ export function ServicesView({ user, onToast }: ServicesViewProps) {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

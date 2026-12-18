@@ -387,6 +387,7 @@ export interface SellerAnalyticsPaymentRow {
 export interface SellerAnalyticsTopProduct {
   product_id: number;
   name_en: string;
+  name_am?: string;
   category: string;
   stock_qty: number;
   units_sold: number;

@@ -23,6 +23,13 @@ import type { CartItem, Address, User, EscrowAccountsConfig, Product } from '../
 import { apiFetch, formatETB } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useFormTranslations } from '../lib/formTranslations';
+import {
+  useExtraTranslations,
+  tPlace,
+  tDeliveryType,
+  tUnit,
+  tPaymentMethod,
+} from '../lib/amharicHelpers';
 
 interface EstimateResponse {
   breakdown: Array<{
@@ -101,9 +108,11 @@ export function CartDrawer({
   onOpenAccount,
   onToast,
 }: CartDrawerProps) {
-  const { t, getProductName } = useI18n();
+  const { lang, t, getProductName } = useI18n();
   const ft = useFormTranslations();
   const f = ft.forms;
+  const extra = useExtraTranslations();
+  const isAm = lang === 'am';
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | ''>('');
@@ -332,7 +341,12 @@ export function CartDrawer({
     if (!Number.isFinite(parsed) || parsed < moq) {
       setQtyDrafts((prev) => ({ ...prev, [item.cart_id]: String(item.quantity) }));
       if (Number.isFinite(parsed) && parsed < moq) {
-        onToast(`Minimum order quantity is ${moq} ${item.unit_label || 'piece'}(s)`, 'err');
+        onToast(
+          isAm
+            ? `ዝቅተኛው የትዕዛዝ መጠን ${moq} ${tUnit(item.unit_label || 'piece', lang)} ነው`
+            : `Minimum order quantity is ${moq} ${item.unit_label || 'piece'}(s)`,
+          'err'
+        );
       }
       return;
     }
@@ -348,7 +362,7 @@ export function CartDrawer({
     try {
       await apiFetch(`/api/cart/${cartId}`, { method: 'DELETE' });
       await onRefreshCart();
-      onToast('Removed from bag');
+      onToast(isAm ? 'ከዘንቢል ተወግዷል' : 'Removed from bag');
     } catch (err) {
       onToast((err as Error).message, 'err');
     }
@@ -361,7 +375,7 @@ export function CartDrawer({
       }
       await apiFetch(`/api/cart/${item.cart_id}`, { method: 'DELETE' });
       await onRefreshCart();
-      onToast('Saved to wishlist & removed from bag');
+      onToast(isAm ? 'በተወዳጆች ተቀምጦ ከዘንቢል ተወግዷል' : 'Saved to wishlist & removed from bag');
     } catch (err) {
       onToast((err as Error).message, 'err');
     }
@@ -369,7 +383,12 @@ export function CartDrawer({
 
   const handleSaveAddress = async () => {
     if (!newStreet.trim() || !newFullName.trim() || !newPhone.trim()) {
-      onToast('Complete recipient name, phone, and street address', 'err');
+      onToast(
+        isAm
+          ? 'እባክዎ የተቀባይ ስም፣ ስልክ እና የጎዳና አድራሻ ይሙሉ'
+          : 'Complete recipient name, phone, and street address',
+        'err'
+      );
       return;
     }
     try {
@@ -394,7 +413,7 @@ export function CartDrawer({
       setShowAddAddress(false);
       setNewStreet('');
       setNewLandmark('');
-      onToast('Delivery address saved');
+      onToast(extra.cartDest.savedDestToast);
       jumpToStep('payment');
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -403,43 +422,62 @@ export function CartDrawer({
 
   const handleCheckout = async () => {
     if (!selectedAddressId) {
-      onToast('Select or add a delivery address', 'err');
+      onToast(extra.cartDest.selectAddressBtn, 'err');
       jumpToStep('delivery');
       return;
     }
     if (selectedIds.length === 0) {
-      onToast('Select at least one item to order', 'err');
+      onToast(isAm ? 'ለማዘዝ ቢያንስ አንድ እቃ ይምረጡ' : 'Select at least one item to order', 'err');
       jumpToStep('items');
       return;
     }
     if (hasPaymentConflict) {
       onToast(
-        'Admin COD-Only items cannot be combined with third-party shop items. Uncheck one to proceed.',
+        isAm
+          ? 'የዋና መጋዘን በር ላይ ክፍያ ብቻ እቃዎች ከሌሎች ሻጮች እቃ ጋር አብረው አይታዘዙም። አንዱን አይምረጡ።'
+          : 'Admin COD-Only items cannot be combined with third-party shop items. Uncheck one to proceed.',
         'err'
       );
       jumpToStep('items');
       return;
     }
     if (codDisallowed && paymentMethod === 'COD') {
-      onToast('Third-party shop orders require upfront Telebirr or CBE payment.', 'err');
+      onToast(
+        isAm
+          ? 'የተረጋገጡ ሻጮች ትዕዛዝ በቅድሚያ የቴሌብር ወይም የንግድ ባንክ ክፍያ ይፈልጋል።'
+          : 'Third-party shop orders require upfront Telebirr or CBE payment.',
+        'err'
+      );
       jumpToStep('payment');
       return;
     }
     if (codOnlyBlocked && paymentMethod !== 'COD') {
-      onToast('One or more selected items require Cash on Delivery (COD).', 'err');
+      onToast(
+        isAm
+          ? 'የተመረጠው እቃ በር ላይ ክፍያ ብቻ ስለሆነ ሌላ የክፍያ ዘዴ መጠቀም አይቻልም።'
+          : 'One or more selected items require Cash on Delivery (COD).',
+        'err'
+      );
       jumpToStep('payment');
       return;
     }
     if (paymentMethod === 'Telebirr' || paymentMethod === 'CBE') {
       const trimmedRef = paymentRef.trim();
       if (!trimmedRef) {
-        onToast(`Enter your ${paymentMethod} transaction reference`, 'err');
+        onToast(
+          isAm
+            ? `እባክዎ የ${tPaymentMethod(paymentMethod, lang)} የግብይት መለያ ቁጥርዎን ያስገቡ`
+            : `Enter your ${paymentMethod} transaction reference`,
+          'err'
+        );
         jumpToStep('payment');
         return;
       }
       if (!/^[A-Za-z0-9._-]{4,64}$/.test(trimmedRef)) {
         onToast(
-          'Transaction reference must be 4–64 letters, numbers, dots, underscores, or hyphens.',
+          isAm
+            ? 'የግብይት መለያ ቁጥሩ ከ4–64 ፊደላት ወይም ቁጥሮች መሆን አለበት።'
+            : 'Transaction reference must be 4–64 letters, numbers, dots, underscores, or hyphens.',
           'err'
         );
         jumpToStep('payment');
@@ -466,7 +504,11 @@ export function CartDrawer({
       setProofFile(null);
       onToast(
         smsRecipientPhone
-          ? `Order #${res.orderId} placed — SMS confirmation sent to ${smsRecipientPhone}`
+          ? isAm
+            ? `ትዕዛዝ #${res.orderId} ተልኳል — የማረጋገጫ አጭር መልዕክት ወደ ${smsRecipientPhone} ተልኳል`
+            : `Order #${res.orderId} placed — SMS confirmation sent to ${smsRecipientPhone}`
+          : isAm
+          ? `ትዕዛዝ #${res.orderId} በተሳካ ሁኔታ ተልኳል`
           : `Order #${res.orderId} placed successfully`
       );
       onOrderPlaced(res.orderId);
@@ -523,7 +565,7 @@ export function CartDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close shopping bag"
+            aria-label={isAm ? 'ዘንቢል ዝጋ' : 'Close shopping bag'}
             className="p-2 min-w-[40px] min-h-[40px] rounded-lg text-neutral-500 hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -538,21 +580,28 @@ export function CartDrawer({
                 {
                   key: 'items' as const,
                   num: '1',
-                  label: `Items (${selectedIds.length})`,
+                  label: isAm ? `እቃዎች (${selectedIds.length})` : `Items (${selectedIds.length})`,
                   done: itemsReady,
                   icon: ShoppingBag,
                 },
                 {
                   key: 'delivery' as const,
                   num: '2',
-                  label: selectedAddress ? selectedAddress.city : 'Delivery',
+                  label: selectedAddress
+                    ? tPlace(selectedAddress.city, lang)
+                    : isAm
+                    ? 'መድረሻ'
+                    : 'Delivery',
                   done: deliveryReady,
                   icon: Truck,
                 },
                 {
                   key: 'payment' as const,
                   num: '3',
-                  label: paymentMethod,
+                  label:
+                    paymentMethod === 'COD'
+                      ? t('cart.cashOnDelivery')
+                      : tPaymentMethod(paymentMethod, lang),
                   done: paymentReady,
                   icon: CreditCard,
                 },
@@ -599,7 +648,7 @@ export function CartDrawer({
                   {t('cart.signInTitle')}
                 </p>
                 <p className="text-xs text-neutral-500">
-                  Sign in or create an account with your phone/email and password to save addresses and place orders.
+                  {extra.cartDest.signInBody}
                 </p>
                 <button
                   type="button"
@@ -627,7 +676,7 @@ export function CartDrawer({
                 <div className="space-y-3">
                   <div className="text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
-                    <span>Quick-Add Ready-to-Ship Picks</span>
+                    <span>{extra.cartDest.quickAddHeading}</span>
                   </div>
                   <div className="space-y-2.5">
                     {quickPicks.map((p) => {
@@ -640,7 +689,7 @@ export function CartDrawer({
                         >
                           <img
                             src={p.main_image}
-                            alt={p.name_en}
+                            alt={getProductName(p)}
                             referrerPolicy="no-referrer"
                             className="w-12 h-12 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
                           />
@@ -649,7 +698,8 @@ export function CartDrawer({
                               {getProductName(p)}
                             </div>
                             <div className="text-[11px] text-neutral-500 font-mono tabular-nums mt-0.5">
-                              {formatETB(p.base_price)} / {unitLabel} · MOQ {moq}
+                              {formatETB(p.base_price, lang)} / {tUnit(unitLabel, lang)} ·{' '}
+                              {isAm ? extra.storefront.minMoqLabel : 'MOQ'} {moq}
                             </div>
                           </div>
                           <button
@@ -665,7 +715,9 @@ export function CartDrawer({
                             }}
                             className="px-3 py-2 min-h-[38px] rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                           >
-                            {addingRecId === p.id ? 'Adding...' : `+ Add ${moq}`}
+                            {addingRecId === p.id
+                              ? extra.storefront.addingBtn
+                              : `+ ${extra.cartDest.addQtyPrefix} ${moq}`}
                           </button>
                         </div>
                       );
@@ -694,7 +746,7 @@ export function CartDrawer({
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-xs font-bold text-[#C2410C] tabular-nums">
-                      {formatETB(clientSubtotal)}
+                      {formatETB(clientSubtotal, lang)}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 text-neutral-500 transition-transform duration-200 ${
@@ -708,7 +760,7 @@ export function CartDrawer({
                   <div>
                     <div className="px-4 py-2 bg-white border-b border-neutral-100 flex items-center justify-between text-xs">
                       <span className="text-neutral-500">
-                        Check items to include in this order
+                        {extra.cartDest.checkItemsHint}
                       </span>
                       <button
                         type="button"
@@ -780,7 +832,8 @@ export function CartDrawer({
                                   </h4>
                                   {item.rfq_quote_id && (
                                     <span className="inline-block mt-0.5 text-[10px] font-semibold text-[#C2410C]">
-                                      Negotiated RFQ Quote · {formatETB(item.unit_price)}/{unitLabel}
+                                      {extra.cartDest.negotiatedRfqQuote} · {formatETB(item.unit_price, lang)}/
+                                      {tUnit(unitLabel, lang)}
                                     </span>
                                   )}
                                 </div>
@@ -790,8 +843,8 @@ export function CartDrawer({
                                       type="button"
                                       onClick={() => saveItemForLater(item)}
                                       className="p-1.5 rounded-md text-neutral-400 hover:text-[#EA580C] hover:bg-[#FFF7ED] cursor-pointer"
-                                      title="Save for later"
-                                      aria-label="Save item for later"
+                                      title={isAm ? 'ለበኋላ አስቀምጥ' : 'Save for later'}
+                                      aria-label={isAm ? 'ለበኋላ አስቀምጥ' : 'Save item for later'}
                                     >
                                       <Heart className="w-3.5 h-3.5" />
                                     </button>
@@ -800,8 +853,8 @@ export function CartDrawer({
                                     type="button"
                                     onClick={() => removeItem(item.cart_id)}
                                     className="p-1.5 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                                    aria-label="Remove item"
-                                    title="Remove item"
+                                    aria-label={extra.cartDest.removeBtn}
+                                    title={extra.cartDest.removeBtn}
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -809,24 +862,32 @@ export function CartDrawer({
                               </div>
 
                               <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                                <span>{item.seller_role === 'admin' ? 'Platform Fleet' : 'Verified Supplier Fleet'}</span>
+                                <span>
+                                  {item.seller_role === 'admin'
+                                    ? extra.cartDest.platformFleet
+                                    : extra.cartDest.verifiedSupplierFleet}
+                                </span>
                                 <span>·</span>
                                 <span>
-                                  MOQ {moq} {unitLabel}
+                                  {isAm ? extra.storefront.minMoqLabel : 'MOQ'} {moq}{' '}
+                                  {tUnit(unitLabel, lang)}
                                 </span>
                                 <span>·</span>
                                 <span>
                                   {estItem
                                     ? estItem.delivery_fee === 0
-                                      ? 'Free delivery'
-                                      : `+ ${formatETB(estItem.delivery_fee)} delivery`
-                                    : item.delivery_type}
+                                      ? tDeliveryType('free', lang)
+                                      : `+ ${formatETB(estItem.delivery_fee, lang)} ${tDeliveryType(
+                                          'deliverySuffix',
+                                          lang
+                                        )}`
+                                    : tDeliveryType(item.delivery_type, lang)}
                                 </span>
                                 {item.discount_percent > 0 && !item.rfq_quote_id && (
                                   <>
                                     <span>·</span>
                                     <span className="text-[#C2410C] font-semibold">
-                                      {item.discount_percent}% bulk off
+                                      {item.discount_percent}% {extra.cartDest.bulkOffSuffix}
                                     </span>
                                   </>
                                 )}
@@ -841,7 +902,11 @@ export function CartDrawer({
                                       disabled={atMoqFloor || isBusy}
                                       title={
                                         atMoqFloor
-                                          ? `Minimum order quantity is ${moq} ${unitLabel}`
+                                          ? isAm
+                                            ? `ዝቅተኛው የትዕዛዝ መጠን ${moq} ${tUnit(unitLabel, lang)} ነው`
+                                            : `Minimum order quantity is ${moq} ${unitLabel}`
+                                          : isAm
+                                          ? 'መጠን ቀንስ'
                                           : 'Decrease quantity'
                                       }
                                       onClick={() => updateQty(item.cart_id, item.quantity - 1)}
@@ -866,7 +931,7 @@ export function CartDrawer({
                                           e.currentTarget.blur();
                                         }
                                       }}
-                                      aria-label={`Quantity for ${item.name_en}`}
+                                      aria-label={`${extra.storefront.orderQtyLabel}: ${getProductName(item)}`}
                                       className="w-12 text-center font-mono text-xs font-semibold tabular-nums py-1 border-x border-neutral-200 focus:outline-none focus:bg-[#FFF7ED]"
                                     />
                                     <button
@@ -885,7 +950,7 @@ export function CartDrawer({
                                       disabled={isBusy}
                                       onClick={() => updateQty(item.cart_id, item.quantity + 5)}
                                       className="px-2 py-1.5 rounded-lg border border-neutral-200 text-[11px] font-mono font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer disabled:opacity-40"
-                                      title="Add 5 units"
+                                      title={extra.cartDest.add5Tooltip}
                                     >
                                       +5
                                     </button>
@@ -894,10 +959,10 @@ export function CartDrawer({
 
                                 <div className="text-right">
                                   <div className="font-mono text-sm font-bold text-neutral-900 tabular-nums">
-                                    {formatETB(item.unit_price * item.quantity)}
+                                    {formatETB(item.unit_price * item.quantity, lang)}
                                   </div>
                                   <div className="font-mono text-[10px] text-neutral-500 tabular-nums">
-                                    {formatETB(item.unit_price)}/{unitLabel}
+                                    {formatETB(item.unit_price, lang)}/{tUnit(unitLabel, lang)}
                                   </div>
                                 </div>
                               </div>
@@ -906,7 +971,7 @@ export function CartDrawer({
                               {!item.rfq_quote_id && catalogProd && catalogProd.discounts.length > 0 && (
                                 <div className="mt-2.5 space-y-1.5">
                                   <div className="text-[11px] font-semibold text-neutral-600">
-                                    Bulk Quantity Tiers
+                                    {extra.cartDest.bulkQuantityTiers}
                                   </div>
                                   <div className="flex flex-wrap gap-1.5">
                                     {catalogProd.discounts.map((d, idx) => {
@@ -928,7 +993,8 @@ export function CartDrawer({
                                           }`}
                                         >
                                           {d.min_qty}
-                                          {d.max_qty ? `–${d.max_qty}` : '+'} · {d.discount_percent}% off
+                                          {d.max_qty ? `–${d.max_qty}` : '+'} · {d.discount_percent}%{' '}
+                                          {extra.storefront.offLabel}
                                         </button>
                                       );
                                     })}
@@ -936,13 +1002,13 @@ export function CartDrawer({
                                   {nextDiscountTier && (
                                     <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px]">
                                       <span className="text-neutral-700">
-                                        Add{' '}
+                                        {extra.storefront.addMoreBefore}{' '}
                                         <strong className="font-mono text-[#C2410C]">
                                           {nextDiscountTier.min_qty - item.quantity}
                                         </strong>{' '}
-                                        more for{' '}
+                                        {extra.storefront.forLabel}{' '}
                                         <strong className="text-[#C2410C]">
-                                          {nextDiscountTier.discount_percent}% off
+                                          {nextDiscountTier.discount_percent}% {extra.storefront.offLabel}
                                         </strong>
                                       </span>
                                       <button
@@ -951,7 +1017,7 @@ export function CartDrawer({
                                         onClick={() => updateQty(item.cart_id, nextDiscountTier.min_qty)}
                                         className="px-2 py-0.5 rounded bg-[#EA580C] text-white font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0"
                                       >
-                                        Apply ({nextDiscountTier.min_qty})
+                                        {extra.cartDest.applyBtn} ({nextDiscountTier.min_qty})
                                       </button>
                                     </div>
                                   )}
@@ -969,7 +1035,7 @@ export function CartDrawer({
                         onClick={() => jumpToStep('delivery')}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
                       >
-                        <span>Continue to Delivery</span>
+                        <span>{extra.cartDest.continueDelivery}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -997,8 +1063,8 @@ export function CartDrawer({
                     {selectedAddress && (
                       <span className="text-xs font-medium text-neutral-600 truncate max-w-[160px]">
                         {selectedAddress.subcity_region && selectedAddress.subcity_region !== 'Regional'
-                          ? selectedAddress.subcity_region
-                          : selectedAddress.city}
+                          ? tPlace(selectedAddress.subcity_region, lang)
+                          : tPlace(selectedAddress.city, lang)}
                       </span>
                     )}
                     <ChevronDown
@@ -1014,7 +1080,7 @@ export function CartDrawer({
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-neutral-500 flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-[#C2410C]" />
-                        {addresses.length > 0 ? 'Tap a destination to recalculate fleet fee' : 'Add a delivery destination'}
+                        {addresses.length > 0 ? extra.cartDest.tapDestHint : extra.cartDest.addDestHint}
                       </span>
                       <button
                         type="button"
@@ -1030,14 +1096,14 @@ export function CartDrawer({
                       addresses.length === 0 ? (
                         <div className="p-4 rounded-lg border border-dashed border-neutral-300 text-center space-y-2">
                           <p className="text-xs text-neutral-600">
-                            No saved delivery addresses yet.
+                            {extra.cartDest.noSavedAddr}
                           </p>
                           <button
                             type="button"
                             onClick={() => setShowAddAddress(true)}
                             className="px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                           >
-                            + Add Delivery Address
+                            + {extra.cartDest.addDeliveryAddrBtn}
                           </button>
                         </div>
                       ) : (
@@ -1064,12 +1130,13 @@ export function CartDrawer({
                                     </span>
                                   </div>
                                   <div className="text-xs text-neutral-600">
-                                    {a.city}
-                                    {a.subcity_region ? ` (${a.subcity_region})` : ''} — {a.specific_address}
+                                    {tPlace(a.city, lang)}
+                                    {a.subcity_region ? ` (${tPlace(a.subcity_region, lang)})` : ''} —{' '}
+                                    {a.specific_address}
                                   </div>
                                   <div className="text-[11px] font-mono text-neutral-500">
                                     {a.phone_number}
-                                    {a.landmark ? ` · Near ${a.landmark}` : ''}
+                                    {a.landmark ? ` · ${extra.cartDest.nearPrefix} ${a.landmark}` : ''}
                                   </div>
                                 </div>
                                 <span
@@ -1113,7 +1180,7 @@ export function CartDrawer({
                           >
                             {ADDIS_SUBCITIES.map((s) => (
                               <option key={s} value={s}>
-                                {s}
+                                {tPlace(s, lang)}
                               </option>
                             ))}
                           </select>
@@ -1125,7 +1192,7 @@ export function CartDrawer({
                           >
                             {REGIONAL_CITIES.map((c) => (
                               <option key={c} value={c}>
-                                {c}
+                                {tPlace(c, lang)}
                               </option>
                             ))}
                           </select>
@@ -1175,7 +1242,7 @@ export function CartDrawer({
                           onClick={() => jumpToStep('payment')}
                           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
                         >
-                          <span>Continue to Payment</span>
+                          <span>{extra.cartDest.continuePayment}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -1202,7 +1269,9 @@ export function CartDrawer({
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span className="text-xs font-semibold text-[#C2410C]">
-                      {paymentMethod}
+                      {paymentMethod === 'COD'
+                        ? t('cart.cashOnDelivery')
+                        : tPaymentMethod(paymentMethod, lang)}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 text-neutral-500 transition-transform duration-200 ${
@@ -1218,21 +1287,22 @@ export function CartDrawer({
                       <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
                         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
                         <span>
-                          Checkout conflict: Admin COD-Only items require Cash on Delivery, while third-party shop items require upfront Telebirr or CBE payment. Uncheck one group above to place separate orders.
+                          {extra.cartDest.paymentConflict}:{' '}
+                          {isAm
+                            ? 'በር ላይ ክፍያ ብቻ የሚጠይቁ እቃዎች ከሌሎች ሻጮች እቃ ጋር አብረው አይታዘዙም። ለመቀጠል አንዱን አይምረጡ።'
+                            : 'Admin COD-Only items require Cash on Delivery, while third-party shop items require upfront Telebirr or CBE payment. Uncheck one group above to place separate orders.'}
                         </span>
                       </div>
                     ) : codOnlyBlocked ? (
                       <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                        <span>
-                          One or more selected Admin Flagship items are Cash on Delivery (COD) only. Digital transfers are disabled for this order.
-                        </span>
+                        <span>{extra.cartDest.codOnlyBlocked}</span>
                       </div>
                     ) : codDisallowed ? (
                       <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#C2410C] flex items-start gap-2">
                         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#C2410C]" />
                         <span>
-                          <strong>iSaw market Trade Assurance:</strong> Verified supplier wholesale orders use upfront Telebirr or CBE escrow until your 6-character delivery handoff code is verified. Cash on Delivery is available only for Flagship listings.
+                          <strong>{extra.cartDest.codDisallowed}</strong> {extra.cartDest.codBypassNote}
                         </span>
                       </div>
                     ) : null}
@@ -1255,7 +1325,9 @@ export function CartDrawer({
                                 : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
                             }`}
                           >
-                            {method === 'COD' ? t('cart.cashOnDelivery') : method}
+                            {method === 'COD'
+                              ? t('cart.cashOnDelivery')
+                              : tPaymentMethod(method, lang)}
                           </button>
                         );
                       })}
@@ -1264,34 +1336,42 @@ export function CartDrawer({
                     {paymentMethod === 'COD' && !codDisallowed && !hasPaymentConflict ? (
                       <p className="text-xs text-neutral-500 flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
-                        Admin Flagship COD orders bypass transfer verification and enter agent dispatch immediately.
+                        {isAm
+                          ? 'የመደብሩ በር ላይ ክፍያ ትዕዛዞች የባንክ ማረጋገጫ ሳያስፈልጋቸው በቀጥታ ወደ መላኪያ ይገባሉ።'
+                          : 'Admin Flagship COD orders bypass transfer verification and enter agent dispatch immediately.'}
                       </p>
                     ) : (
                       <div className="space-y-3 pt-2 border-t border-neutral-100">
                         <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 flex items-center justify-between gap-2">
                           {paymentMethod === 'CBE' ? (
                             <div>
-                              Transfer exact total (
-                              <strong className="font-mono text-[#C2410C]">
-                                {formatETB(displayedGrandTotal)}
-                              </strong>
-                              ) to{' '}
+                              {extra.cartDest.cbeTransferBefore}{' '}
                               <strong className="font-mono text-neutral-900">
-                                CBE {escrowAccounts.cbe_account}
+                                {escrowAccounts.cbe_account}
                               </strong>{' '}
-                              <span className="text-neutral-500">({escrowAccounts.cbe_name})</span> and enter your FT reference below.
+                              <span className="text-neutral-500">
+                                ({tPlace(escrowAccounts.cbe_name, lang)})
+                              </span>{' '}
+                              {extra.cartDest.cbeTransferMid}{' '}
+                              <strong className="font-mono text-[#C2410C]">
+                                {formatETB(displayedGrandTotal, lang)}
+                              </strong>{' '}
+                              {extra.cartDest.cbeTransferAfter}
                             </div>
                           ) : (
                             <div>
-                              Send exact total (
-                              <strong className="font-mono text-[#C2410C]">
-                                {formatETB(displayedGrandTotal)}
-                              </strong>
-                              ) via Telebirr to{' '}
+                              {extra.cartDest.telebirrBefore}{' '}
                               <strong className="font-mono text-neutral-900">
                                 {escrowAccounts.telebirr_number}
                               </strong>{' '}
-                              <span className="text-neutral-500">({escrowAccounts.telebirr_name})</span> and paste your reference below.
+                              <span className="text-neutral-500">
+                                ({tPlace(escrowAccounts.telebirr_name, lang)})
+                              </span>{' '}
+                              {extra.cartDest.telebirrMid}{' '}
+                              <strong className="font-mono text-[#C2410C]">
+                                {formatETB(displayedGrandTotal, lang)}
+                              </strong>{' '}
+                              {extra.cartDest.telebirrAfter}
                             </div>
                           )}
                           <button
@@ -1304,20 +1384,20 @@ export function CartDrawer({
                               navigator.clipboard?.writeText(acct);
                               setCopiedEscrow(true);
                               setTimeout(() => setCopiedEscrow(false), 1800);
-                              onToast(`Copied ${paymentMethod} escrow account (${acct})`);
+                              onToast(`${extra.cartDest.escrowCopiedToast} (${acct})`);
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer shrink-0 font-semibold text-[11px]"
-                            title="Copy escrow account"
+                            title={extra.cartDest.copyBtn}
                           >
                             {copiedEscrow ? (
                               <>
                                 <Check className="w-3.5 h-3.5 text-[#059669]" />
-                                <span>Copied</span>
+                                <span>{extra.cartDest.copiedBtn}</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3.5 h-3.5" />
-                                <span>Copy</span>
+                                <span>{extra.cartDest.copyBtn}</span>
                               </>
                             )}
                           </button>
@@ -1338,7 +1418,7 @@ export function CartDrawer({
                           <div className="p-2.5 rounded-lg border border-neutral-200 bg-neutral-50 flex items-center gap-3">
                             <img
                               src={proofPreviewUrl}
-                              alt="Uploaded transfer receipt preview"
+                              alt={t('cart.uploadReceipt')}
                               className="w-12 h-12 rounded-md object-cover border border-neutral-200 shrink-0"
                             />
                             <div className="flex-1 min-w-0">
@@ -1346,7 +1426,7 @@ export function CartDrawer({
                                 {proofFile.name}
                               </div>
                               <div className="text-[11px] text-neutral-500 font-mono">
-                                {Math.max(1, Math.round(proofFile.size / 1024))} KB · Ready
+                                {Math.max(1, Math.round(proofFile.size / 1024))} {extra.cartDest.readyKbSuffix}
                               </div>
                             </div>
                             <button
@@ -1354,7 +1434,7 @@ export function CartDrawer({
                               onClick={() => setProofFile(null)}
                               className="px-2.5 py-1 rounded-md border border-neutral-200 bg-white text-[11px] font-semibold text-neutral-600 hover:text-red-600 hover:border-red-300 cursor-pointer"
                             >
-                              Remove
+                              {extra.cartDest.removeBtn}
                             </button>
                           </div>
                         ) : (
@@ -1371,12 +1451,12 @@ export function CartDrawer({
                                   return;
                                 }
                                 if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-                                  onToast('Only PNG, JPG, WEBP, or GIF receipt screenshots are accepted.', 'err');
+                                  onToast(extra.cartDest.invalidImageType, 'err');
                                   e.target.value = '';
                                   return;
                                 }
                                 if (file.size > 5 * 1024 * 1024) {
-                                  onToast('Receipt image must be 5 MB or smaller.', 'err');
+                                  onToast(extra.cartDest.imageTooLarge, 'err');
                                   e.target.value = '';
                                   return;
                                 }
@@ -1388,7 +1468,7 @@ export function CartDrawer({
                         )}
 
                         <p className="text-[11px] text-neutral-500 leading-relaxed">
-                          Receipts are stored privately in encrypted access-controlled storage, checked for duplicate references, and visible only to you and Operations Admins.
+                          {extra.cartDest.privateReceiptNote}
                         </p>
                       </div>
                     )}
@@ -1406,7 +1486,7 @@ export function CartDrawer({
               <div className="flex justify-between text-neutral-600">
                 <span>{t('cart.itemsSubtotal')}</span>
                 <span className="font-mono tabular-nums">
-                  {formatETB(displayedItemsTotal)}
+                  {formatETB(displayedItemsTotal, lang)}
                 </span>
               </div>
               <div className="flex justify-between text-neutral-600">
@@ -1414,32 +1494,32 @@ export function CartDrawer({
                   {t('cart.deliveryLabel', {
                     zone: estimate
                       ? estimate.is_addis
-                        ? `Addis · ${estimate.subcity}`
-                        : estimate.city
+                        ? `${extra.brand.addisShort} · ${tPlace(estimate.subcity, lang)}`
+                        : tPlace(estimate.city, lang)
                       : selectedAddress
-                      ? selectedAddress.city
-                      : 'Select address',
+                      ? tPlace(selectedAddress.city, lang)
+                      : extra.cartDest.selectAddress,
                   })}
                 </span>
                 <span className="font-mono tabular-nums">
                   {displayedDelivery === null
                     ? '—'
                     : displayedDelivery === 0
-                    ? 'FREE'
-                    : formatETB(displayedDelivery)}
+                    ? tDeliveryType('freeShort', lang)
+                    : formatETB(displayedDelivery, lang)}
                 </span>
               </div>
               <div className="flex justify-between font-bold text-base text-neutral-900 pt-2 border-t border-neutral-200">
                 <span>{t('cart.totalDue')}</span>
                 <span className="font-mono text-[#C2410C] tabular-nums">
-                  {formatETB(displayedGrandTotal)}
+                  {formatETB(displayedGrandTotal, lang)}
                 </span>
               </div>
             </div>
 
             {smsRecipientPhone && (
               <div className="text-[11px] text-neutral-500 flex items-center justify-between gap-2">
-                <span>Order &amp; delivery SMS alerts will be sent to</span>
+                <span>{extra.cartDest.smsAlertsWillSend}</span>
                 <span className="font-mono font-semibold text-neutral-700">{smsRecipientPhone}</span>
               </div>
             )}
@@ -1454,10 +1534,15 @@ export function CartDrawer({
                 {placing
                   ? t('cart.processingOrder')
                   : hasPaymentConflict
-                  ? 'Separate Conflicting Items to Order'
+                  ? extra.cartDest.separateConflictBtn
                   : !selectedAddressId
-                  ? 'Select Delivery Address to Order'
-                  : `${t('cart.placeOrder', { method: paymentMethod })} · ${formatETB(displayedGrandTotal)}`}
+                  ? extra.cartDest.selectAddressBtn
+                  : `${t('cart.placeOrder', {
+                      method:
+                        paymentMethod === 'COD'
+                          ? t('cart.cashOnDelivery')
+                          : tPaymentMethod(paymentMethod, lang),
+                    })} · ${formatETB(displayedGrandTotal, lang)}`}
               </span>
             </button>
           </div>

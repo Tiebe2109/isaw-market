@@ -11,7 +11,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { AdminOrderRow, AdminOrdersResponse } from '../types';
-import { apiFetch, formatETB, formatDateTime, STATUS_LABELS } from '../lib/api';
+import { apiFetch, formatETB, formatDateTime } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { tPaymentMethod, tPlace, tStatus, useExtraTranslations } from '../lib/amharicHelpers';
 
 interface AdminOrdersTabProps {
   data: AdminOrdersResponse | null;
@@ -44,6 +46,10 @@ export function AdminOrdersTab({
   onPreviewProof,
   onToast,
 }: AdminOrdersTabProps) {
+  const { lang } = useI18n();
+  const ex = useExtraTranslations();
+  const ox = ex.admin.orders;
+  const cm = ex.admin.common;
   const [filter, setFilter] = useState<'all' | 'active' | 'pending_pay' | 'completed' | 'cancelled'>('all');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -84,7 +90,7 @@ export function AdminOrdersTab({
   const handleConfirmCancelRefund = async () => {
     if (!cancelTarget) return;
     if (cancelReason.trim().length < 4) {
-      onToast('Enter a cancellation/refund reason (min 4 characters)', 'err');
+      onToast(ox.reasonMinToast, 'err');
       return;
     }
     setSubmittingCancel(true);
@@ -93,7 +99,7 @@ export function AdminOrdersTab({
         method: 'POST',
         body: JSON.stringify({ reason: cancelReason.trim() }),
       });
-      onToast(`Order #${cancelTarget.id} cancelled and escrow refunded`);
+      onToast(ox.cancelledRefundedToast.replace('{id}', String(cancelTarget.id)));
       setCancelTarget(null);
       setCancelReason('');
       await onRefresh();
@@ -109,34 +115,34 @@ export function AdminOrdersTab({
       {/* Summary Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Total Platform GMV</div>
+          <div className="text-xs font-medium text-neutral-500">{ox.kpiGmv}</div>
           <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
-            {formatETB(summary.gross_gmv_etb)}
+            {formatETB(summary.gross_gmv_etb, lang)}
           </div>
-          <div className="text-xs text-neutral-400 mt-0.5">verified &amp; completed orders</div>
+          <div className="text-xs text-neutral-400 mt-0.5">{ox.kpiGmvSub}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Active Orders</div>
+          <div className="text-xs font-medium text-neutral-500">{ox.kpiActive}</div>
           <div className="font-mono text-2xl font-bold text-blue-700 tabular-nums mt-1">
             {summary.active_orders}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
-            {summary.pending_verification_count} awaiting proof check
+            {ox.kpiActiveSub.replace('{count}', String(summary.pending_verification_count))}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Completed Orders</div>
+          <div className="text-xs font-medium text-neutral-500">{ox.kpiCompleted}</div>
           <div className="font-mono text-2xl font-bold text-neutral-900 tabular-nums mt-1">
             {summary.delivered_orders}
           </div>
-          <div className="text-xs text-neutral-400 mt-0.5">all items verified delivered</div>
+          <div className="text-xs text-neutral-400 mt-0.5">{ox.kpiCompletedSub}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Cancelled / Refunded</div>
+          <div className="text-xs font-medium text-neutral-500">{ox.kpiCancelled}</div>
           <div className="font-mono text-2xl font-bold text-red-600 tabular-nums mt-1">
             {summary.cancelled_orders}
           </div>
-          <div className="text-xs text-neutral-400 mt-0.5">stock restored</div>
+          <div className="text-xs text-neutral-400 mt-0.5">{ox.kpiCancelledSub}</div>
         </div>
       </div>
 
@@ -146,11 +152,11 @@ export function AdminOrdersTab({
           <div className="flex items-center gap-1.5 flex-wrap">
             {(
               [
-                { id: 'all', label: `All (${orders.length})` },
-                { id: 'active', label: `Active (${summary.active_orders})` },
-                { id: 'pending_pay', label: `Awaiting Verification (${summary.pending_verification_count})` },
-                { id: 'completed', label: `Completed (${summary.delivered_orders})` },
-                { id: 'cancelled', label: `Cancelled (${summary.cancelled_orders})` },
+                { id: 'all', label: ox.filterAll.replace('{count}', String(orders.length)) },
+                { id: 'active', label: ox.filterActive.replace('{count}', String(summary.active_orders)) },
+                { id: 'pending_pay', label: ox.filterPendingPay.replace('{count}', String(summary.pending_verification_count)) },
+                { id: 'completed', label: ox.filterCompleted.replace('{count}', String(summary.delivered_orders)) },
+                { id: 'cancelled', label: ox.filterCancelled.replace('{count}', String(summary.cancelled_orders)) },
               ] as const
             ).map((f) => (
               <button
@@ -173,30 +179,30 @@ export function AdminOrdersTab({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Order #, buyer, phone, ref..."
+              placeholder={ox.searchPlaceholder}
               className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-neutral-200 w-64 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
 
         {loading && orders.length === 0 ? (
-          <div className="py-12 text-center text-xs text-neutral-500">Loading platform orders...</div>
+          <div className="py-12 text-center text-xs text-neutral-500">{ox.loading}</div>
         ) : filtered.length === 0 ? (
           <div className="py-12 text-center text-xs text-neutral-500">
             <Receipt className="w-8 h-8 text-neutral-300 mx-auto mb-2" />
-            No orders match the current filter.
+            {ox.empty}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-neutral-50 border-b border-neutral-200 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                  <th className="py-3 px-4">Order</th>
-                  <th className="py-3 px-4">Buyer &amp; Destination</th>
-                  <th className="py-3 px-4">Payment</th>
-                  <th className="py-3 px-4 text-right">Total</th>
-                  <th className="py-3 px-4">Order Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ox.colOrder}</th>
+                  <th className="py-3 px-4">{ox.colBuyerDest}</th>
+                  <th className="py-3 px-4">{ox.colPayment}</th>
+                  <th className="py-3 px-4 text-right">{ox.colTotal}</th>
+                  <th className="py-3 px-4">{ox.colStatus}</th>
+                  <th className="py-3 px-4 text-right">{ox.colActions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -232,30 +238,30 @@ export function AdminOrdersTab({
                                 }))
                               }
                               className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
-                              title={revealedContacts[ord.id] ? 'Hide phone number' : 'Reveal full phone number'}
+                              title={revealedContacts[ord.id] ? ox.hidePhoneTitle : ox.revealPhoneTitle}
                             >
                               {revealedContacts[ord.id] ? (
                                 <>
                                   <EyeOff className="w-3 h-3" />
-                                  Hide
+                                  {ox.hideBtn}
                                 </>
                               ) : (
                                 <>
                                   <Eye className="w-3 h-3" />
-                                  Reveal
+                                  {ox.revealBtn}
                                 </>
                               )}
                             </button>
                             <span>
-                              · {ord.city}
-                              {ord.subcity_region ? `, ${ord.subcity_region}` : ''}
+                              · {tPlace(ord.city, lang)}
+                              {ord.subcity_region ? `, ${tPlace(ord.subcity_region, lang)}` : ''}
                             </span>
                           </div>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="font-semibold text-neutral-800">{ord.payment_method}</div>
+                          <div className="font-semibold text-neutral-800">{tPaymentMethod(ord.payment_method, lang)}</div>
                           <div className={`font-semibold ${PAY_STATUS_CLS[ord.payment_status] || 'text-neutral-600'}`}>
-                            {ord.payment_status}
+                            {tStatus(ord.payment_status, lang)}
                             {ord.payment_reference ? (
                               <span className="font-mono text-neutral-500 font-normal">
                                 {' '}
@@ -265,9 +271,9 @@ export function AdminOrdersTab({
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-neutral-900 whitespace-nowrap">
-                          {formatETB(ord.total_amount)}
+                          {formatETB(ord.total_amount, lang)}
                           <div className="text-[11px] font-normal text-neutral-400">
-                            {ord.items.length} item{ord.items.length === 1 ? '' : 's'}
+                            {ox.itemsCount.replace('{count}', String(ord.items.length))}
                           </div>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -276,7 +282,7 @@ export function AdminOrdersTab({
                               ORDER_STATUS_CLS[ord.status] || 'bg-neutral-100 text-neutral-700 border-neutral-200'
                             }`}
                           >
-                            {ord.status === 'completed' ? 'Completed' : ord.status}
+                            {tStatus(ord.status === 'completed' ? 'Completed' : ord.status, lang)}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -288,7 +294,7 @@ export function AdminOrdersTab({
                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer whitespace-nowrap shrink-0"
                               >
                                 <Eye className="w-3 h-3" />
-                                {ord.rejection_proof_image ? 'Receipt & Error' : 'Receipt'}
+                                {ord.rejection_proof_image ? ox.receiptAndError : ox.receiptBtn}
                               </button>
                             )}
                             <button
@@ -301,7 +307,7 @@ export function AdminOrdersTab({
                               ) : (
                                 <ChevronDown className="w-3 h-3" />
                               )}
-                              Items
+                              {ox.itemsBtn}
                             </button>
                             {canCancel && (
                               <button
@@ -313,7 +319,7 @@ export function AdminOrdersTab({
                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                Cancel / Refund
+                                {ox.cancelRefundBtn}
                               </button>
                             )}
                           </div>
@@ -325,11 +331,11 @@ export function AdminOrdersTab({
                             <div className="space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
                                 <span>
-                                  Delivery Address:{' '}
+                                  {ox.deliveryAddressLabel}{' '}
                                   <span className="text-neutral-800">
                                     {revealedContacts[ord.id]
                                       ? ord.specific_address
-                                      : `${ord.city}${ord.subcity_region ? `, ${ord.subcity_region}` : ''} (Street hidden — click Reveal above)`}
+                                      : `${tPlace(ord.city, lang)}${ord.subcity_region ? `, ${tPlace(ord.subcity_region, lang)}` : ''} ${ox.streetHiddenNote}`}
                                   </span>
                                 </span>
                                 {(ord.verified_by_admin_name || ord.proof_sha256_short) && (
@@ -337,13 +343,13 @@ export function AdminOrdersTab({
                                     <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
                                     {ord.verified_by_admin_name && (
                                       <span>
-                                        Checked by <strong>{ord.verified_by_admin_name}</strong>
+                                        {ox.checkedBy} <strong>{ord.verified_by_admin_name}</strong>
                                         {ord.verified_at ? ` · ${formatDateTime(ord.verified_at)}` : ''}
                                       </span>
                                     )}
                                     {ord.proof_sha256_short && (
                                       <span className="font-mono tabular-nums text-neutral-400">
-                                        · Hash {ord.proof_sha256_short}
+                                        · {cm.hashPrefix} {ord.proof_sha256_short}
                                       </span>
                                     )}
                                   </span>
@@ -351,7 +357,7 @@ export function AdminOrdersTab({
                               </div>
                               {ord.verification_note && (
                                 <div className="text-[11px] text-neutral-600">
-                                  Verification Note: <span className="text-neutral-800">{ord.verification_note}</span>
+                                  {ox.verificationNoteLabel} <span className="text-neutral-800">{ord.verification_note}</span>
                                 </div>
                               )}
                               <div className="divide-y divide-neutral-200 border border-neutral-200 rounded-lg bg-white overflow-hidden">
@@ -364,23 +370,23 @@ export function AdminOrdersTab({
                                       <span className="font-semibold text-neutral-900">{it.product_name}</span>
                                       <span className="text-neutral-500">
                                         {' '}
-                                        × {it.quantity} · Seller: {it.seller_name || 'Platform'} · Status:{' '}
-                                        <strong>{STATUS_LABELS[it.item_status] || it.item_status}</strong>
+                                        × {it.quantity} · {cm.seller}: {it.seller_name || ox.platformFallback} ·{' '}
+                                        <strong>{tStatus(it.item_status, lang)}</strong>
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-4 font-mono tabular-nums text-[11px]">
                                       {it.secret_code && (
                                         <span className="text-blue-700 font-bold">
-                                          Handoff Code: {it.secret_code}
+                                          {ox.handoffCodeLabel} {it.secret_code}
                                         </span>
                                       )}
                                       {it.escrow_status && (
                                         <span className="text-neutral-600">
-                                          Escrow: {it.escrow_status}
+                                          {ox.escrowLabel} {tStatus(it.escrow_status, lang)}
                                         </span>
                                       )}
                                       <span className="font-bold text-neutral-900">
-                                        {formatETB(it.price_at_purchase * it.quantity)}
+                                        {formatETB(it.price_at_purchase * it.quantity, lang)}
                                       </span>
                                     </div>
                                   </div>
@@ -405,7 +411,7 @@ export function AdminOrdersTab({
           <div className="bg-white rounded-2xl max-w-md w-full p-6 border border-neutral-200 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-neutral-900">
-                Cancel &amp; Refund Order #{cancelTarget.id}
+                {ox.cancelModalTitle.replace('{id}', String(cancelTarget.id))}
               </h3>
               <button
                 type="button"
@@ -416,17 +422,19 @@ export function AdminOrdersTab({
               </button>
             </div>
             <p className="text-xs text-neutral-600 leading-relaxed">
-              This cancels all pending items in Order #{cancelTarget.id} ({formatETB(cancelTarget.total_amount)}), restores product stock, marks held Trade Assurance Escrow funds as Refunded, and notifies the buyer and seller.
+              {ox.cancelModalDesc
+                .replace('{id}', String(cancelTarget.id))
+                .replace('{amount}', formatETB(cancelTarget.total_amount, lang))}
             </p>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                Reason for Cancellation / Refund *
+                {ox.cancelReasonLabel}
               </label>
               <textarea
                 rows={3}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="e.g. Seller out of stock / Buyer requested refund before pickup"
+                placeholder={ox.cancelReasonPlaceholder}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -436,7 +444,7 @@ export function AdminOrdersTab({
                 onClick={() => setCancelTarget(null)}
                 className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 cursor-pointer"
               >
-                Keep Order
+                {ox.keepOrderBtn}
               </button>
               <button
                 type="button"
@@ -444,7 +452,7 @@ export function AdminOrdersTab({
                 onClick={handleConfirmCancelRefund}
                 className="px-5 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer disabled:opacity-50"
               >
-                {submittingCancel ? 'Processing...' : 'Confirm Cancel & Refund'}
+                {submittingCancel ? cm.processing : ox.confirmCancelRefundBtn}
               </button>
             </div>
           </div>

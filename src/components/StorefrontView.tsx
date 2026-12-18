@@ -36,12 +36,19 @@ import type {
 import {
   apiFetch,
   formatETB,
-  DELIVERY_TYPE_LABELS,
   getSafeTikTokUrl,
   extractTikTokVideoId,
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useFormTranslations } from '../lib/formTranslations';
+import {
+  useExtraTranslations,
+  tPlace,
+  tStatus,
+  tDeliveryType,
+  tCondition,
+  tUnit,
+} from '../lib/amharicHelpers';
 
 type StoreTab = 'products' | 'suppliers' | 'rfqs' | 'workspace';
 
@@ -106,6 +113,15 @@ export function StorefrontView({
   const { lang, t, translateCategory, getProductName, getProductDescription } = useI18n();
   const ft = useFormTranslations();
   const f = ft.forms;
+  const extra = useExtraTranslations();
+  const isAm = lang === 'am';
+  const unitDisplay = (u: string | null | undefined, qty = 1) => {
+    const base = tUnit(u || 'piece', lang);
+    if (lang === 'en' && qty > 1 && base !== 'kg') {
+      return base === 'box' ? 'boxes' : `${base}s`;
+    }
+    return base;
+  };
   const categories = useMemo(() => {
     const set = new Set(BASE_CATEGORIES);
     for (const p of products) {
@@ -352,7 +368,7 @@ export function StorefrontView({
       onOpenAccount?.();
       return;
     }
-    setRfqTitle(preset?.title ? `${preset.title} — Bulk Order` : '');
+    setRfqTitle(preset?.title ? (isAm ? `${preset.title} — የጅምላ ትዕዛዝ` : `${preset.title} — Bulk Order`) : '');
     setRfqCategory(preset?.category || 'Electronics');
     setRfqQty(Math.max(1, preset?.moq || 10));
     setRfqUnit(preset?.unit || 'piece');
@@ -374,7 +390,13 @@ export function StorefrontView({
     }
     setContactTarget(target);
     setContactSubject(
-      target.productName ? `Wholesale Inquiry: ${target.productName}` : `Wholesale Sourcing — ${target.supplierName}`
+      target.productName
+        ? isAm
+          ? `የጅምላ ጥያቄ፦ ${target.productName}`
+          : `Wholesale Inquiry: ${target.productName}`
+        : isAm
+        ? `የጅምላ አቅርቦት — ${tPlace(target.supplierName, lang)}`
+        : `Wholesale Sourcing — ${target.supplierName}`
     );
     setContactMessage('');
     setContactError(null);
@@ -400,7 +422,9 @@ export function StorefrontView({
       setRfqModalOpen(false);
       setStoreTab('workspace');
       setB2bBanner({
-        text: 'Buying Request (RFQ) published to all verified iSaw market suppliers.',
+        text: isAm
+          ? 'የግዢ ጥያቄዎ ለሁሉም የተረጋገጡ የአይሶው ገበያ አቅራቢዎች ታትሟል።'
+          : 'Buying Request (RFQ) published to all verified iSaw market suppliers.',
         type: 'ok',
       });
       await loadB2bWorkspace();
@@ -433,12 +457,16 @@ export function StorefrontView({
           res.quote_id
         );
         setB2bBanner({
-          text: `Quote accepted at ${formatETB(res.quoted_unit_price)}/unit and added to your bag under iSaw market Trade Assurance.`,
+          text: isAm
+            ? `የቀረበው ዋጋ በ${formatETB(res.quoted_unit_price, lang)} ተቀባይነት አግኝቶ በአይሶው ገበያ የንግድ ዋስትና ወደ ዘንቢልዎ ገብቷል።`
+            : `Quote accepted at ${formatETB(res.quoted_unit_price, lang)}/unit and added to your bag under iSaw market Trade Assurance.`,
           type: 'ok',
         });
       } else {
         setB2bBanner({
-          text: 'Quote accepted! Coordinate final specifications with the supplier below.',
+          text: isAm
+            ? 'የቀረበው ዋጋ ተቀባይነት አግኝቷል! ከታች ካለው አቅራቢ ጋር ዝርዝር ሁኔታዎችን ያስተካክሉ።'
+            : 'Quote accepted! Coordinate final specifications with the supplier below.',
           type: 'ok',
         });
       }
@@ -476,7 +504,9 @@ export function StorefrontView({
       setContactTarget(null);
       setStoreTab('workspace');
       setB2bBanner({
-        text: `Inquiry sent to ${contactTarget.supplierName}. Conversation opened below.`,
+        text: isAm
+          ? `መልዕክትዎ ወደ ${tPlace(contactTarget.supplierName, lang)} ተልኳል። ውይይቱ ከታች ተከፍቷል።`
+          : `Inquiry sent to ${contactTarget.supplierName}. Conversation opened below.`,
         type: 'ok',
       });
       await loadB2bWorkspace();
@@ -535,7 +565,9 @@ export function StorefrontView({
       });
       setReportTarget(null);
       setB2bBanner({
-        text: 'Off-platform report submitted to iSaw market Operations. Keep your payment inside Escrow to stay protected.',
+        text: isAm
+          ? 'ከመድረክ ውጪ ሪፖርቱ ለአይሶው ገበያ አስተዳደር ተልኳል። ጥበቃዎን ለመጠበቅ ክፍያዎን በአደራ ውስጥ ያቆዩ።'
+          : 'Off-platform report submitted to iSaw market Operations. Keep your payment inside Escrow to stay protected.',
         type: 'ok',
       });
     } catch (err) {
@@ -573,7 +605,7 @@ export function StorefrontView({
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
       {/* Horizontal Search & Tools Toolbar */}
       <section
-        aria-label="Marketplace search and tools"
+        aria-label={isAm ? 'የገበያ ፍለጋ እና መሳሪያዎች' : 'Marketplace search and tools'}
         className="bg-white border border-neutral-200 rounded-xl p-3 sm:p-4 space-y-3"
       >
         {/* Row 1: Primary Horizontal Search + Filter/Sort/Action Tools */}
@@ -593,7 +625,7 @@ export function StorefrontView({
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                aria-label="Clear search"
+                aria-label={isAm ? 'ፍለጋ አጽዳ' : 'Clear search'}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -669,8 +701,8 @@ export function StorefrontView({
                         zone:
                           activeDestination.subcity_region &&
                           activeDestination.subcity_region !== 'Regional'
-                            ? `${activeDestination.subcity_region}, Addis`
-                            : activeDestination.city,
+                            ? `${tPlace(activeDestination.subcity_region, lang)}, ${extra.brand.addisShort}`
+                            : tPlace(activeDestination.city, lang),
                       })
                     : t('store.setDestination')}
                 </span>
@@ -801,8 +833,8 @@ export function StorefrontView({
                 <div className="flex items-center gap-2 text-neutral-700">
                   <Store className="w-4 h-4 text-[#C2410C]" />
                   <span>
-                    Showing listings from supplier:{' '}
-                    <strong className="text-neutral-900">{shopFilter.name}</strong>
+                    {extra.storefront.showingFromSupplier}{' '}
+                    <strong className="text-neutral-900">{tPlace(shopFilter.name, lang)}</strong>
                   </span>
                 </div>
                 <button
@@ -811,7 +843,7 @@ export function StorefrontView({
                   className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:underline cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
-                  All Suppliers
+                  {extra.storefront.allSuppliers}
                 </button>
               </div>
             )}
@@ -846,9 +878,13 @@ export function StorefrontView({
                   const isWished = wishlistIds.includes(product.id);
                   const isPlatform = product.seller_role === 'admin';
                   const isOwnItem = !!currentUserId && product.seller_id === currentUserId;
-                  const shopLabel = product.shop_name || product.seller_name || 'iSaw market Flagship';
+                  const shopLabel = tPlace(
+                    product.shop_name || product.seller_name || extra.brand.flagshipName,
+                    lang
+                  );
                   const moq = Math.max(1, product.moq || 1);
                   const unitLabel = product.unit_label || 'piece';
+                  const displayName = getProductName(product);
                   const inBagItem = cartItems.find((c) => c.product_id === product.id) || null;
                   const canAddMore = product.stock_qty >= moq && !isOwnItem;
                   const isCardBusy = addingId === product.id || buyingNowId === product.id;
@@ -867,7 +903,7 @@ export function StorefrontView({
                         {!imgErrors[product.id] ? (
                           <img
                             src={product.main_image}
-                            alt={product.name_en}
+                            alt={displayName}
                             referrerPolicy="no-referrer"
                             onError={() =>
                               setImgErrors((prev) => ({ ...prev, [product.id]: true }))
@@ -877,13 +913,13 @@ export function StorefrontView({
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center text-neutral-400 p-4 text-center">
                             <Package className="w-10 h-10 mb-2" />
-                            <span className="text-xs font-medium">{product.name_en}</span>
+                            <span className="text-xs font-medium">{displayName}</span>
                           </div>
                         )}
 
                         <button
                           type="button"
-                          aria-label="Toggle wishlist"
+                          aria-label={isAm ? 'ተወዳጅ ዝርዝር ቀይር' : 'Toggle wishlist'}
                           onClick={(e) => {
                             e.stopPropagation();
                             onToggleWishlist(product.id);
@@ -900,10 +936,10 @@ export function StorefrontView({
                         <div className="space-y-1">
                           <h3
                             onClick={() => openDetail(product)}
-                            title={getProductName(product)}
+                            title={displayName}
                             className="font-display text-sm font-semibold text-[#0F172A] leading-snug cursor-pointer hover:text-[#C2410C] line-clamp-1"
                           >
-                            {getProductName(product)}
+                            {displayName}
                           </h3>
 
                           <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500">
@@ -936,8 +972,8 @@ export function StorefrontView({
                                 : product.delivery_type === 'cod_only'
                                 ? t('store.codOnly')
                                 : isPlatform
-                                ? 'Fleet'
-                                : 'Pickup'}
+                                ? tDeliveryType('fleetShort', lang)
+                                : tDeliveryType('pickupShort', lang)}
                             </span>
                           </div>
                         </div>
@@ -945,13 +981,13 @@ export function StorefrontView({
                         <div className="pt-2 border-t border-neutral-100 space-y-2">
                           <div className="flex items-baseline justify-between gap-2">
                             <div className="font-mono text-sm font-bold text-[#0F172A] tabular-nums truncate">
-                              {formatETB(product.base_price)}
+                              {formatETB(product.base_price, lang)}
                               <span className="text-[11px] font-sans font-normal text-neutral-500">
-                                /{unitLabel}
+                                /{tUnit(unitLabel, lang)}
                               </span>
                             </div>
                             <span className="text-[11px] font-medium text-neutral-500 shrink-0">
-                              MOQ {moq}
+                              {isAm ? `${extra.storefront.minMoqLabel} ${moq}` : `MOQ ${moq}`}
                             </span>
                           </div>
 
@@ -972,7 +1008,9 @@ export function StorefrontView({
                                 className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#EA580C] transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-                                <span>In Bag ({inBagItem.quantity})</span>
+                                <span>
+                                  {extra.storefront.inBagCount.replace('{count}', String(inBagItem.quantity))}
+                                </span>
                               </button>
                               <button
                                 type="button"
@@ -981,7 +1019,7 @@ export function StorefrontView({
                                     sellerId: product.seller_id,
                                     supplierName: shopLabel,
                                     productId: product.id,
-                                    productName: product.name_en,
+                                    productName: displayName,
                                   })
                                 }
                                 title={t('store.contactSupplier')}
@@ -1004,7 +1042,7 @@ export function StorefrontView({
                                     ? t('store.adding')
                                     : t('store.addToBagQty', {
                                         qty: moq,
-                                        unit: `${unitLabel}${moq > 1 && lang === 'en' ? 's' : ''}`,
+                                        unit: unitDisplay(unitLabel, moq),
                                       })}
                                 </span>
                               </button>
@@ -1015,7 +1053,7 @@ export function StorefrontView({
                                     sellerId: product.seller_id,
                                     supplierName: shopLabel,
                                     productId: product.id,
-                                    productName: product.name_en,
+                                    productName: displayName,
                                   })
                                 }
                                 title={t('store.contactSupplier')}
@@ -1067,7 +1105,9 @@ export function StorefrontView({
             ) : filteredShops.length === 0 ? (
               <div className="bg-white border border-neutral-200 rounded-xl py-16 text-center">
                 <Building2 className="w-10 h-10 text-neutral-300 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-neutral-800">No verified suppliers match</p>
+                <p className="text-sm font-semibold text-neutral-800">
+                  {extra.storefront.noVerifiedSuppliers}
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1094,15 +1134,15 @@ export function StorefrontView({
                           )}
                           <div className="min-w-0">
                             <h3 className="font-display text-base font-bold text-neutral-900 flex items-center gap-1.5">
-                              <span className="truncate">{shop.shop_name}</span>
+                              <span className="truncate">{tPlace(shop.shop_name, lang)}</span>
                               {Boolean(shop.is_verified) && (
                                 <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
                               )}
                             </h3>
                             <p className="text-xs text-neutral-500 mt-0.5">
-                              {shop.category} · {shop.city}
+                              {translateCategory(shop.category)} · {tPlace(shop.city, lang)}
                               {shop.subcity_region && shop.subcity_region !== 'Regional'
-                                ? ` (${shop.subcity_region})`
+                                ? ` (${tPlace(shop.subcity_region, lang)})`
                                 : ''}
                             </p>
                           </div>
@@ -1116,19 +1156,25 @@ export function StorefrontView({
 
                         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 text-xs">
                           <div>
-                            <div className="text-[10px] text-neutral-500 uppercase">Catalog</div>
+                            <div className="text-[10px] text-neutral-500 uppercase">
+                              {extra.storefront.catalogLabel}
+                            </div>
                             <div className="font-mono font-bold text-neutral-900 tabular-nums mt-0.5">
-                              {shop.product_count ?? 0} SKUs
+                              {shop.product_count ?? 0} {extra.storefront.skusSuffix}
                             </div>
                           </div>
                           <div>
-                            <div className="text-[10px] text-neutral-500 uppercase">Min. MOQ</div>
+                            <div className="text-[10px] text-neutral-500 uppercase">
+                              {extra.storefront.minMoqLabel}
+                            </div>
                             <div className="font-mono font-bold text-neutral-900 tabular-nums mt-0.5">
                               {shop.min_moq ?? 1}+
                             </div>
                           </div>
                           <div>
-                            <div className="text-[10px] text-neutral-500 uppercase">Orders</div>
+                            <div className="text-[10px] text-neutral-500 uppercase">
+                              {extra.storefront.ordersLabel}
+                            </div>
                             <div className="font-mono font-bold text-[#C2410C] tabular-nums mt-0.5">
                               {shop.order_count ?? 0}
                             </div>
@@ -1202,7 +1248,9 @@ export function StorefrontView({
                   {t('store.signInToRfq')}
                 </p>
                 <p className="text-xs text-neutral-500 max-w-md mx-auto">
-                  All iSaw market sourcing requests and supplier quotes are linked to verified buyer &amp; merchant accounts.
+                  {isAm
+                    ? 'ሁሉም የአይሶው ገበያ የግዢ ጥያቄዎች እና የአቅራቢ ዋጋ ግምቶች ከተረጋገጡ የገዢ እና የነጋዴ መለያዎች ጋር የተያያዙ ናቸው።'
+                    : 'All iSaw market sourcing requests and supplier quotes are linked to verified buyer & merchant accounts.'}
                 </p>
                 <button
                   type="button"
@@ -1214,13 +1262,15 @@ export function StorefrontView({
               </div>
             ) : b2bLoading && marketRfqs.length === 0 ? (
               <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center text-sm text-neutral-500">
-                Loading RFQ board...
+                {extra.storefront.loadingRfqs}
               </div>
             ) : marketRfqs.length === 0 ? (
               <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center space-y-2">
-                <p className="text-sm font-semibold text-neutral-800">No active RFQs right now</p>
+                <p className="text-sm font-semibold text-neutral-800">
+                  {extra.storefront.noActiveRfqs}
+                </p>
                 <p className="text-xs text-neutral-500">
-                  Post the first wholesale Buying Request and let verified shops bid on your order.
+                  {extra.storefront.noActiveRfqsHint}
                 </p>
               </div>
             ) : (
@@ -1233,14 +1283,15 @@ export function StorefrontView({
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-semibold text-[#C2410C]">
-                          RFQ #{rfq.id} · {rfq.category} · Ship to {rfq.destination_city}
+                          {isAm ? 'የዋጋ ጥያቄ' : 'RFQ'} #{rfq.id} · {translateCategory(rfq.category)} ·{' '}
+                          {isAm ? 'መድረሻ' : 'Ship to'} {tPlace(rfq.destination_city, lang)}
                         </div>
                         <h3 className="font-display text-base font-bold text-neutral-900 mt-1">
                           {rfq.title}
                         </h3>
                       </div>
                       <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-neutral-100 text-neutral-700 shrink-0">
-                        {rfq.status}
+                        {tStatus(rfq.status, lang)}
                       </span>
                     </div>
 
@@ -1249,16 +1300,19 @@ export function StorefrontView({
                     <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-neutral-900 tabular-nums">
-                          Qty: {rfq.quantity} {rfq.unit_label}
+                          {isAm ? 'ብዛት፦' : 'Qty:'} {rfq.quantity} {tUnit(rfq.unit_label, lang)}
                         </span>
                         {rfq.target_unit_price && (
                           <span className="font-mono text-[#C2410C] tabular-nums">
-                            Target: {formatETB(rfq.target_unit_price)}/{rfq.unit_label}
+                            {isAm ? 'የታለመ ዋጋ፦' : 'Target:'} {formatETB(rfq.target_unit_price, lang)}/
+                            {tUnit(rfq.unit_label, lang)}
                           </span>
                         )}
                       </div>
                       <span className="text-[11px] text-neutral-500">
-                        {rfq.quote_count ?? 0} supplier quote{(rfq.quote_count ?? 0) === 1 ? '' : 's'}
+                        {isAm
+                          ? `${rfq.quote_count ?? 0} የአቅራቢ ዋጋ`
+                          : `${rfq.quote_count ?? 0} supplier quote${(rfq.quote_count ?? 0) === 1 ? '' : 's'}`}
                       </span>
                     </div>
                   </div>
@@ -1274,14 +1328,14 @@ export function StorefrontView({
             {!currentUserId ? (
               <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
                 <p className="text-sm font-semibold text-neutral-900">
-                  Sign in to view your RFQs, quotes, and supplier chat threads
+                  {extra.storefront.signInWorkspace}
                 </p>
                 <button
                   type="button"
                   onClick={() => onOpenAccount?.()}
                   className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                 >
-                  Sign In
+                  {t('nav.signIn')}
                 </button>
               </div>
             ) : (
@@ -1291,10 +1345,10 @@ export function StorefrontView({
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="font-display text-xl font-bold text-neutral-900">
-                        My Buying Requests (RFQs) &amp; Quotes
+                        {extra.storefront.myRfqsHeading}
                       </h2>
                       <p className="text-xs text-neutral-500 mt-0.5">
-                        Compare competing unit prices, MOQs, and lead times, then accept a quote into your bag.
+                        {extra.storefront.myRfqsHint}
                       </p>
                     </div>
                     <button
@@ -1302,13 +1356,13 @@ export function StorefrontView({
                       onClick={() => openRfqModal()}
                       className="px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                     >
-                      + Post RFQ
+                      + {extra.storefront.postRfqShort}
                     </button>
                   </div>
 
                   {myRfqs.length === 0 ? (
                     <div className="bg-white border border-neutral-200 rounded-xl p-8 text-center text-xs text-neutral-500">
-                      You have not submitted any buying requests yet.
+                      {extra.storefront.noMyRfqs}
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -1320,10 +1374,10 @@ export function StorefrontView({
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <div className="text-xs text-neutral-500">
-                                RFQ #{rfq.id} · {rfq.category} · {rfq.quantity} {rfq.unit_label} →{' '}
-                                {rfq.destination_city}
+                                {isAm ? 'የዋጋ ጥያቄ' : 'RFQ'} #{rfq.id} · {translateCategory(rfq.category)} ·{' '}
+                                {rfq.quantity} {tUnit(rfq.unit_label, lang)} → {tPlace(rfq.destination_city, lang)}
                                 {rfq.target_unit_price
-                                  ? ` · Target ${formatETB(rfq.target_unit_price)}/${rfq.unit_label}`
+                                  ? ` · ${isAm ? 'የታለመ' : 'Target'} ${formatETB(rfq.target_unit_price, lang)}/${tUnit(rfq.unit_label, lang)}`
                                   : ''}
                               </div>
                               <h3 className="font-display text-base font-bold text-neutral-900 mt-0.5">
@@ -1333,7 +1387,7 @@ export function StorefrontView({
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-semibold uppercase px-2.5 py-1 rounded bg-neutral-100 text-neutral-700">
-                                {rfq.status}
+                                {tStatus(rfq.status, lang)}
                               </span>
                               {(rfq.status === 'open' || rfq.status === 'quoted') && (
                                 <button
@@ -1341,7 +1395,7 @@ export function StorefrontView({
                                   onClick={() => handleCloseRfq(rfq.id)}
                                   className="text-xs font-semibold text-neutral-500 hover:text-red-600 cursor-pointer"
                                 >
-                                  Close
+                                  {isAm ? 'ዝጋ' : 'Close'}
                                 </button>
                               )}
                             </div>
@@ -1350,11 +1404,14 @@ export function StorefrontView({
                           {/* Quotes List */}
                           <div className="border-t border-neutral-100 pt-3 space-y-2.5">
                             <div className="text-xs font-semibold text-neutral-700">
-                              Supplier Quotes ({rfq.quotes?.length || 0})
+                              {extra.storefront.supplierQuotesCount.replace(
+                                '{count}',
+                                String(rfq.quotes?.length || 0)
+                              )}
                             </div>
                             {!rfq.quotes || rfq.quotes.length === 0 ? (
                               <p className="text-xs text-neutral-500">
-                                Waiting for verified suppliers to submit quotes...
+                                {extra.storefront.waitingQuotes}
                               </p>
                             ) : (
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1372,24 +1429,25 @@ export function StorefrontView({
                                     <div className="flex items-start justify-between gap-2">
                                       <div>
                                         <div className="font-semibold text-neutral-900 flex items-center gap-1">
-                                          <span>{q.shop_name || q.seller_name}</span>
+                                          <span>{tPlace(q.shop_name || q.seller_name, lang)}</span>
                                           {Boolean(q.shop_verified) && (
                                             <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
                                           )}
                                         </div>
                                         <div className="text-[11px] text-neutral-500">
-                                          {q.shop_city || 'Addis Ababa'} · MOQ {q.moq} · Lead{' '}
-                                          {q.lead_time_days}d
+                                          {tPlace(q.shop_city || 'Addis Ababa', lang)} ·{' '}
+                                          {isAm ? 'ዝቅተኛ' : 'MOQ'} {q.moq} ·{' '}
+                                          {isAm ? `ዝግጅት ${q.lead_time_days} ቀን` : `Lead ${q.lead_time_days}d`}
                                         </div>
                                       </div>
                                       <div className="text-right font-mono font-bold text-[#C2410C] tabular-nums">
-                                        {formatETB(q.quoted_unit_price)}/{rfq.unit_label}
+                                        {formatETB(q.quoted_unit_price, lang)}/{tUnit(rfq.unit_label, lang)}
                                       </div>
                                     </div>
 
                                     {q.product_name && (
                                       <div className="text-[11px] text-neutral-600">
-                                        Linked SKU: <strong>{q.product_name}</strong>
+                                        {extra.storefront.linkedSku} <strong>{q.product_name}</strong>
                                       </div>
                                     )}
                                     {q.note && (
@@ -1407,16 +1465,16 @@ export function StorefrontView({
                                           className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                                         >
                                           {acceptingQuoteId === q.id
-                                            ? 'Accepting...'
+                                            ? extra.storefront.accepting
                                             : q.product_id
-                                            ? 'Accept & Add to Bag'
-                                            : 'Accept Quote'}
+                                            ? extra.storefront.acceptAddToBag
+                                            : extra.storefront.acceptQuote}
                                         </button>
                                       )}
                                       {q.status === 'accepted' && (
                                         <span className="inline-flex items-center gap-1 font-semibold text-[#C2410C]">
                                           <CheckCircle2 className="w-3.5 h-3.5" />
-                                          Accepted Quote
+                                          {extra.storefront.acceptedQuote}
                                         </span>
                                       )}
                                       {q.status === 'accepted' && q.product_id && (
@@ -1431,7 +1489,7 @@ export function StorefrontView({
                                           }
                                           className="px-2.5 py-1 rounded-lg border border-[#EA580C] text-[#C2410C] font-semibold hover:bg-[#FFF7ED] cursor-pointer"
                                         >
-                                          Order Quoted Deal in Bag
+                                          {extra.storefront.orderQuotedDeal}
                                         </button>
                                       )}
                                         <button
@@ -1439,14 +1497,17 @@ export function StorefrontView({
                                           onClick={() =>
                                             openContactModal({
                                               sellerId: q.seller_id,
-                                              supplierName: q.shop_name || q.seller_name || 'Supplier',
+                                              supplierName:
+                                                q.shop_name ||
+                                                q.seller_name ||
+                                                (isAm ? 'አቅራቢ' : 'Supplier'),
                                               productId: q.product_id,
                                               productName: rfq.title,
                                             })
                                           }
                                           className="px-2.5 py-1 rounded-lg border border-neutral-200 text-neutral-700 font-semibold hover:border-neutral-400 cursor-pointer"
                                         >
-                                          Message Supplier
+                                          {extra.storefront.messageSupplier}
                                         </button>
                                         <button
                                           type="button"
@@ -1454,12 +1515,15 @@ export function StorefrontView({
                                             openReportModal({
                                               rfqId: rfq.id,
                                               reportedUserId: q.seller_id,
-                                              label: q.shop_name || q.seller_name || 'Supplier',
+                                              label:
+                                                q.shop_name ||
+                                                q.seller_name ||
+                                                (isAm ? 'አቅራቢ' : 'Supplier'),
                                             })
                                           }
                                           className="px-2 py-1 rounded-lg text-[11px] font-medium text-neutral-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
                                         >
-                                          Report Off-Platform
+                                          {extra.storefront.reportOffPlatform}
                                         </button>
                                       </div>
                                   </div>
@@ -1477,16 +1541,16 @@ export function StorefrontView({
                 <div className="space-y-4">
                   <div>
                     <h2 className="font-display text-xl font-bold text-neutral-900">
-                      Direct Supplier Messages ({inquiries.length})
+                      {extra.storefront.directMsgsHeading} ({inquiries.length})
                     </h2>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      Real-time inquiries between you and verified iSaw market merchants. Phone numbers, bank accounts, and external chat links are blocked before checkout to keep your order under Escrow protection.
+                      {extra.storefront.directMsgsHint}
                     </p>
                   </div>
 
                   {inquiries.length === 0 ? (
                     <div className="bg-white border border-neutral-200 rounded-xl p-8 text-center text-xs text-neutral-500">
-                      No direct supplier inquiries yet. Click &ldquo;Chat&rdquo; on any product or &ldquo;Contact Supplier&rdquo; to start negotiating.
+                      {extra.storefront.noInquiries}
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -1501,8 +1565,9 @@ export function StorefrontView({
                                 {thread.subject}
                               </h3>
                               <p className="text-xs text-neutral-500">
-                                Supplier: {thread.shop_name || thread.seller_name} · Buyer:{' '}
-                                {thread.buyer_name}
+                                {extra.storefront.supplierPrefix}{' '}
+                                {tPlace(thread.shop_name || thread.seller_name, lang)} ·{' '}
+                                {extra.storefront.buyerPrefix} {thread.buyer_name}
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -1524,10 +1589,10 @@ export function StorefrontView({
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-[11px] font-semibold text-neutral-600 hover:border-red-300 hover:text-red-700 hover:bg-red-50 cursor-pointer"
                               >
                                 <ShieldAlert className="w-3 h-3" />
-                                Report Off-Platform Deal
+                                {extra.storefront.reportOffPlatform}
                               </button>
                               <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-neutral-100 text-neutral-600">
-                                {thread.status}
+                                {tStatus(thread.status, lang)}
                               </span>
                             </div>
                           </div>
@@ -1535,6 +1600,13 @@ export function StorefrontView({
                           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                             {thread.messages.map((m) => {
                               const isMine = m.sender_id === currentUserId;
+                              const roleText = isAm
+                                ? m.sender_role === 'admin'
+                                  ? extra.account.roleAdmin
+                                  : m.sender_role === 'agent'
+                                  ? extra.account.roleAgent
+                                  : extra.account.roleBuyerSeller
+                                : m.sender_role;
                               return (
                                 <div
                                   key={m.id}
@@ -1545,7 +1617,7 @@ export function StorefrontView({
                                   }`}
                                 >
                                   <div className="text-[10px] font-semibold text-neutral-500 mb-0.5">
-                                    {m.sender_name} · {m.sender_role}
+                                    {m.sender_name} · {roleText}
                                   </div>
                                   <div className="whitespace-pre-line">{m.message}</div>
                                 </div>
@@ -1565,7 +1637,7 @@ export function StorefrontView({
                                   handleSendReply(thread.id);
                                 }
                               }}
-                              placeholder="Write a reply..."
+                              placeholder={extra.storefront.replyPlaceholder}
                               className="flex-1 px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                             />
                             <button
@@ -1575,7 +1647,7 @@ export function StorefrontView({
                               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                             >
                               <Send className="w-3.5 h-3.5" />
-                              Send
+                              {extra.storefront.sendBtn}
                             </button>
                           </div>
                         </div>
@@ -1596,8 +1668,11 @@ export function StorefrontView({
           const unitLabel = selectedProduct.unit_label || 'piece';
           const leadDays = Math.max(1, selectedProduct.lead_time_days || 3);
           const isOwnItem = !!currentUserId && selectedProduct.seller_id === currentUserId;
-          const shopLabel =
-            selectedProduct.shop_name || selectedProduct.seller_name || 'iSaw market Flagship';
+          const shopLabel = tPlace(
+            selectedProduct.shop_name || selectedProduct.seller_name || extra.brand.flagshipName,
+            lang
+          );
+          const detailName = getProductName(selectedProduct);
           const { unitPrice, bestDiscount } = computeDetailPricing(selectedProduct, detailQty);
           const gallery =
             selectedProduct.gallery_images && selectedProduct.gallery_images.length > 0
@@ -1609,8 +1684,10 @@ export function StorefrontView({
               <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-neutral-200 shadow-2xl">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 sticky top-0 bg-white z-10">
                   <span className="text-xs font-medium text-neutral-500">
-                    {selectedProduct.category} · {selectedProduct.condition} ·{' '}
-                    {selectedProduct.stock_qty} {unitLabel}s ready
+                    {translateCategory(selectedProduct.category)} ·{' '}
+                    {tCondition(selectedProduct.condition, lang)} · {selectedProduct.stock_qty}{' '}
+                    {unitDisplay(unitLabel, selectedProduct.stock_qty)}{' '}
+                    {extra.storefront.readyQtySuffix}
                   </span>
                   <button
                     type="button"
@@ -1626,7 +1703,7 @@ export function StorefrontView({
                     <div className="aspect-[4/3] rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200">
                       <img
                         src={activeImage || selectedProduct.main_image}
-                        alt={selectedProduct.name_en}
+                        alt={detailName}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
@@ -1647,7 +1724,7 @@ export function StorefrontView({
                           >
                             <img
                               src={imgUrl}
-                              alt={`${selectedProduct.name_en} view ${idx + 1}`}
+                              alt={`${detailName} ${idx + 1}`}
                               referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
@@ -1678,11 +1755,11 @@ export function StorefrontView({
                             )}
                           </div>
                           <div className="text-[11px] text-neutral-500 truncate">
-                            {selectedProduct.shop_city || 'Addis Ababa'}
+                            {tPlace(selectedProduct.shop_city || 'Addis Ababa', lang)}
                             {selectedProduct.shop_subcity
-                              ? ` · ${selectedProduct.shop_subcity}`
+                              ? ` · ${tPlace(selectedProduct.shop_subcity, lang)}`
                               : ''}{' '}
-                            · Trade Assurance
+                            · {extra.storefront.tradeAssurance}
                           </div>
                         </div>
                       </div>
@@ -1699,7 +1776,7 @@ export function StorefrontView({
                         }}
                         className="text-[11px] font-semibold text-[#C2410C] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        View Store
+                        {extra.storefront.viewStore}
                       </button>
                     </div>
 
@@ -1708,10 +1785,12 @@ export function StorefrontView({
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-semibold text-neutral-700 flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-[#C2410C]" />
-                          Estimate Delivery Fee
+                          {extra.storefront.estimateDeliveryFee}
                         </span>
                         <span className="font-mono font-bold text-[#C2410C] tabular-nums">
-                          {previewFee === 0 ? 'FREE' : formatETB(previewFee)}
+                          {previewFee === 0
+                            ? tDeliveryType('freeShort', lang)
+                            : formatETB(previewFee, lang)}
                         </span>
                       </div>
                       <select
@@ -1719,20 +1798,20 @@ export function StorefrontView({
                         onChange={(e) => setPreviewZone(e.target.value)}
                         className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                       >
-                        <optgroup label="Addis Ababa Subcities">
+                        <optgroup label={extra.storefront.addisSubcitiesGroup}>
                           {(rates?.addis_subcities || ['Bole', 'Kirkos', 'Yeka', 'Arada']).map(
                             (s) => (
                               <option key={s} value={s}>
-                                Addis Ababa · {s}
+                                {tPlace('Addis Ababa', lang)} · {tPlace(s, lang)}
                               </option>
                             )
                           )}
                         </optgroup>
-                        <optgroup label="Regional Cities">
+                        <optgroup label={extra.storefront.regionalCitiesGroup}>
                           {(rates?.regional_cities || ['Adama', 'Hawassa', 'Bahir Dar']).map(
                             (c) => (
                               <option key={c} value={c}>
-                                {c}
+                                {tPlace(c, lang)}
                               </option>
                             )
                           )}
@@ -1779,7 +1858,7 @@ export function StorefrontView({
                             <div className="rounded-lg overflow-hidden border border-neutral-200 bg-black aspect-[9/16] max-h-[420px] mx-auto">
                               <iframe
                                 src={`https://www.tiktok.com/embed/v2/${videoId}`}
-                                title={`${selectedProduct.name_en} TikTok Video`}
+                                title={`${detailName} TikTok`}
                                 allow="encrypted-media; fullscreen"
                                 className="w-full h-full border-0"
                               />
@@ -1793,7 +1872,7 @@ export function StorefrontView({
                   <div className="flex flex-col justify-between gap-5">
                     <div>
                       <h2 className="font-display text-2xl font-bold text-neutral-900">
-                        {getProductName(selectedProduct)}
+                        {detailName}
                       </h2>
                       {lang !== 'am' && selectedProduct.name_am && (
                         <p className="text-sm text-neutral-600 mt-1">{selectedProduct.name_am}</p>
@@ -1801,17 +1880,17 @@ export function StorefrontView({
 
                       <div className="mt-4 flex items-baseline gap-2.5 flex-wrap">
                         <span className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums">
-                          {formatETB(unitPrice)}
+                          {formatETB(unitPrice, lang)}
                         </span>
-                        <span className="text-xs text-neutral-500">/ {unitLabel}</span>
+                        <span className="text-xs text-neutral-500">/ {tUnit(unitLabel, lang)}</span>
                         {bestDiscount > 0 && (
                           <span className="font-mono text-xs text-neutral-400 line-through tabular-nums">
-                            {formatETB(selectedProduct.base_price)}
+                            {formatETB(selectedProduct.base_price, lang)}
                           </span>
                         )}
                         {bestDiscount > 0 && (
                           <span className="text-xs font-semibold text-[#C2410C]">
-                            {bestDiscount}% bulk discount applied
+                            {bestDiscount}% {extra.storefront.bulkDiscountApplied}
                           </span>
                         )}
                       </div>
@@ -1820,25 +1899,28 @@ export function StorefrontView({
                       <div className="mt-3 grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs">
                         <div>
                           <div className="text-[10px] text-neutral-500 flex items-center gap-1">
-                            <Layers className="w-3 h-3" /> Min. Order
+                            <Layers className="w-3 h-3" /> {extra.storefront.minOrderLabel}
                           </div>
                           <div className="font-mono font-bold text-neutral-900 mt-0.5">
-                            {moq} {unitLabel}
-                            {moq > 1 ? 's' : ''}
+                            {moq} {unitDisplay(unitLabel, moq)}
                           </div>
                         </div>
                         <div>
                           <div className="text-[10px] text-neutral-500 flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> Lead Time
+                            <Clock className="w-3 h-3" /> {extra.storefront.leadTimeLabel}
                           </div>
                           <div className="font-mono font-bold text-neutral-900 mt-0.5">
-                            {leadDays} days
+                            {leadDays} {extra.storefront.daysSuffix}
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-neutral-500">Supply Ability</div>
+                          <div className="text-[10px] text-neutral-500">
+                            {extra.storefront.supplyAbilityLabel}
+                          </div>
                           <div className="font-semibold text-neutral-900 mt-0.5 truncate">
-                            {selectedProduct.supply_ability || '500 units / mo'}
+                            {isAm
+                              ? extra.storefront.defaultSupply
+                              : selectedProduct.supply_ability || extra.storefront.defaultSupply}
                           </div>
                         </div>
                       </div>
@@ -1846,10 +1928,10 @@ export function StorefrontView({
                       <div className="mt-2.5 text-xs text-neutral-600 flex items-center gap-2">
                         <Truck className="w-4 h-4 text-neutral-400" />
                         <span>
-                          {DELIVERY_TYPE_LABELS[selectedProduct.delivery_type]}
+                          {tDeliveryType(selectedProduct.delivery_type, lang)}
                           {selectedProduct.delivery_type === 'custom' &&
                           selectedProduct.custom_delivery_fee != null
-                            ? ` (${formatETB(selectedProduct.custom_delivery_fee)})`
+                            ? ` (${formatETB(selectedProduct.custom_delivery_fee, lang)})`
                             : ''}
                         </span>
                       </div>
@@ -1865,7 +1947,7 @@ export function StorefrontView({
                                 : 'bg-neutral-100 text-neutral-600'
                             }`}
                           >
-                            English
+                            {isAm ? 'እንግሊዝኛ' : 'English'}
                           </button>
                           <button
                             type="button"
@@ -1899,7 +1981,7 @@ export function StorefrontView({
                                 sellerId: prod.seller_id,
                                 supplierName: shopLabel,
                                 productId: prod.id,
-                                productName: prod.name_en,
+                                productName: detailName,
                               });
                             }}
                             className="py-2 px-3 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-800 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
@@ -1912,7 +1994,7 @@ export function StorefrontView({
                               const prod = selectedProduct;
                               setSelectedProduct(null);
                               openRfqModal({
-                                title: prod.name_en,
+                                title: detailName,
                                 category: prod.category,
                                 moq: Math.max(moq, detailQty),
                                 unit: unitLabel,
@@ -1932,16 +2014,24 @@ export function StorefrontView({
                           <button
                             type="button"
                             onClick={() => {
-                              const prompt = `Tell me about "${selectedProduct.name_en}" (${formatETB(
-                                selectedProduct.base_price
-                              )}, MOQ ${moq} ${unitLabel}) and compare its value and delivery options in the store.`;
+                              const prompt = isAm
+                                ? `ስለ "${detailName}" (${formatETB(
+                                    selectedProduct.base_price,
+                                    lang
+                                  )}፣ ዝቅተኛ ትዕዛዝ ${moq} ${tUnit(
+                                    unitLabel,
+                                    lang
+                                  )}) ዋጋውን እና የመላኪያ አማራጮቹን አብራራልኝ።`
+                                : `Tell me about "${selectedProduct.name_en}" (${formatETB(
+                                    selectedProduct.base_price
+                                  )}, MOQ ${moq} ${unitLabel}) and compare its value and delivery options in the store.`;
                               setSelectedProduct(null);
                               onAskAssistant(prompt);
                             }}
                             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                           >
                             <MessageSquare className="w-3.5 h-3.5 text-[#C2410C]" />
-                            Ask Assistant about this item
+                            {extra.storefront.askAssistantItem}
                           </button>
                         </div>
                       )}
@@ -1952,10 +2042,10 @@ export function StorefrontView({
                       <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-neutral-200 space-y-2.5">
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-neutral-700">
-                            Order Quantity ({unitLabel}s)
+                            {extra.storefront.orderQtyLabel} ({tUnit(unitLabel, lang)})
                           </span>
                           <span className="text-[11px] font-mono text-neutral-500 tabular-nums">
-                            {selectedProduct.stock_qty} available
+                            {selectedProduct.stock_qty} {extra.storefront.availableSuffix}
                           </span>
                         </div>
 
@@ -1981,7 +2071,7 @@ export function StorefrontView({
                                   Math.max(moq, Math.min(selectedProduct.stock_qty, val))
                                 );
                               }}
-                              aria-label="Detail order quantity"
+                              aria-label={extra.storefront.orderQtyLabel}
                               className="w-16 text-center font-mono text-sm font-semibold tabular-nums py-2 border-x border-neutral-200 focus:outline-none focus:bg-[#FFF7ED]"
                             />
                             <button
@@ -2015,7 +2105,7 @@ export function StorefrontView({
                         {selectedProduct.discounts.length > 0 && (
                           <div className="border border-neutral-200 rounded-lg overflow-hidden bg-white">
                             <div className="bg-neutral-50 px-3 py-1.5 text-[11px] font-semibold text-neutral-700 border-b border-neutral-200">
-                              Bulk Quantity Tiers (Click to select)
+                              {extra.storefront.bulkTiersHint}
                             </div>
                             <div className="divide-y divide-neutral-100">
                               {selectedProduct.discounts.map((d, idx) => {
@@ -2038,14 +2128,15 @@ export function StorefrontView({
                                   >
                                     <span className="font-mono text-neutral-700">
                                       {d.min_qty}
-                                      {d.max_qty ? `–${d.max_qty}` : '+'} {unitLabel}s
+                                      {d.max_qty ? `–${d.max_qty}` : '+'} {tUnit(unitLabel, lang)}
                                     </span>
                                     <span className="font-semibold text-[#C2410C]">
-                                      {d.discount_percent}% off (
+                                      {d.discount_percent}% {extra.storefront.offLabel} (
                                       {formatETB(
-                                        selectedProduct.base_price * (1 - d.discount_percent / 100)
+                                        selectedProduct.base_price * (1 - d.discount_percent / 100),
+                                        lang
                                       )}
-                                      /{unitLabel})
+                                      /{tUnit(unitLabel, lang)})
                                     </span>
                                   </button>
                                 );
@@ -2069,13 +2160,13 @@ export function StorefrontView({
                             <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px]">
                               <span className="text-neutral-700 inline-flex items-center gap-1">
                                 <Sparkles className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-                                Add{' '}
+                                {extra.storefront.addMoreBefore}{' '}
                                 <strong className="font-mono text-[#C2410C]">
                                   {nextTier.min_qty - detailQty}
                                 </strong>{' '}
-                                more for{' '}
+                                {extra.storefront.forLabel}{' '}
                                 <strong className="text-[#C2410C]">
-                                  {nextTier.discount_percent}% off
+                                  {nextTier.discount_percent}% {extra.storefront.offLabel}
                                 </strong>
                               </span>
                               <button
@@ -2083,7 +2174,7 @@ export function StorefrontView({
                                 onClick={() => setDetailQty(nextTier.min_qty)}
                                 className="px-2 py-0.5 rounded bg-[#EA580C] text-white font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
                               >
-                                Jump to {nextTier.min_qty}
+                                {extra.storefront.jumpToBtn} {nextTier.min_qty}
                               </button>
                             </div>
                           );
@@ -2093,22 +2184,26 @@ export function StorefrontView({
                         <div className="pt-2 border-t border-neutral-200 space-y-1 text-xs">
                           <div className="flex justify-between text-neutral-600">
                             <span>
-                              Items ({detailQty} × {formatETB(unitPrice)})
+                              {extra.storefront.itemsLabel} ({detailQty} × {formatETB(unitPrice, lang)})
                             </span>
                             <span className="font-mono font-semibold text-neutral-900 tabular-nums">
-                              {formatETB(unitPrice * detailQty)}
+                              {formatETB(unitPrice * detailQty, lang)}
                             </span>
                           </div>
                           <div className="flex justify-between text-neutral-600">
-                            <span>Est. Delivery ({previewZone})</span>
+                            <span>
+                              {extra.storefront.estDeliveryLabel} ({tPlace(previewZone, lang)})
+                            </span>
                             <span className="font-mono tabular-nums">
-                              {previewFee === 0 ? 'FREE' : formatETB(previewFee)}
+                              {previewFee === 0
+                                ? tDeliveryType('freeShort', lang)
+                                : formatETB(previewFee, lang)}
                             </span>
                           </div>
                           <div className="flex justify-between font-bold text-sm text-neutral-900 pt-1">
-                            <span>Estimated Total</span>
+                            <span>{extra.storefront.estimatedTotalLabel}</span>
                             <span className="font-mono text-[#C2410C] tabular-nums">
-                              {formatETB(unitPrice * detailQty + previewFee)}
+                              {formatETB(unitPrice * detailQty + previewFee, lang)}
                             </span>
                           </div>
                         </div>
@@ -2131,12 +2226,12 @@ export function StorefrontView({
                           className="py-2.5 px-4 min-h-[42px] rounded-xl border-2 border-[#EA580C] bg-white text-[#C2410C] text-sm font-semibold hover:bg-[#FFF7ED] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {isOwnItem
-                            ? 'Your Shop Listing'
+                            ? extra.storefront.yourShopListing
                             : selectedProduct.stock_qty < moq
-                            ? `Insufficient Stock (MOQ ${moq})`
+                            ? `${t('store.insufficientStock')} (${extra.storefront.minMoqLabel} ${moq})`
                             : addingId === selectedProduct.id
-                            ? 'Adding...'
-                            : 'Add to Bag'}
+                            ? extra.storefront.addingBtn
+                            : extra.storefront.addToBagBtn}
                         </button>
 
                         <button
@@ -2155,16 +2250,17 @@ export function StorefrontView({
                         >
                           <span>
                             {buyingNowId === selectedProduct.id
-                              ? 'Opening Checkout...'
-                              : `Buy Now · ${formatETB(unitPrice * detailQty)}`}
+                              ? extra.storefront.openingCheckout
+                              : `${extra.storefront.buyNowPrefix} · ${formatETB(unitPrice * detailQty, lang)}`}
                           </span>
                           <ArrowRight className="w-4 h-4 shrink-0" />
                         </button>
                       </div>
 
                       <p className="text-[11px] text-neutral-500">
-                        Protected by iSaw market Trade Assurance · Minimum order {moq} {unitLabel}
-                        {moq > 1 ? 's' : ''}.
+                        {extra.storefront.protectedByPrefix} {extra.brand.firstWord}{' '}
+                        {extra.brand.secondWord} {extra.storefront.tradeAssurance} ·{' '}
+                        {extra.storefront.minOrderFooter} {moq} {unitDisplay(unitLabel, moq)}.
                       </p>
                     </div>
                   </div>
@@ -2230,7 +2326,7 @@ export function StorefrontView({
                   >
                     {BASE_CATEGORIES.filter((c) => c !== 'All').map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {translateCategory(c)}
                       </option>
                     ))}
                   </select>
@@ -2259,7 +2355,7 @@ export function StorefrontView({
                   >
                     {UNIT_OPTIONS.map((u) => (
                       <option key={u} value={u}>
-                        {u}
+                        {tUnit(u, lang)}
                       </option>
                     ))}
                   </select>
@@ -2269,7 +2365,7 @@ export function StorefrontView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    {f.rfqTargetPriceLabel} ({rfqUnit})
+                    {f.rfqTargetPriceLabel} ({tUnit(rfqUnit, lang)})
                   </label>
                   <input
                     type="number"
@@ -2288,7 +2384,7 @@ export function StorefrontView({
                     required
                     value={rfqDestCity}
                     onChange={(e) => setRfqDestCity(e.target.value)}
-                    placeholder="Addis Ababa"
+                    placeholder={tPlace('Addis Ababa', lang)}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200"
                   />
                 </div>
@@ -2310,9 +2406,7 @@ export function StorefrontView({
 
               <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Trade Assurance Guard: Do not include phone numbers, bank accounts, or external chat links in your RFQ. Pay through iSaw market Escrow to keep 6-character handoff protection.
-                </span>
+                <span>{extra.storefront.tradeAssuranceRfqGuard}</span>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -2346,7 +2440,7 @@ export function StorefrontView({
             <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-lg font-bold text-neutral-900">
-                  {f.contactTitlePrefix} {contactTarget.supplierName}
+                  {f.contactTitlePrefix} {tPlace(contactTarget.supplierName, lang)}
                 </h3>
                 <p className="text-xs text-neutral-500">
                   {f.contactSub}
@@ -2393,9 +2487,7 @@ export function StorefrontView({
               </div>
               <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Keep all negotiations and payments inside iSaw market Escrow. Sharing phone numbers, CBE accounts, or Telegram/WhatsApp handles before checkout is blocked.
-                </span>
+                <span>{extra.storefront.tradeAssuranceContactGuard}</span>
               </div>
               <div className="flex justify-end gap-2">
                 <button
@@ -2432,7 +2524,7 @@ export function StorefrontView({
                   <h3 className="font-display text-base font-bold text-neutral-900">
                     {f.reportTitle}
                   </h3>
-                  <p className="text-xs text-neutral-500">{reportTarget.label}</p>
+                  <p className="text-xs text-neutral-500">{tPlace(reportTarget.label, lang)}</p>
                 </div>
               </div>
               <button
@@ -2452,7 +2544,7 @@ export function StorefrontView({
               )}
 
               <p className="text-xs text-neutral-600">
-                Off-platform cash or direct transfers void iSaw market Escrow protection and 6-character delivery verification. Operations Admin reviews every report.
+                {extra.storefront.reportOffPlatformWarning}
               </p>
 
               <div>
@@ -2465,16 +2557,22 @@ export function StorefrontView({
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
                 >
                   <option value="Asked for direct bank transfer / Telebirr outside checkout">
-                    Asked for direct bank transfer / Telebirr outside checkout
+                    {isAm
+                      ? 'ከቼክአውት ውጪ ቀጥተኛ የባንክ ወይም የቴሌብር ክፍያ ጠይቋል'
+                      : 'Asked for direct bank transfer / Telebirr outside checkout'}
                   </option>
                   <option value="Shared phone number or Telegram/WhatsApp to bypass Escrow">
-                    Shared phone number or Telegram/WhatsApp to bypass Escrow
+                    {isAm
+                      ? 'የአደራ ክፍያን ለማለፍ ስልክ ቁጥር ወይም ቴሌግራም/ዋትስአፕ አጋርቷል'
+                      : 'Shared phone number or Telegram/WhatsApp to bypass Escrow'}
                   </option>
                   <option value="Refused iSaw market 6-character handoff verification">
-                    Refused iSaw market 6-character handoff verification
+                    {isAm
+                      ? 'የአይሶው ገበያ ባለ 6-ፊደል የመረከቢያ ኮድ ማረጋገጫ አልተቀበለም'
+                      : 'Refused iSaw market 6-character handoff verification'}
                   </option>
                   <option value="Other off-platform solicitation">
-                    Other off-platform solicitation
+                    {isAm ? 'ሌላ ከመድረክ ውጪ የሆነ ግብይት ጥያቄ' : 'Other off-platform solicitation'}
                   </option>
                 </select>
               </div>

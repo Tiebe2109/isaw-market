@@ -28,6 +28,12 @@ import {
 } from '../lib/api';
 import { SecureProofImage } from './SecureProofImage';
 import { useI18n } from '../lib/i18n';
+import {
+  tPaymentMethod,
+  tPlace,
+  tStatus,
+  useExtraTranslations,
+} from '../lib/amharicHelpers';
 
 interface BuyerTrackerViewProps {
   user: User | null;
@@ -37,29 +43,6 @@ interface BuyerTrackerViewProps {
   onToast: (msg: string, type?: 'ok' | 'err') => void;
 }
 
-const PLATFORM_STEPS = [
-  { key: 'assigned', label: 'Assigned' },
-  { key: 'picked_up', label: 'Picked Up' },
-  { key: 'on_the_way', label: 'En Route' },
-  { key: 'pending_approval', label: 'Verifying' },
-  { key: 'delivered', label: 'Delivered' },
-];
-
-const SELLER_FLEET_STEPS = [
-  { key: 'waiting_seller_shipment', label: 'Seller Packing' },
-  { key: 'assigned', label: 'Fleet Assigned' },
-  { key: 'picked_up', label: 'Picked Up' },
-  { key: 'on_the_way', label: 'En Route' },
-  { key: 'pending_approval', label: 'Verifying' },
-  { key: 'delivered', label: 'Delivered' },
-];
-
-const LEGACY_SELLER_STEPS = [
-  { key: 'waiting_seller_shipment', label: 'Awaiting Seller' },
-  { key: 'shipped', label: 'Shipped' },
-  { key: 'delivered', label: 'Received' },
-];
-
 export function BuyerTrackerView({
   user,
   initialOrderId,
@@ -67,7 +50,33 @@ export function BuyerTrackerView({
   onOpenAccount,
   onToast,
 }: BuyerTrackerViewProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const ex = useExtraTranslations();
+  const tx = ex.trackerExtra;
+
+  const platformSteps = [
+    { key: 'assigned', label: tx.platformSteps.assigned },
+    { key: 'picked_up', label: tx.platformSteps.picked_up },
+    { key: 'on_the_way', label: tx.platformSteps.on_the_way },
+    { key: 'pending_approval', label: tx.platformSteps.pending_approval },
+    { key: 'delivered', label: tx.platformSteps.delivered },
+  ];
+
+  const sellerFleetSteps = [
+    { key: 'waiting_seller_shipment', label: tx.sellerFleetSteps.waiting_seller_shipment },
+    { key: 'assigned', label: tx.sellerFleetSteps.assigned },
+    { key: 'picked_up', label: tx.sellerFleetSteps.picked_up },
+    { key: 'on_the_way', label: tx.sellerFleetSteps.on_the_way },
+    { key: 'pending_approval', label: tx.sellerFleetSteps.pending_approval },
+    { key: 'delivered', label: tx.sellerFleetSteps.delivered },
+  ];
+
+  const legacySellerSteps = [
+    { key: 'waiting_seller_shipment', label: tx.legacySellerSteps.waiting_seller_shipment },
+    { key: 'shipped', label: tx.legacySellerSteps.shipped },
+    { key: 'delivered', label: tx.legacySellerSteps.delivered },
+  ];
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState<number | ''>(initialOrderId || '');
   const [loading, setLoading] = useState(false);
@@ -115,7 +124,7 @@ export function BuyerTrackerView({
         `/api/order-items/${itemId}/accept`,
         { method: 'POST' }
       );
-      onToast(`Handoff code generated: ${res.secret_code}`);
+      onToast(`${tx.handoffGeneratedToast} ${res.secret_code}`);
       await loadOrders();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -128,7 +137,7 @@ export function BuyerTrackerView({
     setBusyItemId(itemId);
     try {
       await apiFetch(`/api/order-items/${itemId}/confirm-receipt`, { method: 'POST' });
-      onToast('Delivery receipt confirmed');
+      onToast(tx.receiptConfirmedToast);
       await loadOrders();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -141,7 +150,7 @@ export function BuyerTrackerView({
     setCancelling(true);
     try {
       await apiFetch(`/api/orders/${orderId}/cancel`, { method: 'POST' });
-      onToast(`Order #${orderId} cancelled and stock restored`);
+      onToast(tx.orderCancelledToast.replace('{id}', String(orderId)));
       setConfirmCancelId(null);
       await loadOrders();
     } catch (err) {
@@ -154,9 +163,9 @@ export function BuyerTrackerView({
   const handleCopyCode = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
-      onToast(`Copied code ${code}`);
+      onToast(`${tx.copiedCodeToast} ${code}`);
     } catch {
-      onToast(`Code: ${code}`);
+      onToast(`${tx.codePrefixToast} ${code}`);
     }
   };
 
@@ -205,7 +214,8 @@ export function BuyerTrackerView({
             {orders.length === 0 && <option value="">{t('track.noOrders')}</option>}
             {orders.map((o) => (
               <option key={o.id} value={o.id}>
-                Order #{o.id} · {formatETB(o.total_amount)} · {o.status}
+                {tx.orderNumber.replace('{id}', String(o.id))} · {formatETB(o.total_amount, lang)} ·{' '}
+                {tStatus(o.status, lang)}
               </option>
             ))}
           </select>
@@ -215,7 +225,7 @@ export function BuyerTrackerView({
             onClick={loadOrders}
             disabled={loading}
             className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
-            title="Refresh tracking status"
+            title={tx.refreshTitle}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -236,22 +246,22 @@ export function BuyerTrackerView({
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="font-display text-lg font-bold text-neutral-900">
-                  Order #{activeOrder.id}
+                  {tx.orderNumber.replace('{id}', String(activeOrder.id))}
                 </span>
                 <span className="text-xs text-neutral-500">·</span>
                 <span className="text-xs font-semibold text-neutral-700 capitalize">
-                  {activeOrder.status.replace(/_/g, ' ')}
+                  {tStatus(activeOrder.status, lang).replace(/_/g, ' ')}
                 </span>
                 <span className="text-xs text-neutral-500">·</span>
                 <span className="text-xs font-medium text-neutral-600">
-                  {activeOrder.payment_method} ({activeOrder.payment_status})
+                  {tPaymentMethod(activeOrder.payment_method, lang)} ({tStatus(activeOrder.payment_status, lang)})
                 </span>
               </div>
               <div className="text-xs text-neutral-500 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-neutral-400" />
                 <span>
-                  {activeOrder.city}
-                  {activeOrder.subcity_region ? `, ${activeOrder.subcity_region}` : ''} —{' '}
+                  {tPlace(activeOrder.city, lang)}
+                  {activeOrder.subcity_region ? `, ${tPlace(activeOrder.subcity_region, lang)}` : ''} —{' '}
                   {activeOrder.specific_address}
                 </span>
               </div>
@@ -274,14 +284,14 @@ export function BuyerTrackerView({
                           onClick={() => handleCancelOrder(activeOrder.id)}
                           className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer disabled:opacity-50"
                         >
-                          {cancelling ? 'Cancelling...' : 'Confirm Cancel'}
+                          {cancelling ? tx.cancellingBtn : tx.confirmCancelBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmCancelId(null)}
                           className="px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-medium text-neutral-600 cursor-pointer"
                         >
-                          Keep
+                          {tx.keepBtn}
                         </button>
                       </div>
                     ) : (
@@ -300,7 +310,7 @@ export function BuyerTrackerView({
               <div className="text-right">
                 <div className="text-xs text-neutral-500">{t('track.orderTotal')}</div>
                 <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">
-                  {formatETB(activeOrder.total_amount)}
+                  {formatETB(activeOrder.total_amount, lang)}
                 </div>
               </div>
             </div>
@@ -311,11 +321,14 @@ export function BuyerTrackerView({
               <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">
-                  Waiting for Admin Payment Verification ({activeOrder.payment_method} Ref:{' '}
+                  {tx.waitingAdminVerify.replace(
+                    '{method}',
+                    tPaymentMethod(activeOrder.payment_method, lang)
+                  )}
                   <span className="font-mono">{activeOrder.payment_reference}</span>)
                 </p>
                 <p className="mt-1 text-amber-800">
-                  To protect buyers and sellers, agent dispatch starts immediately after Admin verifies your transfer receipt.
+                  {tx.waitingAdminVerifyDesc}
                 </p>
               </div>
             </div>
@@ -327,12 +340,15 @@ export function BuyerTrackerView({
                 <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-bold text-red-900">
-                    Payment Receipt Rejected ({activeOrder.payment_method} Ref:{' '}
+                    {tx.receiptRejectedTitle.replace(
+                      '{method}',
+                      tPaymentMethod(activeOrder.payment_method, lang)
+                    )}
                     <span className="font-mono">{activeOrder.payment_reference || '—'}</span>)
                   </p>
                   {activeOrder.verification_note && (
                     <p className="text-red-800 leading-relaxed">
-                      <strong>Admin Feedback:</strong> {activeOrder.verification_note}
+                      <strong>{tx.adminFeedback}</strong> {activeOrder.verification_note}
                     </p>
                   )}
                 </div>
@@ -345,7 +361,7 @@ export function BuyerTrackerView({
                   <div className="rounded-xl overflow-hidden border border-red-200 max-w-xl">
                     <SecureProofImage
                       src={activeOrder.rejection_proof_image}
-                      alt={`Marked rejection error for Order #${activeOrder.id}`}
+                      alt={tx.markedRejectionAlt.replace('{id}', String(activeOrder.id))}
                       zoomable
                       viewportClassName="h-72"
                     />
@@ -365,7 +381,7 @@ export function BuyerTrackerView({
                   </span>
                   {activeOrder.proof_sha256_short && (
                     <span className="font-mono text-[11px] text-neutral-400 tabular-nums">
-                      · SHA-256 {activeOrder.proof_sha256_short}
+                      · {tx.hashPrefix} {activeOrder.proof_sha256_short}
                     </span>
                   )}
                 </div>
@@ -391,7 +407,7 @@ export function BuyerTrackerView({
                 <div className="rounded-xl overflow-hidden border border-neutral-200 max-w-xl">
                   <SecureProofImage
                     src={activeOrder.proof_image}
-                    alt={`Transfer receipt for Order #${activeOrder.id}`}
+                    alt={tx.transferReceiptAlt.replace('{id}', String(activeOrder.id))}
                     zoomable
                     viewportClassName="h-72"
                   />
@@ -405,7 +421,7 @@ export function BuyerTrackerView({
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-neutral-900 flex items-center gap-1.5">
                   <MessageSquare className="w-3.5 h-3.5 text-[#C2410C]" />
-                  Order SMS Updates
+                  {tx.orderSmsUpdates}
                 </span>
                 <span className="font-mono text-neutral-500">
                   {activeOrder.sms_logs[0].recipient_phone}
@@ -417,7 +433,11 @@ export function BuyerTrackerView({
                     <p className="text-neutral-700 leading-relaxed">{sms.message}</p>
                     <div className="text-right shrink-0">
                       <span className="font-semibold text-[#C2410C]">
-                        {sms.status === 'sent' ? 'Sent' : sms.status === 'logged_only' ? 'Dispatched' : sms.status}
+                        {sms.status === 'sent'
+                          ? tx.smsSent
+                          : sms.status === 'logged_only'
+                          ? tx.smsDispatched
+                          : tStatus(sms.status, lang)}
                       </span>
                       <div className="font-mono text-[11px] text-neutral-400">
                         {formatDateTime(sms.created_at)}
@@ -435,10 +455,10 @@ export function BuyerTrackerView({
             const isSellerPickup = item.pickup_source === 'seller';
             const isLegacyShipped = item.item_status === 'shipped';
             const steps = isLegacyShipped
-              ? LEGACY_SELLER_STEPS
+              ? legacySellerSteps
               : isSellerPickup || !isPlatform
-              ? SELLER_FLEET_STEPS
-              : PLATFORM_STEPS;
+              ? sellerFleetSteps
+              : platformSteps;
             const rawIdx = steps.findIndex((s) => s.key === item.item_status);
             const currentIdx =
               rawIdx >= 0
@@ -451,6 +471,7 @@ export function BuyerTrackerView({
               ['assigned', 'picked_up', 'on_the_way'].includes(item.item_status) &&
               !item.buyer_accepted;
             const timelineOpen = !!expandedTimeline[item.id];
+            const sellerLabel = item.seller_name || tx.sellerFallback;
 
             return (
               <div
@@ -471,30 +492,30 @@ export function BuyerTrackerView({
                         {item.product_name}
                       </h3>
                       <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                        <span>Qty {item.quantity}</span>
+                        <span>{tx.qtyWord} {item.quantity}</span>
                         <span>·</span>
                         <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
                           {isPlatform ? (
                             <>
                               <Truck className="w-3.5 h-3.5 text-[#C2410C]" />
                               {isSellerPickup
-                                ? `Fleet Pickup (${item.seller_name || 'Seller'})`
-                                : 'Platform Fleet'}
+                                ? tx.fleetPickupSeller.replace('{seller}', sellerLabel)
+                                : tx.platformFleet}
                             </>
                           ) : (
                             <>
                               <Store className="w-3.5 h-3.5 text-amber-700" />
                               {isSellerPickup
-                                ? `Seller Packing → Fleet (${item.seller_name})`
-                                : `Seller Direct (${item.seller_name})`}
+                                ? tx.sellerPackingFleet.replace('{seller}', sellerLabel)
+                                : tx.sellerDirect.replace('{seller}', sellerLabel)}
                             </>
                           )}
                         </span>
                         <span>·</span>
                         <span>
                           {item.delivery_region === 'INSIDE_ADDIS'
-                            ? 'Inside Addis'
-                            : 'Outside Addis'}
+                            ? tx.insideAddis
+                            : tx.outsideAddis}
                         </span>
                       </div>
                     </div>
@@ -502,12 +523,12 @@ export function BuyerTrackerView({
 
                   <div className="text-right shrink-0">
                     <div className="font-mono text-sm font-bold text-neutral-900 tabular-nums">
-                      {formatETB(item.price_at_purchase * item.quantity)}
+                      {formatETB(item.price_at_purchase * item.quantity, lang)}
                     </div>
                     <div className="font-mono text-xs text-neutral-500 mt-0.5">
                       {item.delivery_fee === 0
-                        ? 'Free delivery'
-                        : `+ ${formatETB(item.delivery_fee)} delivery`}
+                        ? tx.freeDelivery
+                        : tx.deliveryFeePlus.replace('{fee}', formatETB(item.delivery_fee, lang))}
                     </div>
                   </div>
                 </div>
@@ -516,14 +537,16 @@ export function BuyerTrackerView({
                 <div className="p-5 space-y-5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-semibold text-neutral-500">
-                      Item #{item.id} Status
+                      {tx.itemStatusLabel.replace('{id}', String(item.id))}
                     </span>
                     <span
                       className={`px-2.5 py-1 rounded-md border text-xs font-semibold ${statusBadgeStyle(
                         item.item_status
                       )}`}
                     >
-                      {STATUS_LABELS[item.item_status] || item.item_status}
+                      {lang === 'am'
+                        ? tStatus(item.item_status, lang)
+                        : STATUS_LABELS[item.item_status] || item.item_status}
                     </span>
                   </div>
 
@@ -571,7 +594,7 @@ export function BuyerTrackerView({
                   {/* Unassigned Notice */}
                   {item.item_status === 'unassigned' && (
                     <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900">
-                      All agents in your zone are currently offline or at capacity. Operations Admin has been alerted to assign an agent manually.
+                      {tx.unassignedNotice}
                     </div>
                   )}
 
@@ -586,7 +609,7 @@ export function BuyerTrackerView({
                           <div className="text-sm font-semibold text-neutral-900">
                             {item.agent_name}
                           </div>
-                          <div className="text-xs text-neutral-500">Assigned Fleet Agent</div>
+                          <div className="text-xs text-neutral-500">{tx.assignedFleetAgent}</div>
                         </div>
                       </div>
                       {item.agent_phone && (
@@ -607,7 +630,9 @@ export function BuyerTrackerView({
                           {t('track.handoffPromptTitle')}
                         </p>
                         <p className="mt-1">
-                          When your agent arrives or is en route, tap &ldquo;{t('track.acceptDelivery')}&rdquo; to generate your 6-character verification code.
+                          {tx.acceptInstructionBefore}
+                          {t('track.acceptDelivery')}
+                          {tx.acceptInstructionAfter}
                         </p>
                       </div>
                       <button
@@ -616,7 +641,7 @@ export function BuyerTrackerView({
                         onClick={() => handleAcceptDelivery(item.id)}
                         className="px-4 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                       >
-                        {busyItemId === item.id ? 'Generating...' : t('track.acceptDelivery')}
+                        {busyItemId === item.id ? ex.tracker.generatingCode : t('track.acceptDelivery')}
                       </button>
                     </div>
                   )}
@@ -628,7 +653,7 @@ export function BuyerTrackerView({
                     item.item_status !== 'cancelled' && (
                       <div className="rounded-xl bg-neutral-900 text-white p-6 text-center space-y-2.5">
                         <div className="text-[11px] uppercase tracking-[0.2em] text-neutral-400">
-                          Verification Code — Read to Your Agent
+                          {tx.verificationCodeBanner}
                         </div>
                         <div className="flex items-center justify-center gap-3">
                           <div className="font-mono text-4xl font-bold tracking-[0.3em] text-amber-400">
@@ -638,13 +663,13 @@ export function BuyerTrackerView({
                             type="button"
                             onClick={() => handleCopyCode(item.secret_code!)}
                             className="p-2 rounded-lg bg-white/10 text-neutral-300 hover:bg-white/20 hover:text-white cursor-pointer"
-                            title="Copy code"
+                            title={tx.copyCodeTitle}
                           >
                             <Copy className="w-4 h-4" />
                           </button>
                         </div>
                         <p className="text-xs text-neutral-400">
-                          Your agent submits this code upon handoff, and Admin verifies the match to complete delivery.
+                          {tx.codeSubmitExplain}
                         </p>
                       </div>
                     )}
@@ -654,11 +679,11 @@ export function BuyerTrackerView({
                     <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="text-xs text-blue-950 space-y-1">
                         <div className="font-semibold">
-                          Shipped via {item.carrier_name || 'Seller Courier'}
+                          {tx.shippedVia} {item.carrier_name || tx.sellerCourierFallback}
                         </div>
                         <div className="font-mono text-[11px] text-blue-800">
-                          Tracking: {item.tracking_number || 'N/A'} · ETA:{' '}
-                          {item.estimated_days || '1-3 days'}
+                          {tx.trackingLabel} {item.tracking_number || tx.naLabel} · {tx.etaLabel}{' '}
+                          {item.estimated_days || tx.defaultEta}
                         </div>
                       </div>
                       <button
@@ -667,7 +692,7 @@ export function BuyerTrackerView({
                         onClick={() => handleConfirmSellerReceipt(item.id)}
                         className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
                       >
-                        Confirm Package Received
+                        {tx.confirmPackageReceived}
                       </button>
                     </div>
                   )}
@@ -690,32 +715,35 @@ export function BuyerTrackerView({
                         <span>
                           {item.escrow_status === 'held' && (
                             <>
-                              <strong>Trade Assurance Protected:</strong> Payment is held safely in iSaw market Escrow until verified delivery.
+                              <strong>{tx.escrowHeldStrong}</strong> {tx.escrowHeldBody}
                             </>
                           )}
                           {item.escrow_status === 'ready_for_payout' && (
                             <>
-                              <strong>Delivery Verified:</strong> Escrow unlocked and seller payout queued for disbursement.
+                              <strong>{tx.escrowReadyStrong}</strong> {tx.escrowReadyBody}
                             </>
                           )}
                           {item.escrow_status === 'paid' && (
                             <>
-                              <strong>Escrow Settled:</strong> Seller payout released by Admin
+                              <strong>{tx.escrowPaidStrong}</strong> {tx.escrowPaidBody}
                               {item.payout_reference ? (
-                                <span className="font-mono ml-1">(Ref: {item.payout_reference})</span>
+                                <span className="font-mono ml-1">
+                                  ({tx.refPrefix} {item.payout_reference})
+                                </span>
                               ) : null}
-                              .
                             </>
                           )}
                           {item.escrow_status === 'refunded' && (
                             <>
-                              <strong>Escrow Refunded:</strong> Order was cancelled before pickup/shipment.
+                              <strong>{tx.escrowRefundedStrong}</strong> {tx.escrowRefundedBody}
                             </>
                           )}
                         </span>
                       </div>
                       <span className="font-mono text-[11px] opacity-80 shrink-0">
-                        {item.escrow_status.replace(/_/g, ' ').toUpperCase()}
+                        {lang === 'am'
+                          ? tStatus(item.escrow_status, lang)
+                          : item.escrow_status.replace(/_/g, ' ').toUpperCase()}
                       </span>
                     </div>
                   )}
@@ -738,7 +766,7 @@ export function BuyerTrackerView({
                         ) : (
                           <ChevronDown className="w-3.5 h-3.5" />
                         )}
-                        Delivery Event Timeline ({item.events.length})
+                        {tx.eventTimelineCount.replace('{count}', String(item.events.length))}
                       </button>
 
                       {timelineOpen && (
@@ -754,7 +782,7 @@ export function BuyerTrackerView({
                                 </span>
                               </div>
                               <div className="text-[11px] text-neutral-500 capitalize">
-                                {ev.actor_role} · {ev.actor_name}
+                                {tStatus(ev.actor_role, lang)} · {ev.actor_name}
                               </div>
                             </div>
                           ))}
@@ -772,24 +800,24 @@ export function BuyerTrackerView({
             activeOrder.items.every((i) => i.item_status === 'delivered') && (
               <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
                 <div className="font-display text-sm font-bold text-[#C2410C]">
-                  Final Order Receipt · All Items Delivered
+                  {tx.finalReceiptTitle}
                 </div>
                 <div className="divide-y divide-neutral-100 text-xs">
                   {activeOrder.items.map((i) => (
                     <div key={i.id} className="py-2 flex justify-between">
                       <span className="text-neutral-700">
-                        {i.product_name} × {i.quantity} (Delivery:{' '}
-                        {i.delivery_fee === 0 ? 'Free' : formatETB(i.delivery_fee)})
+                        {i.product_name} × {i.quantity} ({tx.deliveryColon}{' '}
+                        {i.delivery_fee === 0 ? tx.freeWord : formatETB(i.delivery_fee, lang)})
                       </span>
                       <span className="font-mono font-semibold tabular-nums">
-                        {formatETB(i.price_at_purchase * i.quantity + i.delivery_fee)}
+                        {formatETB(i.price_at_purchase * i.quantity + i.delivery_fee, lang)}
                       </span>
                     </div>
                   ))}
                   <div className="pt-3 flex justify-between text-sm font-bold text-neutral-900">
-                    <span>Total Settled</span>
+                    <span>{tx.totalSettled}</span>
                     <span className="font-mono text-[#C2410C] tabular-nums">
-                      {formatETB(activeOrder.total_amount)}
+                      {formatETB(activeOrder.total_amount, lang)}
                     </span>
                   </div>
                 </div>

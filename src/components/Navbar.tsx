@@ -1,6 +1,7 @@
 import { ShoppingBag, Bell, User as UserIcon, Globe } from 'lucide-react';
 import type { User } from '../types';
 import { useI18n, type LanguageCode, type TranslationKey } from '../lib/i18n';
+import { useExtraTranslations } from '../lib/amharicHelpers';
 
 export type AppView = 'shop' | 'services' | 'misa150' | 'delalaw' | 'track' | 'seller' | 'agent' | 'admin';
 
@@ -35,6 +36,7 @@ export function Navbar({
   onOpenAccount,
 }: NavbarProps) {
   const { lang, setLang, t, languages } = useI18n();
+  const extra = useExtraTranslations();
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.id === 'admin') return user?.role === 'admin';
     if (item.id === 'agent') return user?.role === 'agent' || user?.role === 'admin';
@@ -50,7 +52,7 @@ export function Navbar({
           onClick={() => onNavigate('shop')}
           className="font-display text-xl font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EA580C] cursor-pointer"
         >
-          iSaw <span className="text-[#EA580C]">market</span>
+          {extra.brand.firstWord} <span className="text-[#EA580C]">{extra.brand.secondWord}</span>
         </button>
 
         {/* Zone 2: Concise single-line text nav links */}

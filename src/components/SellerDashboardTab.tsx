@@ -5,6 +5,12 @@ import type {
   SellerAnalyticsResponse,
 } from '../types';
 import { formatETB } from '../lib/api';
+import { useI18n, type LanguageCode } from '../lib/i18n';
+import {
+  useExtraTranslations,
+  tStatus,
+  tPaymentMethod,
+} from '../lib/amharicHelpers';
 
 interface SellerDashboardTabProps {
   analytics: SellerAnalyticsResponse | null;
@@ -16,16 +22,11 @@ interface SellerDashboardTabProps {
   onCreateProduct: () => void;
 }
 
-const DAY_OPTIONS: Array<{ value: 7 | 14 | 30 | 90; label: string }> = [
-  { value: 7, label: '7D' },
-  { value: 14, label: '14D' },
-  { value: 30, label: '30D' },
-  { value: 90, label: '90D' },
-];
+const DAY_VALUES: Array<7 | 14 | 30 | 90> = [7, 14, 30, 90];
 
-function formatCompactETB(val: number): string {
-  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
-  if (val >= 1_000) return `${Math.round(val / 1_000)}k`;
+function formatCompactETB(val: number, lang: LanguageCode): string {
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}${lang === 'am' ? 'ሚ' : 'M'}`;
+  if (val >= 1_000) return `${Math.round(val / 1_000)}${lang === 'am' ? 'ሺ' : 'k'}`;
   return String(Math.round(val));
 }
 
@@ -74,6 +75,11 @@ export function SellerDashboardTab({
   onGoToProducts,
   onCreateProduct,
 }: SellerDashboardTabProps) {
+  const { lang, translateCategory } = useI18n();
+  const extra = useExtraTranslations();
+  const sd = extra.seller.dashboard;
+  const isAm = lang === 'am';
+
   const [salesMode, setSalesMode] = useState<'total' | 'split'>('split');
   const [hoveredSalesIdx, setHoveredSalesIdx] = useState<number | null>(null);
   const [hoveredPendingIdx, setHoveredPendingIdx] = useState<number | null>(null);
@@ -100,7 +106,7 @@ export function SellerDashboardTab({
 
   if (loading && !analytics) {
     return (
-      <div className="space-y-6" aria-busy="true" aria-label="Loading seller analytics">
+      <div className="space-y-6" aria-busy="true" aria-label={sd.title}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((idx) => (
             <div
@@ -125,10 +131,12 @@ export function SellerDashboardTab({
     return (
       <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center space-y-3">
         <p className="text-sm font-semibold text-neutral-900">
-          Analytics could not be loaded right now.
+          {isAm ? 'ትንታኔውን አሁን መጫን አልተቻለም።' : 'Analytics could not be loaded right now.'}
         </p>
         <p className="text-xs text-neutral-500">
-          Use the refresh button above or switch to Shipment Queue.
+          {isAm
+            ? 'ከላይ ያለውን የማደሻ ቁልፍ ይጫኑ ወይም ወደ መላኪያዎች ይሂዱ።'
+            : 'Use the refresh button above or switch to Shipment Queue.'}
         </p>
       </div>
     );
@@ -214,14 +222,14 @@ export function SellerDashboardTab({
       {/* Toolbar: Window description + Date range selector + Quick queue jump */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-neutral-200 rounded-xl px-5 py-3.5">
         <div className="flex items-center gap-2 text-xs text-neutral-600 flex-wrap">
-          <span className="font-semibold text-neutral-900">Sales &amp; Order Analytics</span>
+          <span className="font-semibold text-neutral-900">{sd.title}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
-            {analytics.start_date} to {analytics.end_date}
+            {analytics.start_date} {isAm ? 'እስከ' : 'to'} {analytics.end_date}
           </span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
-            {summary.active_products_count} active listings
+            {summary.active_products_count} {sd.activeListingsSuffix}
           </span>
         </div>
 
@@ -233,7 +241,9 @@ export function SellerDashboardTab({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Clock className="w-3.5 h-3.5 text-amber-700" />
-              <span className="tabular-nums">{summary.need_to_pack_count} Ready to Pack</span>
+              <span className="tabular-nums">
+                {summary.need_to_pack_count} {sd.readyToPack}
+              </span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -241,20 +251,21 @@ export function SellerDashboardTab({
           <div
             className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg"
             role="group"
-            aria-label="Analytics timeframe"
+            aria-label={sd.title}
           >
-            {DAY_OPTIONS.map((opt) => (
+            {DAY_VALUES.map((val) => (
               <button
-                key={opt.value}
+                key={val}
                 type="button"
-                onClick={() => onDaysChange(opt.value)}
+                onClick={() => onDaysChange(val)}
                 className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  days === opt.value
+                  days === val
                     ? 'bg-white text-neutral-900 shadow-sm'
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                {opt.label}
+                {val}
+                {sd.daysSuffixShort}
               </button>
             ))}
           </div>
@@ -264,42 +275,46 @@ export function SellerDashboardTab({
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Gross Sales ({days}D)</div>
+          <div className="text-xs font-medium text-neutral-500">
+            {sd.grossSales} ({days}
+            {sd.daysSuffixShort})
+          </div>
           <div className="font-mono text-2xl font-bold text-neutral-900 tabular-nums mt-1.5">
-            {formatETB(summary.gross_sales)}
+            {formatETB(summary.gross_sales, lang)}
           </div>
           <div className="text-xs text-neutral-500 mt-1.5 tabular-nums">
-            {summary.units_sold} units · {summary.total_orders} orders
+            {summary.units_sold} {sd.unitsSuffix} · {summary.total_orders} {sd.ordersSuffix}
           </div>
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Delivered Revenue</div>
+          <div className="text-xs font-medium text-neutral-500">{sd.deliveredRevenue}</div>
           <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1.5">
-            {formatETB(summary.delivered_revenue)}
+            {formatETB(summary.delivered_revenue, lang)}
           </div>
           <div className="text-xs text-neutral-500 mt-1.5 tabular-nums">
-            {summary.delivered_count} items delivered · {summary.fulfillment_rate}% rate
+            {summary.delivered_count} {sd.itemsDelivered} · {summary.fulfillment_rate}% {sd.rateSuffix}
           </div>
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Pending Escrow Value</div>
+          <div className="text-xs font-medium text-neutral-500">{sd.pendingEscrow}</div>
           <div className="font-mono text-2xl font-bold text-amber-700 tabular-nums mt-1.5">
-            {formatETB(summary.pending_escrow_revenue)}
+            {formatETB(summary.pending_escrow_revenue, lang)}
           </div>
           <div className="text-xs text-neutral-500 mt-1.5 tabular-nums">
-            {summary.need_to_pack_count} to pack · {summary.in_fleet_count} in fleet
+            {summary.need_to_pack_count} {sd.toPack} · {summary.in_fleet_count} {sd.inFleet}
           </div>
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Open Pending Orders</div>
+          <div className="text-xs font-medium text-neutral-500">{sd.openPending}</div>
           <div className="font-mono text-2xl font-bold text-neutral-900 tabular-nums mt-1.5">
             {summary.pending_orders_count}
           </div>
           <div className="text-xs text-neutral-500 mt-1.5 tabular-nums">
-            {summary.awaiting_payment_count} payment gate · Avg {formatETB(summary.avg_order_value)}
+            {summary.awaiting_payment_count} {sd.paymentGate} · {sd.avgPrefix}{' '}
+            {formatETB(summary.avg_order_value, lang)}
           </div>
         </div>
       </div>
@@ -310,12 +325,18 @@ export function SellerDashboardTab({
           <div className="space-y-1">
             <div className="text-sm font-semibold text-neutral-900">
               {hasAllTimeOrders
-                ? `No orders recorded in the last ${days} days`
-                : 'No customer orders yet'}
+                ? isAm
+                  ? `ባለፉት ${days} ቀናት ውስጥ የተመዘገበ ትዕዛዝ የለም`
+                  : `No orders recorded in the last ${days} days`
+                : sd.noOrdersYet}
             </div>
             <p className="text-xs text-neutral-500">
               {hasAllTimeOrders
-                ? `You have ${summary.all_time_orders} historical order(s). Switch to a wider window to view earlier sales trends.`
+                ? isAm
+                  ? `${summary.all_time_orders} የቀድሞ ትዕዛዞች አሉዎት። የቀድሞ ሽያጭን ለማየት ሰፋ ያለ ጊዜ ይምረጡ።`
+                  : `You have ${summary.all_time_orders} historical order(s). Switch to a wider window to view earlier sales trends.`
+                : isAm
+                ? 'ገዢዎች ከሱቅዎ ሲያዙ የዕለት ሽያጭ እና የትዕዛዝ ሂደት እዚህ በራሱ ይታያል።'
                 : 'Once buyers order items from your storefront, daily sales volume and pending order backlog trends will chart here automatically.'}
             </p>
           </div>
@@ -326,7 +347,7 @@ export function SellerDashboardTab({
                 onClick={() => onDaysChange(30)}
                 className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
               >
-                View 30-Day History
+                {sd.view30Days}
               </button>
             ) : (
               <button
@@ -334,7 +355,7 @@ export function SellerDashboardTab({
                 onClick={onCreateProduct}
                 className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap"
               >
-                Create Product Listing
+                {sd.createListing}
               </button>
             )}
           </div>
@@ -349,18 +370,19 @@ export function SellerDashboardTab({
             <div>
               <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-[#C2410C]" />
-                Sales Revenue Trend
+                {sd.salesRevenueTrend}
               </h2>
               {activeSalesPoint ? (
                 <p className="text-xs text-neutral-500 mt-1 font-mono tabular-nums">
                   {activeSalesPoint.label}:{' '}
                   <span className="text-neutral-900 font-semibold">
-                    {formatETB(activeSalesPoint.sales_etb)}
+                    {formatETB(activeSalesPoint.sales_etb, lang)}
                   </span>{' '}
-                  · {activeSalesPoint.total_orders} order(s) · {activeSalesPoint.units_sold} units
+                  · {activeSalesPoint.total_orders} {sd.ordersSuffix} · {activeSalesPoint.units_sold}{' '}
+                  {sd.unitsSuffix}
                 </p>
               ) : (
-                <p className="text-xs text-neutral-500 mt-1">Daily ETB sales across selected days</p>
+                <p className="text-xs text-neutral-500 mt-1">{sd.dailyGrossLegend}</p>
               )}
             </div>
 
@@ -374,7 +396,7 @@ export function SellerDashboardTab({
                     : 'text-neutral-600'
                 }`}
               >
-                Delivered vs Pending
+                {sd.deliveredVsPending}
               </button>
               <button
                 type="button"
@@ -385,7 +407,7 @@ export function SellerDashboardTab({
                     : 'text-neutral-600'
                 }`}
               >
-                Total Trend
+                {sd.totalTrend}
               </button>
             </div>
           </div>
@@ -395,7 +417,7 @@ export function SellerDashboardTab({
               viewBox={`0 0 ${chartW} ${chartH}`}
               className="w-full h-56 select-none"
               role="img"
-              aria-label="Daily sales revenue trend chart"
+              aria-label={sd.salesRevenueTrend}
               onMouseLeave={() => setHoveredSalesIdx(null)}
             >
               <defs>
@@ -424,7 +446,7 @@ export function SellerDashboardTab({
                       textAnchor="end"
                       className="fill-neutral-400 text-[10px] font-mono"
                     >
-                      {formatCompactETB(val)}
+                      {formatCompactETB(val, lang)}
                     </text>
                   </g>
                 );
@@ -547,7 +569,7 @@ export function SellerDashboardTab({
                   onMouseEnter={() => setHoveredSalesIdx(idx)}
                   onFocus={() => setHoveredSalesIdx(idx)}
                   tabIndex={0}
-                  aria-label={`${d.label}: ${formatETB(d.sales_etb)} sales across ${d.total_orders} orders`}
+                  aria-label={`${d.label}: ${formatETB(d.sales_etb, lang)} (${d.total_orders})`}
                 />
               ))}
             </svg>
@@ -559,21 +581,23 @@ export function SellerDashboardTab({
                 <>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-[#EA580C]" />
-                    Delivered ({formatETB(summary.delivered_revenue)})
+                    {sd.deliveredLegend} ({formatETB(summary.delivered_revenue, lang)})
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-amber-600" />
-                    Pending Escrow ({formatETB(summary.pending_escrow_revenue)})
+                    {sd.pendingEscrowLegend} ({formatETB(summary.pending_escrow_revenue, lang)})
                   </span>
                 </>
               ) : (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-[#EA580C]" />
-                  Daily Gross Sales (ETB)
+                  {sd.dailyGrossLegend}
                 </span>
               )}
             </div>
-            <span className="font-mono tabular-nums">Max/day {formatETB(maxDailySales)}</span>
+            <span className="font-mono tabular-nums">
+              {sd.maxPerDay} {formatETB(maxDailySales, lang)}
+            </span>
           </div>
         </section>
 
@@ -583,20 +607,22 @@ export function SellerDashboardTab({
             <div>
               <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-600" />
-                Pending Order Trends
+                {sd.pendingOrderTrends}
               </h2>
               {activePendingPoint ? (
                 <p className="text-xs text-neutral-500 mt-1 font-mono tabular-nums">
                   {activePendingPoint.label}:{' '}
                   <span className="text-amber-700 font-semibold">
-                    {activePendingPoint.pending_orders} pending
+                    {activePendingPoint.pending_orders} {sd.pendingSuffix}
                   </span>{' '}
-                  ({activePendingPoint.need_to_pack} pack · {activePendingPoint.awaiting_payment} gate ·{' '}
-                  {activePendingPoint.in_fleet} fleet) · {activePendingPoint.delivered_orders} delivered
+                  ({activePendingPoint.need_to_pack} {sd.toPack} ·{' '}
+                  {activePendingPoint.awaiting_payment} {sd.paymentGate} ·{' '}
+                  {activePendingPoint.in_fleet} {sd.inFleet}) ·{' '}
+                  {activePendingPoint.delivered_orders} {sd.deliveredLegend}
                 </p>
               ) : (
                 <p className="text-xs text-neutral-500 mt-1">
-                  Open pending orders vs completed deliveries per day
+                  {sd.pendingOrdersLegend} · {sd.deliveredOrdersLegend}
                 </p>
               )}
             </div>
@@ -606,7 +632,7 @@ export function SellerDashboardTab({
               onClick={() => onGoToShipments('waiting')}
               className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
-              Open Queue →
+              {sd.openQueue}
             </button>
           </div>
 
@@ -615,7 +641,7 @@ export function SellerDashboardTab({
               viewBox={`0 0 ${chartW} ${chartH}`}
               className="w-full h-56 select-none"
               role="img"
-              aria-label="Pending orders versus delivered orders trend chart"
+              aria-label={sd.pendingOrderTrends}
               onMouseLeave={() => setHoveredPendingIdx(null)}
             >
               <defs>
@@ -745,7 +771,7 @@ export function SellerDashboardTab({
                   onMouseEnter={() => setHoveredPendingIdx(idx)}
                   onFocus={() => setHoveredPendingIdx(idx)}
                   tabIndex={0}
-                  aria-label={`${d.label}: ${d.pending_orders} pending orders, ${d.delivered_orders} delivered`}
+                  aria-label={`${d.label}: ${d.pending_orders} / ${d.delivered_orders}`}
                 />
               ))}
             </svg>
@@ -755,15 +781,15 @@ export function SellerDashboardTab({
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-amber-600" />
-                Pending Orders
+                {sd.pendingOrdersLegend}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 border-t-2 border-dashed border-[#EA580C]" />
-                Delivered Orders
+                {sd.deliveredOrdersLegend}
               </span>
             </div>
             <span className="font-mono tabular-nums">
-              {summary.pending_orders_count} currently open
+              {summary.pending_orders_count} {sd.currentlyOpen}
             </span>
           </div>
         </section>
@@ -775,11 +801,10 @@ export function SellerDashboardTab({
         <section className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-6 space-y-5">
           <div>
             <h3 className="font-display text-base font-bold text-neutral-900">
-              Fulfillment Pipeline ({days}D)
+              {sd.fulfillmentPipeline} ({days}
+              {sd.daysSuffixShort})
             </h3>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Distribution of order items across payment gate, packing queue, and Fleet handoff
-            </p>
+            <p className="text-xs text-neutral-500 mt-0.5">{sd.pipelineSub}</p>
           </div>
 
           {/* Stacked Proportion Bar */}
@@ -794,7 +819,7 @@ export function SellerDashboardTab({
                       width: `${(s.count / totalPipelineItems) * 100}%`,
                       backgroundColor: STATUS_DOT_COLORS[s.key] || '#6B7280',
                     }}
-                    title={`${s.label}: ${s.count} items`}
+                    title={`${tStatus(s.key, lang) !== s.key ? tStatus(s.key, lang) : s.label}: ${s.count}`}
                   />
                 ))
             ) : (
@@ -808,6 +833,8 @@ export function SellerDashboardTab({
               const pct =
                 totalPipelineItems > 0 ? Math.round((row.count / totalPipelineItems) * 100) : 0;
               const isActionable = row.key === 'waiting_seller_shipment' && row.count > 0;
+              const translatedStatus = tStatus(row.key, lang);
+              const displayLabel = isAm && translatedStatus !== row.key ? translatedStatus : row.label;
               return (
                 <div
                   key={row.key}
@@ -818,24 +845,24 @@ export function SellerDashboardTab({
                       className="w-2.5 h-2.5 rounded-sm shrink-0"
                       style={{ backgroundColor: STATUS_DOT_COLORS[row.key] || '#6B7280' }}
                     />
-                    <span className="font-medium text-neutral-800 truncate">{row.label}</span>
+                    <span className="font-medium text-neutral-800 truncate">{displayLabel}</span>
                     {isActionable && (
                       <button
                         type="button"
                         onClick={() => onGoToShipments('waiting')}
                         className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer shrink-0"
                       >
-                        Pack now →
+                        {sd.packNow}
                       </button>
                     )}
                   </div>
                   <div className="flex items-center gap-4 shrink-0 font-mono tabular-nums">
                     <span className="text-neutral-500 w-10 text-right">{pct}%</span>
                     <span className="text-neutral-700 font-semibold w-14 text-right">
-                      {row.count} items
+                      {row.count} {extra.storefront.itemsLabel}
                     </span>
                     <span className="text-neutral-900 font-semibold w-24 text-right">
-                      {formatETB(row.revenue_etb)}
+                      {formatETB(row.revenue_etb, lang)}
                     </span>
                   </div>
                 </div>
@@ -845,19 +872,21 @@ export function SellerDashboardTab({
 
           {/* Payment Gate Mix */}
           <div className="pt-4 border-t border-neutral-200 space-y-2.5">
-            <div className="text-xs font-semibold text-neutral-700">Payment Method Mix</div>
+            <div className="text-xs font-semibold text-neutral-700">{sd.paymentMethodMix}</div>
             <div className="grid grid-cols-3 gap-3">
               {payment_breakdown.map((pm) => (
                 <div
                   key={pm.method}
                   className="p-3 rounded-lg bg-neutral-50 border border-neutral-200"
                 >
-                  <div className="text-[11px] font-semibold text-neutral-600">{pm.method}</div>
+                  <div className="text-[11px] font-semibold text-neutral-600">
+                    {tPaymentMethod(pm.method, lang)}
+                  </div>
                   <div className="font-mono text-sm font-bold text-neutral-900 tabular-nums mt-1">
-                    {formatETB(pm.revenue_etb)}
+                    {formatETB(pm.revenue_etb, lang)}
                   </div>
                   <div className="text-[11px] text-neutral-500 tabular-nums mt-0.5">
-                    {pm.orders} order{pm.orders === 1 ? '' : 's'}
+                    {pm.orders} {sd.ordersSuffix}
                   </div>
                 </div>
               ))}
@@ -870,63 +899,63 @@ export function SellerDashboardTab({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-display text-base font-bold text-neutral-900">
-                Top Products by Revenue ({days}D)
+                {sd.topProducts} ({days}
+                {sd.daysSuffixShort})
               </h3>
-              <p className="text-xs text-neutral-500 mt-0.5">
-                Ranked by gross non-cancelled sales with live inventory levels
-              </p>
+              <p className="text-xs text-neutral-500 mt-0.5">{sd.topProductsSub}</p>
             </div>
             <button
               type="button"
               onClick={onGoToProducts}
               className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
-              All Products →
+              {sd.allProducts}
             </button>
           </div>
 
           {top_products.length === 0 ? (
             <div className="py-12 text-center space-y-2 border border-dashed border-neutral-200 rounded-lg">
               <Package className="w-7 h-7 mx-auto text-neutral-300" />
-              <p className="text-xs font-semibold text-neutral-700">
-                No product sales recorded in this period
-              </p>
-              <p className="text-[11px] text-neutral-500">
-                Completed and active orders will rank your top-earning items here.
-              </p>
+              <p className="text-xs font-semibold text-neutral-700">{sd.noTopProducts}</p>
+              <p className="text-[11px] text-neutral-500">{sd.topProductsSub}</p>
             </div>
           ) : (
             <div className="divide-y divide-neutral-100">
               {top_products.map((prod) => {
                 const widthPct = Math.max(6, Math.round((prod.revenue_etb / topProductMaxRev) * 100));
                 const lowStock = prod.stock_qty <= 3;
+                const displayName =
+                  isAm && prod.name_am ? prod.name_am : prod.name_en;
+                const displayCat = translateCategory(prod.category);
                 return (
                   <div key={prod.product_id} className="py-3 space-y-1.5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-neutral-900 truncate">
-                          {prod.name_en}
+                          {displayName}
                         </div>
                         <div className="text-[11px] text-neutral-500 flex items-center gap-1.5 flex-wrap tabular-nums">
-                          <span>{prod.category}</span>
+                          <span>{displayCat}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{prod.units_sold} sold</span>
+                          <span>
+                            {prod.units_sold} {sd.soldSuffix}
+                          </span>
                           {prod.pending_units > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="text-amber-700 font-medium">
-                                {prod.pending_units} pending
+                                {prod.pending_units} {sd.pendingSuffix}
                               </span>
                             </>
                           )}
                           <span aria-hidden="true">·</span>
                           <span className={lowStock ? 'text-red-600 font-semibold' : ''}>
-                            {prod.stock_qty} in stock
+                            {prod.stock_qty} {sd.inStockSuffix}
                           </span>
                         </div>
                       </div>
                       <div className="font-mono text-sm font-bold text-neutral-900 tabular-nums shrink-0">
-                        {formatETB(prod.revenue_etb)}
+                        {formatETB(prod.revenue_etb, lang)}
                       </div>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-neutral-100 overflow-hidden">
@@ -946,8 +975,8 @@ export function SellerDashboardTab({
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                 <span>
-                  <strong className="tabular-nums">{summary.low_stock_count}</strong> active listing
-                  {summary.low_stock_count === 1 ? '' : 's'} running low on stock (3 or fewer left).
+                  <strong className="tabular-nums">{summary.low_stock_count}</strong>{' '}
+                  {sd.lowStockAlert}
                 </span>
               </div>
               <button
@@ -955,7 +984,7 @@ export function SellerDashboardTab({
                 onClick={onGoToProducts}
                 className="font-semibold text-red-800 hover:underline cursor-pointer shrink-0"
               >
-                Restock →
+                {sd.restockBtn}
               </button>
             </div>
           )}

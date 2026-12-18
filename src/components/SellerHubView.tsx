@@ -37,15 +37,22 @@ import {
   getStoredToken,
   formatETB,
   formatDateTime,
-  STATUS_LABELS,
   statusBadgeStyle,
-  DELIVERY_TYPE_LABELS,
   getSafeTikTokUrl,
 } from '../lib/api';
 import { SellerDashboardTab } from './SellerDashboardTab';
 import { SellerPayoutsTab } from './SellerPayoutsTab';
 import { useI18n } from '../lib/i18n';
 import { useFormTranslations } from '../lib/formTranslations';
+import {
+  useExtraTranslations,
+  tPlace,
+  tStatus,
+  tDeliveryType,
+  tCondition,
+  tUnit,
+  tPaymentMethod,
+} from '../lib/amharicHelpers';
 
 interface SellerHubViewProps {
   user: User | null;
@@ -167,9 +174,30 @@ export function SellerHubView({
   onUserUpdate,
   onToast,
 }: SellerHubViewProps) {
-  const { t } = useI18n();
+  const { lang, t, translateCategory } = useI18n();
   const ft = useFormTranslations();
   const f = ft.forms;
+  const extra = useExtraTranslations();
+  const sExtra = extra.seller;
+  const isAm = lang === 'am';
+  const catLabel = (cat: string) => translateCategory(cat);
+  const presetLabel = (enLabel: string) => {
+    if (!isAm) return enLabel;
+    const map: Record<string, string> = {
+      'HP Laptop': 'ኤችፒ ላፕቶፕ',
+      'Gaming Laptop': 'ጌሚንግ ላፕቶፕ',
+      'Pro Smartphone': 'ፕሮ ስማርትፎን',
+      'Translator Earbuds': 'ተርጓሚ ኢርበድስ',
+      'Industrial Printer': 'የኢንዱስትሪ አታሚ',
+      'Table Lamp': 'የጠረጴዛ መብራት',
+    };
+    return map[enLabel] || enLabel;
+  };
+  const condLabel = (cond: string) => {
+    if (!isAm) return cond;
+    if (cond === 'Like New') return 'እንደ አዲስ';
+    return tCondition(cond, lang);
+  };
   const [tab, setTab] = useState<
     'dashboard' | 'shipments' | 'products' | 'rfqs' | 'inquiries' | 'payouts' | 'shop'
   >('dashboard');
@@ -325,10 +353,10 @@ export function SellerHubView({
         data = { error: res.ok ? 'Unexpected server response.' : `Logo upload failed (${res.status}).` };
       }
       if (!res.ok || !data.url) {
-        throw new Error(data.error || 'Logo upload failed');
+        throw new Error(data.error || (isAm ? 'የሎጎ መጫን አልተሳካም' : 'Logo upload failed'));
       }
       setShopLogoUrl(data.url);
-      onToast('Shop logo uploaded');
+      onToast(isAm ? 'የሱቅ ሎጎ ተጭኗል' : 'Shop logo uploaded');
     } catch (err) {
       const msg = (err as Error).message;
       setShopError(msg);
@@ -341,13 +369,17 @@ export function SellerHubView({
   const handleCreateShop = async () => {
     setShopError(null);
     if (shopName.trim().length < 2) {
-      const msg = 'Enter a shop name (at least 2 characters).';
+      const msg = isAm
+        ? 'እባክዎ የሱቅ ስም ያስገቡ (ቢያንስ 2 ፊደላት)።'
+        : 'Enter a shop name (at least 2 characters).';
       setShopError(msg);
       onToast(msg, 'err');
       return;
     }
     if (shopPickupAddress.trim().length < 5) {
-      const msg = 'Enter your store or pickup address (at least 5 characters) for iSaw market Fleet.';
+      const msg = isAm
+        ? 'ለመልእክተኛ መውሰጃ የሱቅ ወይም የመጋዘን አድራሻ ያስገቡ (ቢያንስ 5 ፊደላት)።'
+        : 'Enter your store or pickup address (at least 5 characters) for iSaw market Fleet.';
       setShopError(msg);
       onToast(msg, 'err');
       return;
@@ -375,7 +407,11 @@ export function SellerHubView({
       });
       onUserUpdate(res.user);
       await onRefreshCatalog();
-      onToast(`Shop "${res.user.shop?.shop_name}" is now live!`);
+      onToast(
+        isAm
+          ? `ሱቅ "${res.user.shop?.shop_name}" አሁን ተከፍቷል!`
+          : `Shop "${res.user.shop?.shop_name}" is now live!`
+      );
     } catch (err) {
       const msg = (err as Error).message;
       setShopError(msg);
@@ -388,13 +424,17 @@ export function SellerHubView({
   const handleSaveShopProfile = async () => {
     setShopError(null);
     if (shopName.trim().length < 2) {
-      const msg = 'Shop name must be at least 2 characters.';
+      const msg = isAm
+        ? 'የሱቅ ስም ቢያንስ 2 ፊደላት መሆን አለበት።'
+        : 'Shop name must be at least 2 characters.';
       setShopError(msg);
       onToast(msg, 'err');
       return;
     }
     if (shopPickupAddress.trim().length < 5) {
-      const msg = 'Pickup address is required (at least 5 characters).';
+      const msg = isAm
+        ? 'የመውሰጃ አድራሻ ያስፈልጋል (ቢያንስ 5 ፊደላት)።'
+        : 'Pickup address is required (at least 5 characters).';
       setShopError(msg);
       onToast(msg, 'err');
       return;
@@ -423,7 +463,7 @@ export function SellerHubView({
       });
       onUserUpdate(res.user);
       await onRefreshCatalog();
-      onToast('Shop profile updated');
+      onToast(isAm ? 'የሱቅ መገለጫ ተዘምኗል' : 'Shop profile updated');
     } catch (err) {
       const msg = (err as Error).message;
       setShopError(msg);
@@ -438,17 +478,17 @@ export function SellerHubView({
       <div className="max-w-3xl mx-auto px-4 py-16">
         <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center space-y-4">
           <h2 className="font-display text-2xl font-bold text-neutral-900">
-            Seller Hub &amp; Create Your Shop
+            {sExtra.signInTitle}
           </h2>
           <p className="text-sm text-neutral-600 max-w-md mx-auto">
-            Sign in with your iSaw market account to open your verified supplier storefront, publish wholesale MOQ pricing, answer buyer RFQs, and ship via iSaw market Fleet.
+            {sExtra.signInDesc}
           </p>
           <button
             type="button"
             onClick={onOpenAccount}
             className="px-6 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer"
           >
-            Sign In to Open Your Shop
+            {isAm ? 'ሱቅ ለመክፈት ይግቡ' : 'Sign In to Open Your Shop'}
           </button>
         </div>
       </div>
@@ -460,10 +500,12 @@ export function SellerHubView({
       <div className="max-w-3xl mx-auto px-4 py-16">
         <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center space-y-3">
           <h2 className="font-display text-2xl font-bold text-neutral-900">
-            Agent Account Active
+            {isAm ? 'የመልእክተኛ መለያ ንቁ ነው' : 'Agent Account Active'}
           </h2>
           <p className="text-sm text-neutral-600 max-w-md mx-auto">
-            Delivery Fleet Agent accounts handle parcel pickup and buyer verification only. Sign in with a standard account to open a shop and list products.
+            {isAm
+              ? 'የመላኪያ መልእክተኛ መለያዎች እቃ መውሰድና ማድረስ ብቻ ያከናውናሉ። ሱቅ ለመክፈትና ምርት ለመለጠፍ በመደበኛ መለያ ይግቡ።'
+              : 'Delivery Fleet Agent accounts handle parcel pickup and buyer verification only. Sign in with a standard account to open a shop and list products.'}
           </p>
         </div>
       </div>
@@ -480,34 +522,40 @@ export function SellerHubView({
             </div>
             <div className="space-y-1.5">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-[11px] font-semibold uppercase tracking-wide text-red-700">
-                Shop Suspended by Moderation
+                {isAm ? 'ሱቁ በአስተዳዳሪ ታግዷል' : 'Shop Suspended by Moderation'}
               </span>
               <h2 className="font-display text-2xl font-bold text-neutral-900">
-                {user.shop.shop_name} is currently suspended
+                {user.shop.shop_name} {isAm ? 'በአሁኑ ጊዜ ታግዷል' : 'is currently suspended'}
               </h2>
               <p className="text-sm text-neutral-600">
-                Your storefront and product listings are hidden from buyers and new order placements are paused until Operations Admin restores your shop.
+                {isAm
+                  ? 'አስተዳዳሪው ሱቁን እስኪመልሰው ድረስ ምርቶችዎ ለገዢዎች አይታዩም እና አዲስ ትዕዛዞች ቆመዋል።'
+                  : 'Your storefront and product listings are hidden from buyers and new order placements are paused until Operations Admin restores your shop.'}
               </p>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-red-50/70 border border-red-200 space-y-1">
             <div className="text-xs font-semibold text-red-900 uppercase tracking-wide">
-              Admin Moderation Reason
+              {isAm ? 'የአስተዳዳሪ እገዳ ምክንያት' : 'Admin Moderation Reason'}
             </div>
             <p className="text-sm text-red-800">
               {user.shop.moderation_note ||
-                'Your shop violated marketplace guidelines. Please review your catalog and contact Operations Support.'}
+                (isAm
+                  ? 'ሱቅዎ የገበያ መመሪያዎችን ጥሷል። እባክዎ ዝርዝሮችዎን ይገምግሙ እና ድጋፍን ያግኙ።'
+                  : 'Your shop violated marketplace guidelines. Please review your catalog and contact Operations Support.')}
             </p>
             {user.shop.moderated_at && (
               <p className="text-[11px] text-red-700/80 font-mono pt-1">
-                Updated: {formatDateTime(user.shop.moderated_at)}
+                {isAm ? 'የተዘመነበት፦' : 'Updated:'} {formatDateTime(user.shop.moderated_at)}
               </p>
             )}
           </div>
 
           <div className="text-xs text-neutral-500 pt-1">
-            You can continue using your account to browse and track your personal buyer purchases while your shop moderation is under review.
+            {isAm
+              ? 'የሱቅዎ ግምገማ እስኪጠናቀቅ ድረስ በመለያዎ እንደ ገዢ መግዛትና ትዕዛዞችዎን መከታተል ይችላሉ።'
+              : 'You can continue using your account to browse and track your personal buyer purchases while your shop moderation is under review.'}
           </div>
         </div>
       </div>
@@ -522,13 +570,13 @@ export function SellerHubView({
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#C2410C]">
                 <Store className="w-4 h-4" />
-                One Account · Buy &amp; Sell
+                {isAm ? 'አንድ መለያ · መግዛት እና መሸጥ' : 'One Account · Buy & Sell'}
               </span>
               <h1 className="font-display text-2xl font-bold text-neutral-900 mt-1">
                 {f.sellerShopSetupTitle}
               </h1>
               <p className="text-sm text-neutral-600 mt-1">
-                Launch your verified wholesale storefront on your existing account ({user.name}). iSaw market Fleet handles parcel pickup and Trade Assurance escrow so buyer contact details stay protected.
+                {sExtra.setupSub} ({user.name})
               </p>
             </div>
           </div>
@@ -536,21 +584,21 @@ export function SellerHubView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div className="p-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] space-y-1">
               <div className="font-semibold text-[#C2410C] flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Single Sign-In
+                <CheckCircle2 className="w-3.5 h-3.5" /> {sExtra.setupFeatures[0].title}
               </div>
-              <p className="text-neutral-600">Keep buying as a customer and manage your own shop without a second phone number.</p>
+              <p className="text-neutral-600">{sExtra.setupFeatures[0].desc}</p>
             </div>
             <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
               <div className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-[#C2410C]" /> Fleet Pickup
+                <Truck className="w-3.5 h-3.5 text-[#C2410C]" /> {sExtra.setupFeatures[1].title}
               </div>
-              <p className="text-neutral-600">Couriers collect packed orders directly from your store pickup address.</p>
+              <p className="text-neutral-600">{sExtra.setupFeatures[1].desc}</p>
             </div>
             <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
               <div className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" /> Escrow &amp; Anti-Bypass
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" /> {sExtra.setupFeatures[2].title}
               </div>
-              <p className="text-neutral-600">Prepaid Telebirr/CBE payments verify before dispatch and buyer handoff uses a 6-char code.</p>
+              <p className="text-neutral-600">{sExtra.setupFeatures[2].desc}</p>
             </div>
           </div>
 
@@ -559,7 +607,7 @@ export function SellerHubView({
               {shopLogoUrl ? (
                 <img
                   src={shopLogoUrl}
-                  alt="Shop logo preview"
+                  alt={shopName || displayLogoAlt(isAm)}
                   className="w-16 h-16 rounded-xl object-cover border border-neutral-200 shrink-0"
                 />
               ) : (
@@ -574,7 +622,13 @@ export function SellerHubView({
                   ) : (
                     <Upload className="w-3.5 h-3.5" />
                   )}
-                  <span>{uploadingLogo ? 'Uploading...' : 'Upload Shop Logo (Optional)'}</span>
+                  <span>
+                    {uploadingLogo
+                      ? ft.saving
+                      : isAm
+                      ? 'የሱቅ ሎጎ ይጫኑ (አማራጭ)'
+                      : 'Upload Shop Logo (Optional)'}
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
@@ -583,7 +637,9 @@ export function SellerHubView({
                     className="hidden"
                   />
                 </label>
-                <p className="text-[11px] text-neutral-500">PNG, JPG, or WEBP up to 5 MB</p>
+                <p className="text-[11px] text-neutral-500">
+                  {isAm ? 'ፒኤንጂ፣ ጄፒጂ ወይም ዌብፒ እስከ 5 ሜጋባይት' : 'PNG, JPG, or WEBP up to 5 MB'}
+                </p>
               </div>
             </div>
 
@@ -595,7 +651,7 @@ export function SellerHubView({
                 <input
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  placeholder="Addis Tech & Tools"
+                  placeholder={isAm ? 'አዲስ ቴክ እና መሳሪያዎች' : 'Addis Tech & Tools'}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -611,7 +667,7 @@ export function SellerHubView({
                 >
                   {PRODUCT_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {catLabel(c)}
                     </option>
                   ))}
                 </select>
@@ -628,7 +684,7 @@ export function SellerHubView({
                 >
                   {CITIES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {tPlace(c, lang)}
                     </option>
                   ))}
                 </select>
@@ -646,7 +702,7 @@ export function SellerHubView({
                   >
                     {ADDIS_SUBCITIES.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {tPlace(s, lang)}
                       </option>
                     ))}
                   </select>
@@ -669,7 +725,7 @@ export function SellerHubView({
                 <input
                   value={shopPickupAddress}
                   onChange={(e) => setShopPickupAddress(e.target.value)}
-                  placeholder="Bole, Edna Mall Area, 2F Shop #14"
+                  placeholder={isAm ? 'ቦሌ፣ ኤድና ሞል አካባቢ 2ኛ ፎቅ ሱቅ #14' : 'Bole, Edna Mall Area, 2F Shop #14'}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -785,7 +841,9 @@ export function SellerHubView({
     setQuoteError(null);
     const priceNum = Number(quotePrice);
     if (!Number.isFinite(priceNum) || priceNum <= 0) {
-      setQuoteError('Enter a valid positive unit quote price in ETB');
+      setQuoteError(
+        isAm ? 'ትክክለኛ የአንድ ፍሬ ዋጋ በብር ያስገቡ' : 'Enter a valid positive unit quote price in ETB'
+      );
       return;
     }
     setSubmittingQuote(true);
@@ -800,7 +858,11 @@ export function SellerHubView({
           note: quoteNote.trim() || undefined,
         }),
       });
-      onToast(`Quote submitted for RFQ #${quoteTargetRfq.id}`);
+      onToast(
+        isAm
+          ? `ለግዢ ጥያቄ #${quoteTargetRfq.id} ዋጋ ተልኳል`
+          : `Quote submitted for RFQ #${quoteTargetRfq.id}`
+      );
       setQuoteTargetRfq(null);
       await loadData();
     } catch (err) {
@@ -828,7 +890,11 @@ export function SellerHubView({
       });
       setReportTarget(null);
       setReportDetails('');
-      onToast('Off-platform solicitation report sent to Operations Admin');
+      onToast(
+        isAm
+          ? 'ከመድረክ ውጪ ስምምነት ሪፖርት ለአስተዳዳሪ ተልኳል'
+          : 'Off-platform solicitation report sent to Operations Admin'
+      );
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -863,7 +929,12 @@ export function SellerHubView({
   const handleConfirmReadyForPickup = async () => {
     if (!pickupTarget) return;
     if (!pickupAddress.trim()) {
-      onToast('Enter your store or warehouse pickup address for the fleet agent', 'err');
+      onToast(
+        isAm
+          ? 'ለመልእክተኛው የሱቅ ወይም የመጋዘን መውሰጃ አድራሻ ያስገቡ'
+          : 'Enter your store or warehouse pickup address for the fleet agent',
+        'err'
+      );
       return;
     }
     setPickupBusy(true);
@@ -880,7 +951,11 @@ export function SellerHubView({
       });
       onToast(
         res.assigned_agent
-          ? `Fleet Agent ${res.assigned_agent.name} assigned for pickup`
+          ? isAm
+            ? `መልእክተኛ ${res.assigned_agent.name} ለመውሰድ ተመድቧል`
+            : `Fleet Agent ${res.assigned_agent.name} assigned for pickup`
+          : isAm
+          ? 'ለመውሰድ ዝግጁ ተብሏል — አስተዳዳሪው መልእክተኛ ይመድባል'
           : 'Marked ready for pickup — Operations Admin will assign a Fleet Agent'
       );
       setPickupTarget(null);
@@ -908,13 +983,13 @@ export function SellerHubView({
       });
       const data = (await res.json()) as { success?: boolean; url?: string; error?: string };
       if (!res.ok || !data.url) {
-        throw new Error(data.error || 'Image upload failed');
+        throw new Error(data.error || (isAm ? 'ምስል መጫን አልተሳካም' : 'Image upload failed'));
       }
       setForm((prev) => ({
         ...prev,
         images: prev.images.includes(data.url!) ? prev.images : [data.url!, ...prev.images].slice(0, 5),
       }));
-      onToast('Product photo uploaded');
+      onToast(isAm ? 'የምርት ፎቶ ተጭኗል' : 'Product photo uploaded');
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -934,7 +1009,12 @@ export function SellerHubView({
 
   const handleAutoDraftAi = async () => {
     if (!form.name_en.trim()) {
-      onToast('Enter a product name first so AI can draft specs & Amharic', 'err');
+      onToast(
+        isAm
+          ? 'ዝርዝሩንና አማርኛውን በራሱ እንዲሞላ መጀመሪያ የምርቱን ስም ያስገቡ'
+          : 'Enter a product name first so AI can draft specs & Amharic',
+        'err'
+      );
       return;
     }
     setDraftingAi(true);
@@ -964,7 +1044,9 @@ export function SellerHubView({
         category: PRODUCT_CATEGORIES.includes(draft.category) ? draft.category : prev.category,
         condition: PRODUCT_CONDITIONS.includes(draft.condition) ? draft.condition : prev.condition,
       }));
-      onToast('Drafted bilingual title & specifications');
+      onToast(
+        isAm ? 'ባለ ሁለት ቋንቋ ስም እና መግለጫ ተዘጋጅቷል' : 'Drafted bilingual title & specifications'
+      );
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -990,15 +1072,15 @@ export function SellerHubView({
     const price = Number(form.base_price);
     const stock = Number(form.stock_qty);
     if (!form.name_en.trim() || !form.description_en.trim()) {
-      onToast('Enter product name and specifications', 'err');
+      onToast(isAm ? 'የምርት ስም እና ዝርዝር መግለጫ ያስገቡ' : 'Enter product name and specifications', 'err');
       return;
     }
     if (!Number.isFinite(price) || price <= 0) {
-      onToast('Enter a valid price in ETB', 'err');
+      onToast(isAm ? 'ትክክለኛ ዋጋ በብር ያስገቡ' : 'Enter a valid price in ETB', 'err');
       return;
     }
     if (!Number.isFinite(stock) || stock < 0) {
-      onToast('Enter a valid stock quantity', 'err');
+      onToast(isAm ? 'ትክክለኛ የክምችት ብዛት ያስገቡ' : 'Enter a valid stock quantity', 'err');
       return;
     }
 
@@ -1016,7 +1098,12 @@ export function SellerHubView({
     const rawTikTok = form.tiktok_url.trim();
     const safeTikTok = rawTikTok ? getSafeTikTokUrl(rawTikTok) : null;
     if (rawTikTok && !safeTikTok) {
-      onToast('Enter a valid TikTok URL (e.g. https://www.tiktok.com/@shop/video/...)', 'err');
+      onToast(
+        isAm
+          ? 'ትክክለኛ የቲክቶክ ሊንክ ያስገቡ (tiktok.com)'
+          : 'Enter a valid TikTok URL (e.g. https://www.tiktok.com/@shop/video/...)',
+        'err'
+      );
       return;
     }
 
@@ -1049,13 +1136,13 @@ export function SellerHubView({
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        onToast('Product listing updated');
+        onToast(isAm ? 'የምርት ዝርዝር ተዘምኗል' : 'Product listing updated');
       } else {
         await apiFetch('/api/seller/products', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        onToast('Product published to catalog');
+        onToast(isAm ? 'ምርቱ በገበያው ላይ ተለቋል' : 'Product published to catalog');
       }
 
       setProductModalOpen(false);
@@ -1073,7 +1160,15 @@ export function SellerHubView({
         method: 'PATCH',
         body: JSON.stringify({ is_active: p.is_active ? 0 : 1 }),
       });
-      onToast(p.is_active ? 'Listing paused from storefront' : 'Listing published to storefront');
+      onToast(
+        p.is_active
+          ? isAm
+            ? 'ምርቱ ከገበያው ላይ ታግዷል'
+            : 'Listing paused from storefront'
+          : isAm
+          ? 'ምርቱ በገበያው ላይ ነቅቷል'
+          : 'Listing published to storefront'
+      );
       await Promise.all([loadData(), onRefreshCatalog()]);
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -1090,7 +1185,7 @@ export function SellerHubView({
         method: 'PATCH',
         body: JSON.stringify({ delivery_type, custom_delivery_fee }),
       });
-      onToast('Delivery rule updated');
+      onToast(isAm ? 'የመላኪያ ደንብ ተዘምኗል' : 'Delivery rule updated');
       await Promise.all([loadData(), onRefreshCatalog()]);
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -1138,26 +1233,30 @@ export function SellerHubView({
               {user.shop && (
                 user.shop.is_verified ? (
                   <span className="px-2 py-0.5 rounded bg-[#FFF7ED] text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" /> Verified Shop
+                    <ShieldCheck className="w-3 h-3" /> {isAm ? 'የተረጋገጠ ሱቅ' : 'Verified Shop'}
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded bg-neutral-100 text-neutral-600 text-[11px] font-semibold">
-                    Pending Verification
+                    {tStatus('Pending Verification', lang)}
                   </span>
                 )
               )}
               {user.shop?.status === 'paused' && (
                 <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-semibold">
-                  Shop Paused
+                  {isAm ? 'ሱቁ ቆሟል' : 'Shop Paused'}
                 </span>
               )}
             </div>
             <p className="text-sm text-neutral-500 mt-0.5">
               {user.shop?.pickup_address
-                ? `Pickup: ${user.shop.pickup_address} · `
+                ? `${extra.agent.pickupLabel} ${user.shop.pickup_address} · `
                 : ''}
               {isPlatformSeller
-                ? 'Listings ship via iSaw market Fleet (secret-code verified)'
+                ? isAm
+                  ? 'ምርቶች በአይሶው ገበያ መላኪያ ይላካሉ (በሚስጥር ኮድ የተረጋገጠ)'
+                  : 'Listings ship via iSaw market Fleet (secret-code verified)'
+                : isAm
+                ? 'ትዕዛዞችን አሽገው ለአይሶው ገበያ መልእክተኛ ያስረክቡ (የገዢ ስልክ እና አድራሻ የተጠበቀ ነው)'
                 : 'Pack orders & hand off to iSaw market Fleet (buyer contact & address protected)'}
             </p>
           </div>
@@ -1217,7 +1316,7 @@ export function SellerHubView({
                 tab === 'payouts' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-600'
               }`}
             >
-              Escrow
+              {isAm ? 'የአደራ ክፍያ' : 'Escrow'}
               {(payoutsData?.summary.ready_count || 0) > 0
                 ? ` (${payoutsData!.summary.ready_count})`
                 : ''}
@@ -1230,7 +1329,7 @@ export function SellerHubView({
                   tab === 'shop' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-600'
                 }`}
               >
-                Shop Profile
+                {isAm ? 'የሱቅ መገለጫ' : 'Shop Profile'}
               </button>
             )}
           </div>
@@ -1241,14 +1340,15 @@ export function SellerHubView({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
-            Create Product
+            {isAm ? 'ምርት ፍጠር' : 'Create Product'}
           </button>
 
           <button
             type="button"
             onClick={loadData}
             className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer shrink-0"
-            title="Refresh"
+            title={sExtra.refreshBtn}
+            aria-label={sExtra.refreshBtn}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -1272,25 +1372,35 @@ export function SellerHubView({
         <div className="space-y-4">
           {/* Filter tabs */}
           <div className="flex items-center gap-2">
-            {(['all', 'waiting', 'fleet'] as const).map((f) => (
+            {(['all', 'waiting', 'fleet'] as const).map((fl) => (
               <button
-                key={f}
+                key={fl}
                 type="button"
-                onClick={() => setFilter(f)}
+                onClick={() => setFilter(fl)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                  filter === f
+                  filter === fl
                     ? 'bg-[#EA580C] text-white border-[#EA580C]'
                     : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
                 }`}
               >
-                {f === 'all' ? 'All Orders' : f === 'waiting' ? 'Need to Pack' : 'In Fleet / Delivered'}
+                {fl === 'all'
+                  ? isAm
+                    ? 'ሁሉም ትዕዛዞች'
+                    : 'All Orders'
+                  : fl === 'waiting'
+                  ? isAm
+                    ? 'ለመታሸግ የሚጠብቁ'
+                    : 'Need to Pack'
+                  : isAm
+                  ? 'በመላኪያ / የደረሱ'
+                  : 'In Fleet / Delivered'}
               </button>
             ))}
           </div>
 
           {filteredOrders.length === 0 ? (
             <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center text-sm text-neutral-500">
-              No orders in this queue.
+              {isAm ? 'በዚህ ዝርዝር ውስጥ ትዕዛዝ የለም።' : 'No orders in this queue.'}
             </div>
           ) : (
             <div className="space-y-4">
@@ -1302,12 +1412,12 @@ export function SellerHubView({
                   <div className="px-5 py-3.5 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-display font-bold text-sm text-neutral-900">
-                        Order #{order.id}
+                        {isAm ? `ትዕዛዝ #${order.id}` : `Order #${order.id}`}
                       </span>
                       {order.privacy_protected ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-semibold text-[#C2410C]">
                           <ShieldCheck className="w-3 h-3" />
-                          Buyer Identity Protected
+                          {isAm ? 'የገዢ ማንነት የተጠበቀ' : 'Buyer Identity Protected'}
                         </span>
                       ) : (
                         <span className="text-xs text-neutral-500">
@@ -1319,7 +1429,7 @@ export function SellerHubView({
                       </span>
                     </div>
                     <div className="text-xs font-semibold text-neutral-700">
-                      {order.payment_method} · {order.payment_status}
+                      {tPaymentMethod(order.payment_method, lang)} · {tStatus(order.payment_status, lang)}
                     </div>
                   </div>
 
@@ -1328,23 +1438,25 @@ export function SellerHubView({
                       <MapPin className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
                       {order.privacy_protected ? (
                         <span>
-                          Destination Zone:{' '}
+                          {isAm ? 'የመድረሻ ዞን፦ ' : 'Destination Zone: '}
                           <strong className="text-neutral-900">
-                            {order.city}
-                            {order.subcity_region ? ` · ${order.subcity_region}` : ''}
+                            {tPlace(order.city, lang)}
+                            {order.subcity_region ? ` · ${tPlace(order.subcity_region, lang)}` : ''}
                           </strong>
                         </span>
                       ) : (
                         <span>
-                          {order.city}
-                          {order.subcity_region ? `, ${order.subcity_region}` : ''} —{' '}
+                          {tPlace(order.city, lang)}
+                          {order.subcity_region ? `፣ ${tPlace(order.subcity_region, lang)}` : ''} —{' '}
                           {order.specific_address}
                         </span>
                       )}
                     </div>
                     {order.privacy_protected && (
                       <span className="text-[11px] text-neutral-500">
-                        Street address &amp; phone shared only with assigned iSaw market Fleet Agent
+                        {isAm
+                          ? 'ልዩ አድራሻ እና ስልክ ለተመደበው የአይሶው ገበያ መልእክተኛ ብቻ ይታያል'
+                          : 'Street address & phone shared only with assigned iSaw market Fleet Agent'}
                       </span>
                     )}
                   </div>
@@ -1362,32 +1474,37 @@ export function SellerHubView({
                               {item.product_name}
                             </div>
                             <div className="text-xs text-neutral-500 flex items-center gap-2 flex-wrap">
-                              <span>Qty {item.quantity}</span>
+                              <span>
+                                {extra.tracker.qtyPrefix} {item.quantity}
+                              </span>
                               <span>·</span>
                               <span
                                 className={`px-2 py-0.5 rounded border font-semibold ${statusBadgeStyle(
                                   item.item_status
                                 )}`}
                               >
-                                {STATUS_LABELS[item.item_status] || item.item_status}
+                                {tStatus(item.item_status, lang)}
                               </span>
                               {item.agent_name && (
                                 <span className="inline-flex items-center gap-1 text-[#C2410C] font-semibold">
-                                  · Fleet Agent: {item.agent_name}
+                                  · {isAm ? 'መልእክተኛ፦' : 'Fleet Agent:'} {item.agent_name}
                                 </span>
                               )}
                             </div>
                             {item.seller_pickup_address && (
                               <div className="text-[11px] text-neutral-500">
-                                Pickup from: <span className="text-neutral-700 font-medium">{item.seller_pickup_address}</span>
-                                {item.seller_pickup_note ? ` · Note: ${item.seller_pickup_note}` : ''}
+                                {extra.agent.pickupLabel}{' '}
+                                <span className="text-neutral-700 font-medium">{item.seller_pickup_address}</span>
+                                {item.seller_pickup_note
+                                  ? ` · ${isAm ? 'ማስታወሻ፦' : 'Note:'} ${item.seller_pickup_note}`
+                                  : ''}
                               </div>
                             )}
                           </div>
 
                           <div className="flex items-center gap-4 shrink-0">
                             <span className="font-mono text-sm font-bold text-neutral-900 tabular-nums">
-                              {formatETB(item.price_at_purchase * item.quantity)}
+                              {formatETB(item.price_at_purchase * item.quantity, lang)}
                             </span>
                             {canRequestPickup && (
                               <button
@@ -1398,7 +1515,7 @@ export function SellerHubView({
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                               >
                                 <Truck className="w-3.5 h-3.5" />
-                                Ready for Fleet Pickup
+                                {sExtra.markPackedBtn}
                               </button>
                             )}
                           </div>
@@ -1418,124 +1535,142 @@ export function SellerHubView({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-neutral-50 border-b border-neutral-200 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    <th className="py-3 px-4">Product</th>
-                    <th className="py-3 px-4">Price</th>
-                    <th className="py-3 px-4">Stock</th>
-                    <th className="py-3 px-4">Delivery Rule</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4">{extra.seller.payouts.colProduct}</th>
+                    <th className="py-3 px-4">{isAm ? 'ዋጋ' : 'Price'}</th>
+                    <th className="py-3 px-4">{isAm ? 'ክምችት' : 'Stock'}</th>
+                    <th className="py-3 px-4">{isAm ? 'የመላኪያ ደንብ' : 'Delivery Rule'}</th>
+                    <th className="py-3 px-4">{isAm ? 'ሁኔታ' : 'Status'}</th>
+                    <th className="py-3 px-4 text-right">{isAm ? 'ተግባራት' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 text-sm">
-                  {products.map((p) => (
-                    <tr
-                      key={p.id}
-                      className={`hover:bg-neutral-50/70 ${p.is_active ? '' : 'opacity-60'}`}
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={p.main_image}
-                            alt={p.name_en}
-                            referrerPolicy="no-referrer"
-                            className="w-11 h-11 rounded-lg object-cover border border-neutral-200 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-semibold text-neutral-900 truncate max-w-[220px]">
-                              {p.name_en}
-                            </div>
-                            <div className="text-xs text-neutral-500">
-                              {p.category} · MOQ {p.moq || 1} {p.unit_label || 'piece'} · Lead {p.lead_time_days || 3}d
-                              {p.discounts.length > 0 ? ` · ${p.discounts.length} bulk tier(s)` : ''}
-                              {p.tiktok_url ? ' · TikTok video' : ''}
+                  {products.map((p) => {
+                    const pName = isAm && p.name_am ? p.name_am : p.name_en;
+                    return (
+                      <tr
+                        key={p.id}
+                        className={`hover:bg-neutral-50/70 ${p.is_active ? '' : 'opacity-60'}`}
+                      >
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={p.main_image}
+                              alt={pName}
+                              referrerPolicy="no-referrer"
+                              className="w-11 h-11 rounded-lg object-cover border border-neutral-200 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-neutral-900 truncate max-w-[220px]">
+                                {pName}
+                              </div>
+                              <div className="text-xs text-neutral-500">
+                                {catLabel(p.category)} ·{' '}
+                                {isAm ? `ዝቅተኛ ትዕዛዝ ${p.moq || 1}` : `MOQ ${p.moq || 1}`}{' '}
+                                {tUnit(p.unit_label || 'piece', lang)} ·{' '}
+                                {isAm
+                                  ? `መድረሻ ${p.lead_time_days || 3} ቀን`
+                                  : `Lead ${p.lead_time_days || 3}d`}
+                                {p.discounts.length > 0
+                                  ? isAm
+                                    ? ` · ${p.discounts.length} የጅምላ እርከን`
+                                    : ` · ${p.discounts.length} bulk tier(s)`
+                                  : ''}
+                                {p.tiktok_url
+                                  ? isAm
+                                    ? ' · የቲክቶክ ቪዲዮ'
+                                    : ' · TikTok video'
+                                  : ''}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold tabular-nums whitespace-nowrap">
-                        {formatETB(p.base_price)}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono tabular-nums">{p.stock_qty}</td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={p.delivery_type}
-                            onChange={(e) =>
-                              handleDeliveryRuleChange(
-                                p.id,
-                                e.target.value,
-                                e.target.value === 'custom' ? p.custom_delivery_fee ?? 100 : null
-                              )
-                            }
-                            className="px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white"
-                          >
-                            {Object.entries(DELIVERY_TYPE_LABELS)
-                              .filter(([k]) => isPlatformSeller || k !== 'cod_only')
-                              .map(([k, lbl]) => (
-                                <option key={k} value={k}>
-                                  {lbl}
-                                </option>
-                              ))}
-                          </select>
-                          {p.delivery_type === 'custom' && (
-                            <input
-                              type="number"
-                              min={0}
-                              defaultValue={p.custom_delivery_fee ?? 0}
-                              onBlur={(e) => {
-                                const val = Number(e.target.value);
-                                if (Number.isFinite(val) && val !== p.custom_delivery_fee) {
-                                  handleDeliveryRuleChange(p.id, 'custom', val);
-                                }
-                              }}
-                              aria-label="Custom delivery fee in ETB"
-                              className="w-20 px-2 py-1 text-xs font-mono rounded-lg border border-neutral-200 bg-white"
-                            />
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded border text-xs font-semibold ${
-                            p.is_active
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-neutral-100 text-neutral-500 border-neutral-200'
-                          }`}
-                        >
-                          {p.is_active ? 'Live' : 'Paused'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleProductActive(p)}
-                            className="p-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:border-neutral-400 cursor-pointer"
-                            title={p.is_active ? 'Pause listing' : 'Activate listing'}
-                          >
-                            {p.is_active ? (
-                              <EyeOff className="w-3.5 h-3.5" />
-                            ) : (
-                              <Eye className="w-3.5 h-3.5" />
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-semibold tabular-nums whitespace-nowrap">
+                          {formatETB(p.base_price, lang)}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono tabular-nums">{p.stock_qty}</td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={p.delivery_type}
+                              onChange={(e) =>
+                                handleDeliveryRuleChange(
+                                  p.id,
+                                  e.target.value,
+                                  e.target.value === 'custom' ? p.custom_delivery_fee ?? 100 : null
+                                )
+                              }
+                              className="px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white"
+                            >
+                              {(['platform', 'free', 'custom', 'cod_only'] as const)
+                                .filter((k) => isPlatformSeller || k !== 'cod_only')
+                                .map((k) => (
+                                  <option key={k} value={k}>
+                                    {tDeliveryType(k, lang)}
+                                  </option>
+                                ))}
+                            </select>
+                            {p.delivery_type === 'custom' && (
+                              <input
+                                type="number"
+                                min={0}
+                                defaultValue={p.custom_delivery_fee ?? 0}
+                                onBlur={(e) => {
+                                  const val = Number(e.target.value);
+                                  if (Number.isFinite(val) && val !== p.custom_delivery_fee) {
+                                    handleDeliveryRuleChange(p.id, 'custom', val);
+                                  }
+                                }}
+                                aria-label={isAm ? 'ብጁ የመላኪያ ክፍያ በብር' : 'Custom delivery fee in ETB'}
+                                className="w-20 px-2 py-1 text-xs font-mono rounded-lg border border-neutral-200 bg-white"
+                              />
                             )}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded border text-xs font-semibold ${
+                              p.is_active
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-neutral-100 text-neutral-500 border-neutral-200'
+                            }`}
+                          >
+                            {p.is_active ? tStatus('Live', lang) : tStatus('Paused', lang)}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(p)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              {sExtra.editBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleProductActive(p)}
+                              className="p-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:border-neutral-400 cursor-pointer"
+                              title={p.is_active ? sExtra.pauseBtn : sExtra.activateBtn}
+                            >
+                              {p.is_active ? (
+                                <EyeOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Eye className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {products.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-10 text-center text-sm text-neutral-500">
                         <Package className="w-8 h-8 mx-auto mb-2 text-neutral-300" />
-                        No listings yet. Click &ldquo;Create Product&rdquo; to publish your first item.
+                        {isAm
+                          ? 'እስካሁን ምርት የለም። የመጀመሪያ እቃዎን ለመልቀቅ «ምርት ፍጠር» የሚለውን ይጫኑ።'
+                          : 'No listings yet. Click "Create Product" to publish your first item.'}
                       </td>
                     </tr>
                   )}
@@ -1549,10 +1684,12 @@ export function SellerHubView({
           <div className="bg-white border border-neutral-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-neutral-900">
-                Buyer Sourcing Requests (RFQs)
+                {isAm ? 'የገዢ የጅምላ ግዢ ጥያቄዎች' : 'Buyer Sourcing Requests (RFQs)'}
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5">
-                Quote wholesale pricing, MOQ, and lead time to win bulk orders under iSaw market Trade Assurance.
+                {isAm
+                  ? 'በአይሶው ገበያ የንግድ ዋስትና የጅምላ ዋጋ፣ ዝቅተኛ ትዕዛዝ እና የመድረሻ ጊዜ በመስጠት ትዕዛዞችን ያሸንፉ።'
+                  : 'Quote wholesale pricing, MOQ, and lead time to win bulk orders under iSaw market Trade Assurance.'}
               </p>
             </div>
           </div>
@@ -1560,7 +1697,7 @@ export function SellerHubView({
           {sellerRfqs.length === 0 ? (
             <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center text-sm text-neutral-500">
               <FileText className="w-8 h-8 mx-auto mb-2 text-neutral-300" />
-              No open buyer RFQs available right now.
+              {isAm ? 'በአሁኑ ጊዜ ክፍት የገዢ የዋጋ ጥያቄ የለም።' : 'No open buyer RFQs available right now.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1572,23 +1709,24 @@ export function SellerHubView({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[11px] font-semibold text-[#C2410C]">
-                        RFQ #{rfq.id} · {rfq.category} · Ship to {rfq.destination_city}
+                        #{rfq.id} · {catLabel(rfq.category)} · {isAm ? 'መድረሻ' : 'Ship to'}{' '}
+                        {tPlace(rfq.destination_city, lang)}
                       </div>
                       <h3 className="font-display text-base font-bold text-neutral-900 mt-0.5">
                         {rfq.title}
                       </h3>
                       <div className="text-xs text-neutral-500 mt-0.5">
-                        Buyer: {rfq.buyer_name} · Qty:{' '}
+                        {extra.agent.buyerLabel} {rfq.buyer_name} · {extra.tracker.qtyPrefix}{' '}
                         <strong className="font-mono text-neutral-900">
-                          {rfq.quantity} {rfq.unit_label}
+                          {rfq.quantity} {tUnit(rfq.unit_label, lang)}
                         </strong>
                         {rfq.target_unit_price
-                          ? ` · Target ${formatETB(rfq.target_unit_price)}/${rfq.unit_label}`
+                          ? ` · ${isAm ? 'የታሰበ ዋጋ' : 'Target'} ${formatETB(rfq.target_unit_price, lang)}/${tUnit(rfq.unit_label, lang)}`
                           : ''}
                       </div>
                     </div>
                     <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-neutral-100 text-neutral-700">
-                      {rfq.status}
+                      {tStatus(rfq.status, lang)}
                     </span>
                   </div>
 
@@ -1597,14 +1735,19 @@ export function SellerHubView({
                   {rfq.my_quote && (
                     <div className="p-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs space-y-1">
                       <div className="font-semibold text-[#C2410C] flex items-center justify-between">
-                        <span>Your Quote ({rfq.my_quote.status})</span>
+                        <span>
+                          {isAm ? 'የእርስዎ ዋጋ' : 'Your Quote'} ({tStatus(rfq.my_quote.status, lang)})
+                        </span>
                         <span className="font-mono">
-                          {formatETB(rfq.my_quote.quoted_unit_price)}/{rfq.unit_label}
+                          {formatETB(rfq.my_quote.quoted_unit_price, lang)}/{tUnit(rfq.unit_label, lang)}
                         </span>
                       </div>
                       <div className="text-[11px] text-neutral-600">
-                        MOQ {rfq.my_quote.moq} · Lead {rfq.my_quote.lead_time_days}d
-                        {rfq.my_quote.product_name ? ` · Linked: ${rfq.my_quote.product_name}` : ''}
+                        {extra.storefront.minOrderLabel} {rfq.my_quote.moq} · {extra.storefront.leadTimeLabel}{' '}
+                        {rfq.my_quote.lead_time_days} {extra.storefront.daysSuffix}
+                        {rfq.my_quote.product_name
+                          ? ` · ${extra.storefront.linkedSku} ${rfq.my_quote.product_name}`
+                          : ''}
                       </div>
                     </div>
                   )}
@@ -1617,7 +1760,11 @@ export function SellerHubView({
                           onClick={() => openQuoteModal(rfq)}
                           className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                         >
-                          {rfq.my_quote ? 'Update Quote' : 'Submit Wholesale Quote'}
+                          {rfq.my_quote
+                            ? isAm
+                              ? 'ዋጋውን አዘምን'
+                              : 'Update Quote'
+                            : sExtra.submitQuoteBtn}
                         </button>
                       </div>
                     )}
@@ -1630,17 +1777,19 @@ export function SellerHubView({
         <div className="space-y-4">
           <div className="bg-white border border-neutral-200 rounded-xl p-5">
             <h2 className="font-display text-lg font-bold text-neutral-900">
-              Buyer Inquiries &amp; Direct Messages
+              {isAm ? 'የገዢ ጥያቄዎች እና ቀጥታ መልዕክቶች' : 'Buyer Inquiries & Direct Messages'}
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Respond directly to wholesale buyers asking about MOQ, discounts, and delivery schedules. Sharing phone numbers, bank accounts, or external chat links before checkout is blocked to protect Trade Assurance Escrow.
+              {isAm
+                ? 'ስለ ዝቅተኛ ትዕዛዝ፣ ቅናሾች እና መላኪያ ለሚጠይቁ የጅምላ ገዢዎች በቀጥታ ይመልሱ። የአደራ ክፍያን ለመጠበቅ ከግዢ በፊት ስልክ ቁጥር ወይም ውጫዊ አድራሻ ማጋራት አይፈቀድም።'
+                : 'Respond directly to wholesale buyers asking about MOQ, discounts, and delivery schedules. Sharing phone numbers, bank accounts, or external chat links before checkout is blocked to protect Trade Assurance Escrow.'}
             </p>
           </div>
 
           {inquiries.length === 0 ? (
             <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center text-sm text-neutral-500">
               <MessageSquare className="w-8 h-8 mx-auto mb-2 text-neutral-300" />
-              No buyer inquiries yet.
+              {isAm ? 'እስካሁን የገዢ ጥያቄ የለም።' : 'No buyer inquiries yet.'}
             </div>
           ) : (
             <div className="space-y-4">
@@ -1653,8 +1802,10 @@ export function SellerHubView({
                     <div>
                       <h3 className="text-sm font-bold text-neutral-900">{thread.subject}</h3>
                       <p className="text-xs text-neutral-500">
-                        Buyer: {thread.buyer_name}
-                        {thread.product_name ? ` · Product: ${thread.product_name}` : ''}
+                        {extra.storefront.buyerPrefix} {thread.buyer_name}
+                        {thread.product_name
+                          ? ` · ${extra.seller.payouts.colProduct}: ${thread.product_name}`
+                          : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1676,10 +1827,10 @@ export function SellerHubView({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-[11px] font-semibold text-neutral-600 hover:border-red-300 hover:text-red-700 hover:bg-red-50 cursor-pointer"
                       >
                         <ShieldAlert className="w-3 h-3" />
-                        Report Off-Platform Deal
+                        {extra.storefront.reportOffPlatform}
                       </button>
                       <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-neutral-100 text-neutral-600">
-                        {thread.status}
+                        {tStatus(thread.status, lang)}
                       </span>
                     </div>
                   </div>
@@ -1687,6 +1838,14 @@ export function SellerHubView({
                   <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                     {thread.messages.map((m) => {
                       const isMine = m.sender_id === user.id;
+                      const roleText =
+                        isAm
+                          ? m.sender_role === 'admin'
+                            ? extra.account.roleAdmin
+                            : m.sender_role === 'agent'
+                            ? extra.account.roleAgent
+                            : extra.account.roleBuyerSeller
+                          : m.sender_role;
                       return (
                         <div
                           key={m.id}
@@ -1697,7 +1856,7 @@ export function SellerHubView({
                           }`}
                         >
                           <div className="text-[10px] font-semibold text-neutral-500 mb-0.5">
-                            {m.sender_name} · {m.sender_role}
+                            {m.sender_name} · {roleText}
                           </div>
                           <div className="whitespace-pre-line">{m.message}</div>
                         </div>
@@ -1717,7 +1876,7 @@ export function SellerHubView({
                           handleReplyInquiry(thread.id);
                         }
                       }}
-                      placeholder="Reply to buyer..."
+                      placeholder={extra.storefront.replyPlaceholder}
                       className="flex-1 px-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                     />
                     <button
@@ -1727,7 +1886,7 @@ export function SellerHubView({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      Send
+                      {extra.storefront.sendBtn}
                     </button>
                   </div>
                 </div>
@@ -1748,21 +1907,29 @@ export function SellerHubView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 pb-4">
             <div>
               <h2 className="font-display text-lg font-bold text-neutral-900">
-                Shop Profile &amp; Store Settings
+                {isAm ? 'የሱቅ መገለጫ እና ቅንብሮች' : 'Shop Profile & Store Settings'}
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5">
-                Configure how buyers see your store and where iSaw market Fleet Agents pick up packed orders.
+                {isAm
+                  ? 'ገዢዎች ሱቅዎን እንዴት እንደሚያዩ እና የአይሶው ገበያ መልእክተኞች እቃውን ከየት እንደሚወስዱ ያስተካክሉ።'
+                  : 'Configure how buyers see your store and where iSaw market Fleet Agents pick up packed orders.'}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-500">Store Visibility:</span>
+              <span className="text-xs text-neutral-500">
+                {isAm ? 'የሱቅ ሁኔታ፦' : 'Store Visibility:'}
+              </span>
               <select
                 value={shopStatus}
                 onChange={(e) => setShopStatus(e.target.value === 'paused' ? 'paused' : 'active')}
                 className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
               >
-                <option value="active">Active (Live in Marketplace)</option>
-                <option value="paused">Paused (Hide Storefront Listings)</option>
+                <option value="active">
+                  {isAm ? 'ክፍት (በገበያው ላይ ይታያል)' : 'Active (Live in Marketplace)'}
+                </option>
+                <option value="paused">
+                  {isAm ? 'የቆመ (የሱቅ ምርቶችን ደብቅ)' : 'Paused (Hide Storefront Listings)'}
+                </option>
               </select>
             </div>
           </div>
@@ -1786,7 +1953,13 @@ export function SellerHubView({
                 ) : (
                   <Upload className="w-3.5 h-3.5" />
                 )}
-                <span>{uploadingLogo ? 'Uploading...' : 'Change Shop Logo'}</span>
+                <span>
+                  {uploadingLogo
+                    ? ft.saving
+                    : isAm
+                    ? 'የሱቅ ሎጎ ቀይር'
+                    : 'Change Shop Logo'}
+                </span>
                 <input
                   type="file"
                   accept="image/*"
@@ -1801,7 +1974,7 @@ export function SellerHubView({
                   onClick={() => setShopLogoUrl('')}
                   className="block text-[11px] text-neutral-500 hover:text-red-600 cursor-pointer"
                 >
-                  Remove logo
+                  {isAm ? 'ሎጎ አስወግድ' : 'Remove logo'}
                 </button>
               )}
             </div>
@@ -1830,7 +2003,7 @@ export function SellerHubView({
               >
                 {PRODUCT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {catLabel(c)}
                   </option>
                 ))}
               </select>
@@ -1847,7 +2020,7 @@ export function SellerHubView({
               >
                 {CITIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {tPlace(c, lang)}
                   </option>
                 ))}
               </select>
@@ -1865,7 +2038,7 @@ export function SellerHubView({
                 >
                   {ADDIS_SUBCITIES.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {tPlace(s, lang)}
                     </option>
                   ))}
                 </select>
@@ -1939,10 +2112,11 @@ export function SellerHubView({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-display text-lg font-bold text-neutral-900">
-                  Request iSaw market Fleet Pickup
+                  {isAm ? 'የአይሶው ገበያ መልእክተኛ መውሰጃ ጠይቅ' : 'Request iSaw market Fleet Pickup'}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
-                  Order #{pickupTarget.orderId} · {pickupTarget.productName} (Qty {pickupTarget.quantity})
+                  {isAm ? `ትዕዛዝ #${pickupTarget.orderId}` : `Order #${pickupTarget.orderId}`} ·{' '}
+                  {pickupTarget.productName} ({extra.tracker.qtyPrefix} {pickupTarget.quantity})
                 </p>
               </div>
               <button
@@ -1957,31 +2131,43 @@ export function SellerHubView({
             <div className="p-3 rounded-xl bg-[#FFF7ED]/70 border border-[#FED7AA] text-xs text-[#C2410C] flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                An iSaw market Fleet Agent will collect this parcel from your store and deliver it directly to the buyer using secret-code verification.
+                {isAm
+                  ? 'የአይሶው ገበያ መልእክተኛ እሽጉን ከሱቅዎ ተቀብሎ በሚስጥራዊ ኮድ ለገዢው ያደርሳል።'
+                  : 'An iSaw market Fleet Agent will collect this parcel from your store and deliver it directly to the buyer using secret-code verification.'}
               </span>
             </div>
 
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                  Seller Store / Warehouse Pickup Address *
+                  {isAm ? 'የሻጭ ሱቅ / መጋዘን መውሰጃ አድራሻ *' : 'Seller Store / Warehouse Pickup Address *'}
                 </label>
                 <input
                   value={pickupAddress}
                   onChange={(e) => setPickupAddress(e.target.value)}
-                  placeholder="e.g. Kirkos, Africa Ave, Tech Plaza 2F Shop #14"
+                  placeholder={
+                    isAm
+                      ? 'ለምሳሌ፡ ቂርቆስ፣ አፍሪካ ጎዳና፣ ቴክ ፕላዛ 2ኛ ፎቅ ሱቅ #14'
+                      : 'e.g. Kirkos, Africa Ave, Tech Plaza 2F Shop #14'
+                  }
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                  Pickup Instructions for Agent (optional)
+                  {isAm
+                    ? 'ለመልእክተኛው መመሪያ (አማራጭ)'
+                    : 'Pickup Instructions for Agent (optional)'}
                 </label>
                 <textarea
                   value={pickupNote}
                   onChange={(e) => setPickupNote(e.target.value)}
                   rows={2}
-                  placeholder="e.g. Package sealed at front desk, ask for store manager"
+                  placeholder={
+                    isAm
+                      ? 'ለምሳሌ፡ እሽጉ በመቀበያ ጠረጴዛ ላይ ተዘጋጅቷል፣ የሱቁን ሃላፊ ይጠይቁ'
+                      : 'e.g. Package sealed at front desk, ask for store manager'
+                  }
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2001,7 +2187,13 @@ export function SellerHubView({
                 onClick={handleConfirmReadyForPickup}
                 className="px-5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
-                {pickupBusy ? 'Dispatching Fleet...' : 'Confirm Ready for Pickup'}
+                {pickupBusy
+                  ? isAm
+                    ? 'መልእክተኛ በመላክ ላይ...'
+                    : 'Dispatching Fleet...'
+                  : isAm
+                  ? 'ለመውሰድ ዝግጁ መሆኑን አረጋግጥ'
+                  : 'Confirm Ready for Pickup'}
               </button>
             </div>
           </div>
@@ -2021,12 +2213,16 @@ export function SellerHubView({
                   {isPlatformSeller ? (
                     <>
                       <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" />
-                      Dispatches via iSaw market Platform Fleet (6-char secret code)
+                      {isAm
+                        ? 'በአይሶው ገበያ ዋና መላኪያ (ባለ 6-ፊደል ሚስጥራዊ ኮድ) ይላካል'
+                        : 'Dispatches via iSaw market Platform Fleet (6-char secret code)'}
                     </>
                   ) : (
                     <>
                       <Store className="w-3.5 h-3.5 text-amber-700" />
-                      Collected from {displayShopName} &amp; delivered by iSaw market Fleet (buyer address protected)
+                      {isAm
+                        ? `ከ ${displayShopName} ተወስዶ በአይሶው ገበያ መልእክተኛ ይደርሳል`
+                        : `Collected from ${displayShopName} & delivered by iSaw market Fleet (buyer address protected)`}
                     </>
                   )}
                 </p>
@@ -2075,7 +2271,7 @@ export function SellerHubView({
                     >
                       <img
                         src={url}
-                        alt={`Listing preview ${idx + 1}`}
+                        alt={`${isAm ? 'ምስል' : 'Listing preview'} ${idx + 1}`}
                         referrerPolicy="no-referrer"
                         onClick={() => {
                           if (idx > 0) {
@@ -2086,11 +2282,19 @@ export function SellerHubView({
                           }
                         }}
                         className="w-full h-full object-cover cursor-pointer"
-                        title={idx === 0 ? 'Primary photo' : 'Click to make primary'}
+                        title={
+                          idx === 0
+                            ? isAm
+                              ? 'ዋና ፎቶ'
+                              : 'Primary photo'
+                            : isAm
+                            ? 'ዋና ለማድረግ ጠቅ ያድርጉ'
+                            : 'Click to make primary'
+                        }
                       />
                       {idx === 0 && (
                         <span className="absolute bottom-0 inset-x-0 bg-[#EA580C]/90 text-white text-[9px] font-semibold text-center py-0.5">
-                          Main
+                          {isAm ? 'ዋና' : 'Main'}
                         </span>
                       )}
                       {form.images.length > 1 && (
@@ -2103,7 +2307,7 @@ export function SellerHubView({
                             }))
                           }
                           className="absolute top-1 right-1 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                          aria-label="Remove photo"
+                          aria-label={extra.cartDest.removeBtn}
                         >
                           <X className="w-2.5 h-2.5" />
                         </button>
@@ -2114,7 +2318,9 @@ export function SellerHubView({
 
                 {/* Preset Quick Pick + URL Input */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-neutral-400 mr-1">Quick presets:</span>
+                  <span className="text-[11px] text-neutral-400 mr-1">
+                    {isAm ? 'ፈጣን ምርጫዎች፦' : 'Quick presets:'}
+                  </span>
                   {PRESET_PRODUCT_IMAGES.map((preset) => (
                     <button
                       key={preset.url}
@@ -2129,7 +2335,7 @@ export function SellerHubView({
                       }
                       className="px-2 py-1 rounded border border-neutral-200 text-[11px] text-neutral-600 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                     >
-                      {preset.label}
+                      {presetLabel(preset.label)}
                     </button>
                   ))}
                 </div>
@@ -2138,7 +2344,9 @@ export function SellerHubView({
                   <input
                     value={imageUrlInput}
                     onChange={(e) => setImageUrlInput(e.target.value)}
-                    placeholder="Or paste image URL (/assets/... or https://...)"
+                    placeholder={
+                      isAm ? 'ወይም የምስል ሊንክ ያስገቡ (/assets/... ወይም https://...)' : 'Or paste image URL (/assets/... or https://...)'
+                    }
                     className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-neutral-200"
                   />
                   <button
@@ -2146,7 +2354,7 @@ export function SellerHubView({
                     onClick={handleAddImageUrl}
                     className="px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:border-[#EA580C] cursor-pointer"
                   >
-                    Add URL
+                    {isAm ? 'ሊንክ ጨምር' : 'Add URL'}
                   </button>
                 </div>
               </div>
@@ -2161,26 +2369,30 @@ export function SellerHubView({
                   {form.tiktok_url && (
                     <button
                       type="button"
-                      onClick={() => setForm((f) => ({ ...f, tiktok_url: '' }))}
+                      onClick={() => setForm((prev) => ({ ...prev, tiktok_url: '' }))}
                       className="text-[11px] font-medium text-neutral-500 hover:text-red-600 cursor-pointer"
                     >
-                      Clear
+                      {isAm ? 'አጽዳ' : 'Clear'}
                     </button>
                   )}
                 </div>
                 <input
                   type="url"
                   value={form.tiktok_url}
-                  onChange={(e) => setForm((f) => ({ ...f, tiktok_url: e.target.value }))}
+                  onChange={(e) => setForm((prev) => ({ ...prev, tiktok_url: e.target.value }))}
                   placeholder="https://www.tiktok.com/@yourshop/video/..."
                   className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 />
                 <p className="text-[11px] text-neutral-500">
-                  Attach a TikTok demo or showcase link so buyers can watch product details on the listing page.
+                  {isAm
+                    ? 'ገዢዎች የምርቱን ዝርዝር በገጹ ላይ እንዲመለከቱ የቲክቶክ ቪዲዮ ሊንክ ያያይዙ።'
+                    : 'Attach a TikTok demo or showcase link so buyers can watch product details on the listing page.'}
                 </p>
                 {form.tiktok_url.trim() && !getSafeTikTokUrl(form.tiktok_url) && (
                   <p className="text-[11px] font-medium text-red-600">
-                    Please enter a valid TikTok URL (tiktok.com or vm.tiktok.com).
+                    {isAm
+                      ? 'እባክዎ ትክክለኛ የቲክቶክ ሊንክ ያስገቡ (tiktok.com ወይም vm.tiktok.com)።'
+                      : 'Please enter a valid TikTok URL (tiktok.com or vm.tiktok.com).'}
                   </p>
                 )}
               </div>
@@ -2202,20 +2414,26 @@ export function SellerHubView({
                     ) : (
                       <Sparkles className="w-3 h-3" />
                     )}
-                    {draftingAi ? 'Drafting...' : 'Auto-fill Specs & Amharic'}
+                    {draftingAi
+                      ? isAm
+                        ? 'በማዘጋጀት ላይ...'
+                        : 'Drafting...'
+                      : isAm
+                      ? 'ዝርዝር እና አማርኛውን በራስ ሙላ'
+                      : 'Auto-fill Specs & Amharic'}
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     value={form.name_en}
-                    onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, name_en: e.target.value }))}
                     placeholder={f.sellerNameEnPlaceholder}
                     className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                   <input
                     value={form.name_am}
-                    onChange={(e) => setForm((f) => ({ ...f, name_am: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, name_am: e.target.value }))}
                     placeholder={f.sellerNameAmPlaceholder}
                     className="px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
@@ -2223,7 +2441,7 @@ export function SellerHubView({
 
                 <textarea
                   value={form.description_en}
-                  onChange={(e) => setForm((f) => ({ ...f, description_en: e.target.value }))}
+                  onChange={(e) => setForm((prev) => ({ ...prev, description_en: e.target.value }))}
                   placeholder={f.sellerDescEnPlaceholder}
                   rows={3}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
@@ -2231,7 +2449,7 @@ export function SellerHubView({
 
                 <textarea
                   value={form.description_am}
-                  onChange={(e) => setForm((f) => ({ ...f, description_am: e.target.value }))}
+                  onChange={(e) => setForm((prev) => ({ ...prev, description_am: e.target.value }))}
                   placeholder={f.sellerDescAmPlaceholder}
                   rows={2}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
@@ -2248,7 +2466,7 @@ export function SellerHubView({
                     type="number"
                     min={1}
                     value={form.base_price}
-                    onChange={(e) => setForm((f) => ({ ...f, base_price: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, base_price: e.target.value }))}
                     placeholder="25000"
                     className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200"
                   />
@@ -2261,7 +2479,7 @@ export function SellerHubView({
                     type="number"
                     min={0}
                     value={form.stock_qty}
-                    onChange={(e) => setForm((f) => ({ ...f, stock_qty: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, stock_qty: e.target.value }))}
                     className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-neutral-200"
                   />
                 </div>
@@ -2271,12 +2489,12 @@ export function SellerHubView({
                   </label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
                     className="w-full px-2.5 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
                   >
                     {PRODUCT_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {catLabel(c)}
                       </option>
                     ))}
                   </select>
@@ -2287,12 +2505,12 @@ export function SellerHubView({
                   </label>
                   <select
                     value={form.condition}
-                    onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, condition: e.target.value }))}
                     className="w-full px-2.5 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
                   >
                     {PRODUCT_CONDITIONS.map((cond) => (
                       <option key={cond} value={cond}>
-                        {cond}
+                        {condLabel(cond)}
                       </option>
                     ))}
                   </select>
@@ -2309,7 +2527,7 @@ export function SellerHubView({
                     type="number"
                     min={1}
                     value={form.moq}
-                    onChange={(e) => setForm((f) => ({ ...f, moq: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, moq: e.target.value }))}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-neutral-200 bg-white"
                   />
                 </div>
@@ -2319,12 +2537,12 @@ export function SellerHubView({
                   </label>
                   <select
                     value={form.unit_label}
-                    onChange={(e) => setForm((f) => ({ ...f, unit_label: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, unit_label: e.target.value }))}
                     className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white"
                   >
                     {['piece', 'set', 'carton', 'kg', 'box', 'pack'].map((u) => (
                       <option key={u} value={u}>
-                        {u}
+                        {tUnit(u, lang)}
                       </option>
                     ))}
                   </select>
@@ -2337,7 +2555,7 @@ export function SellerHubView({
                     type="number"
                     min={1}
                     value={form.lead_time_days}
-                    onChange={(e) => setForm((f) => ({ ...f, lead_time_days: e.target.value }))}
+                    onChange={(e) => setForm((prev) => ({ ...prev, lead_time_days: e.target.value }))}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-neutral-200 bg-white"
                   />
                 </div>
@@ -2347,8 +2565,8 @@ export function SellerHubView({
                   </label>
                   <input
                     value={form.supply_ability}
-                    onChange={(e) => setForm((f) => ({ ...f, supply_ability: e.target.value }))}
-                    placeholder="500 units / mo"
+                    onChange={(e) => setForm((prev) => ({ ...prev, supply_ability: e.target.value }))}
+                    placeholder={isAm ? '500 ፍሬ / በወር' : '500 units / mo'}
                     className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-neutral-200 bg-white"
                   />
                 </div>
@@ -2363,18 +2581,24 @@ export function SellerHubView({
                   <select
                     value={form.delivery_type}
                     onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
+                      setForm((prev) => ({
+                        ...prev,
                         delivery_type: e.target.value as 'platform' | 'free' | 'custom' | 'cod_only',
                       }))
                     }
                     className="px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
                   >
-                    <option value="platform">Standard Zone Rate (Addis 40–70 / Regional 150–350)</option>
-                    <option value="free">Free Delivery (0 ETB)</option>
-                    <option value="custom">Custom Flat Delivery Fee</option>
+                    <option value="platform">
+                      {isAm
+                        ? 'መደበኛ የዞን ዋጋ (አዲስ አበባ 40–70 / ክልል 150–350 ብር)'
+                        : 'Standard Zone Rate (Addis 40–70 / Regional 150–350)'}
+                    </option>
+                    <option value="free">
+                      {isAm ? 'ነፃ መላኪያ (0 ብር)' : 'Free Delivery (0 ETB)'}
+                    </option>
+                    <option value="custom">{tDeliveryType('custom', lang)}</option>
                     {isPlatformSeller && (
-                      <option value="cod_only">Cash on Delivery (COD) Only</option>
+                      <option value="cod_only">{tDeliveryType('cod_only', lang)}</option>
                     )}
                   </select>
 
@@ -2384,16 +2608,18 @@ export function SellerHubView({
                       min={0}
                       value={form.custom_delivery_fee}
                       onChange={(e) =>
-                        setForm((f) => ({ ...f, custom_delivery_fee: e.target.value }))
+                        setForm((prev) => ({ ...prev, custom_delivery_fee: e.target.value }))
                       }
-                      placeholder="Custom Fee (ETB)"
+                      placeholder={isAm ? 'የተወሰነ የመላኪያ ክፍያ (ብር)' : 'Custom Fee (ETB)'}
                       className="px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white"
                     />
                   )}
                 </div>
                 {!isPlatformSeller && (
                   <p className="text-[11px] text-neutral-500">
-                    Shop orders require upfront Telebirr or CBE escrow payment before Fleet dispatch (Cash on Delivery is available only for Admin Flagship items).
+                    {isAm
+                      ? 'የሱቅ ትዕዛዞች ከመላካቸው በፊት የቴሌብር ወይም የንግድ ባንክ የአደራ ክፍያ ይጠይቃሉ።'
+                      : 'Shop orders require upfront Telebirr or CBE escrow payment before Fleet dispatch (Cash on Delivery is available only for Admin Flagship items).'}
                   </p>
                 )}
               </div>
@@ -2406,7 +2632,9 @@ export function SellerHubView({
                       {f.sellerDiscountsLabel}
                     </div>
                     <div className="text-[11px] text-neutral-500">
-                      Automatically applied when buyers increase bag quantity
+                      {isAm
+                        ? 'ገዢዎች የዘንቢል ብዛት ሲጨምሩ በራሱ ይተገበራል'
+                        : 'Automatically applied when buyers increase bag quantity'}
                     </div>
                   </div>
                   <button
@@ -2415,7 +2643,7 @@ export function SellerHubView({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 text-xs font-semibold text-[#C2410C] hover:border-[#EA580C] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Add Tier
+                    {isAm ? 'እርከን ጨምር' : 'Add Tier'}
                   </button>
                 </div>
 
@@ -2439,10 +2667,10 @@ export function SellerHubView({
                                 ),
                               }))
                             }
-                            placeholder="Min qty"
+                            placeholder={isAm ? 'ዝቅተኛ ብዛት' : 'Min qty'}
                             className="w-20 px-2.5 py-1.5 font-mono rounded-lg border border-neutral-200"
                           />
-                          <span className="text-neutral-400">to</span>
+                          <span className="text-neutral-400">{isAm ? 'እስከ' : 'to'}</span>
                           <input
                             type="number"
                             min={2}
@@ -2455,7 +2683,7 @@ export function SellerHubView({
                                 ),
                               }))
                             }
-                            placeholder="Max (or empty)"
+                            placeholder={isAm ? 'ከፍተኛ (ወይም ክፍት)' : 'Max (or empty)'}
                             className="w-28 px-2.5 py-1.5 font-mono rounded-lg border border-neutral-200"
                           />
                           <input
@@ -2471,13 +2699,13 @@ export function SellerHubView({
                                 ),
                               }))
                             }
-                            placeholder="% off"
+                            placeholder={isAm ? '% ቅናሽ' : '% off'}
                             className="w-20 px-2.5 py-1.5 font-mono rounded-lg border border-neutral-200"
                           />
-                          <span className="text-neutral-500">% off</span>
+                          <span className="text-neutral-500">{isAm ? '% ቅናሽ' : '% off'}</span>
                           {previewUnit > 0 && (
                             <span className="font-mono text-[#C2410C] font-semibold">
-                              ({formatETB(previewUnit)}/ea)
+                              ({formatETB(previewUnit, lang)}/{isAm ? 'ፍሬ' : 'ea'})
                             </span>
                           )}
                           <button
@@ -2489,7 +2717,7 @@ export function SellerHubView({
                               }))
                             }
                             className="p-1 text-neutral-400 hover:text-red-600 cursor-pointer ml-auto"
-                            aria-label="Remove tier"
+                            aria-label={extra.cartDest.removeBtn}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2533,11 +2761,11 @@ export function SellerHubView({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-display text-lg font-bold text-neutral-900">
-                  Quote RFQ #{quoteTargetRfq.id}
+                  {isAm ? `ለግዢ ጥያቄ #${quoteTargetRfq.id} ዋጋ ስጥ` : `Quote RFQ #${quoteTargetRfq.id}`}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
-                  {quoteTargetRfq.title} · Buyer wants {quoteTargetRfq.quantity}{' '}
-                  {quoteTargetRfq.unit_label}
+                  {quoteTargetRfq.title} · {isAm ? 'ገዢው የሚፈልገው' : 'Buyer wants'}{' '}
+                  {quoteTargetRfq.quantity} {tUnit(quoteTargetRfq.unit_label, lang)}
                 </p>
               </div>
               <button
@@ -2607,7 +2835,7 @@ export function SellerHubView({
                   <option value="">--</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name_en} ({formatETB(p.base_price)})
+                      {(isAm && p.name_am ? p.name_am : p.name_en)} ({formatETB(p.base_price, lang)})
                     </option>
                   ))}
                 </select>
@@ -2629,7 +2857,9 @@ export function SellerHubView({
               <div className="p-2.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Keep payouts protected in iSaw market Escrow — quotes containing phone numbers, bank accounts, or Telegram handles are automatically blocked.
+                  {isAm
+                    ? 'ክፍያዎ በአይሶው ገበያ የአደራ ክፍያ እንዲጠበቅ ስልክ ቁጥር፣ የባንክ አካውንት ወይም የቴሌግራም መለያ ያላቸው የዋጋ ግምቶች በራስ ሰር ይታገዳሉ።'
+                    : 'Keep payouts protected in iSaw market Escrow — quotes containing phone numbers, bank accounts, or Telegram handles are automatically blocked.'}
                 </span>
               </div>
             </div>
@@ -2679,7 +2909,7 @@ export function SellerHubView({
             </div>
 
             <p className="text-xs text-neutral-600">
-              All wholesale settlements and 6-character fleet handoffs must run through iSaw market Escrow. Flag buyers or accounts requesting off-platform deals.
+              {extra.storefront.reportOffPlatformWarning}
             </p>
 
             <div>
@@ -2692,13 +2922,19 @@ export function SellerHubView({
                 className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-200 bg-white"
               >
                 <option value="Buyer asked to finish payment outside iSaw market Escrow">
-                  Buyer asked to finish payment outside iSaw market Escrow
+                  {isAm
+                    ? 'ገዢው ከአይሶው ገበያ የአደራ ክፍያ ውጪ እንድከፍል ጠይቋል'
+                    : 'Buyer asked to finish payment outside iSaw market Escrow'}
                 </option>
                 <option value="Shared phone number or Telegram/WhatsApp to bypass platform">
-                  Shared phone number or Telegram/WhatsApp to bypass platform
+                  {isAm
+                    ? 'መድረኩን ለማለፍ ስልክ ቁጥር ወይም ቴሌግራም/ዋትስአፕ አጋርቷል'
+                    : 'Shared phone number or Telegram/WhatsApp to bypass platform'}
                 </option>
                 <option value="Asked to skip 6-character fleet handoff code">
-                  Asked to skip 6-character fleet handoff code
+                  {isAm
+                    ? 'ባለ 6-ፊደል የመላኪያ ማረጋገጫ ኮድን ለማለፍ ጠይቋል'
+                    : 'Asked to skip 6-character fleet handoff code'}
                 </option>
               </select>
             </div>
@@ -2738,4 +2974,8 @@ export function SellerHubView({
       )}
     </div>
   );
+}
+
+function displayLogoAlt(isAm: boolean) {
+  return isAm ? 'የሱቅ ሎጎ' : 'Shop logo preview';
 }

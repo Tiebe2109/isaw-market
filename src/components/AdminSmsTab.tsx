@@ -24,6 +24,8 @@ import type {
   TelegramLinkTokenResponse,
 } from '../types';
 import { apiFetch, formatDateTime, formatETB } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { getExtraTranslations, useExtraTranslations } from '../lib/amharicHelpers';
 
 interface AdminSmsTabProps {
   data: AdminSmsResponse | null;
@@ -33,19 +35,11 @@ interface AdminSmsTabProps {
   onToast: (msg: string, type?: 'ok' | 'err') => void;
 }
 
-const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
-  sent: { label: 'Sent to Handset', cls: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]' },
-  logged_only: { label: 'Outbox Logged', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  queued: { label: 'Queued', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
-  failed: { label: 'Failed', cls: 'bg-red-50 text-red-700 border-red-200' },
-};
-
-const ROLE_LABEL: Record<string, string> = {
-  customer: 'Buyer',
-  admin: 'Admin',
-  seller: 'Seller',
-  agent: 'Agent',
-  test: 'Test',
+const STATUS_CLS: Record<string, string> = {
+  sent: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
+  logged_only: 'bg-amber-50 text-amber-800 border-amber-200',
+  queued: 'bg-blue-50 text-blue-800 border-blue-200',
+  failed: 'bg-red-50 text-red-700 border-red-200',
 };
 
 function parseRecipientList(raw: string): { valid: string[]; invalid: string[] } {
@@ -82,6 +76,10 @@ export function AdminSmsTab({
   onRefresh,
   onToast,
 }: AdminSmsTabProps) {
+  const { lang, getProductName } = useI18n();
+  const ex = useExtraTranslations();
+  const sx = ex.admin.sms;
+  const cm = ex.admin.common;
   const [smsEnabled, setSmsEnabled] = useState(true);
   const [adminPhones, setAdminPhones] = useState('');
   const [notifyAdminOrder, setNotifyAdminOrder] = useState(true);
@@ -114,12 +112,20 @@ export function AdminSmsTab({
 
   // Bulk Broadcast Composer State
   const storeUrl = typeof window !== 'undefined' ? window.location.origin : '';
-  const defaultInviteMessage = `Hello! Shop wholesale or retail directly on iSaw market with fast Addis Ababa & regional delivery: ${storeUrl}`;
+  const defaultInviteMessage = sx.defaultInvite.replace('{url}', storeUrl);
   const [broadcastPhonesRaw, setBroadcastPhonesRaw] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState(defaultInviteMessage);
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
   const [broadcastOutcome, setBroadcastOutcome] = useState<AdminSmsBroadcastResponse | null>(null);
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    const enDefault = getExtraTranslations('en').admin.sms.defaultInvite.replace('{url}', storeUrl);
+    const amDefault = getExtraTranslations('am').admin.sms.defaultInvite.replace('{url}', storeUrl);
+    setBroadcastMessage((prev) =>
+      prev === enDefault || prev === amDefault ? sx.defaultInvite.replace('{url}', storeUrl) : prev
+    );
+  }, [lang, storeUrl, sx.defaultInvite]);
 
   useEffect(() => {
     apiFetch<Product[]>('/api/products')
@@ -172,7 +178,7 @@ export function AdminSmsTab({
           sms_notify_seller_on_order: notifySellerOrder,
         }),
       });
-      onToast('SMS notification rules saved');
+      onToast(sx.toasts.smsSaved);
       await onRefresh();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -199,7 +205,7 @@ export function AdminSmsTab({
       setNotifyBuyerOrder(false);
       setNotifyBuyerStatus(false);
       setNotifySellerOrder(false);
-      onToast('SMS switched to Bulk Broadcasts Only — repetitive alerts routed to Telegram Bot');
+      onToast(sx.toasts.bulkPresetApplied);
       await onRefresh();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -221,7 +227,7 @@ export function AdminSmsTab({
           telegram_notify_seller_updates: tgNotifySeller,
         }),
       });
-      onToast('Telegram Bot automation rules saved');
+      onToast(sx.toasts.tgSaved);
       await onRefresh();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -237,7 +243,7 @@ export function AdminSmsTab({
         method: 'POST',
       });
       setTgLinkInfo(res);
-      onToast('Telegram link token generated (valid 30 mins)');
+      onToast(sx.toasts.tgTokenGenerated);
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -258,11 +264,11 @@ export function AdminSmsTab({
         }),
       });
       if (res.log.status === 'sent') {
-        onToast(`Test Telegram alert pushed to chat ${res.log.chat_id}`);
+        onToast(sx.toasts.tgTestSent.replace('{chatId}', res.log.chat_id));
       } else if (res.log.status === 'logged_only') {
-        onToast(`Telegram test logged for chat ${res.log.chat_id} (add TELEGRAM_BOT_TOKEN in Secrets)`);
+        onToast(sx.toasts.tgTestLogged.replace('{chatId}', res.log.chat_id));
       } else {
-        onToast(res.log.error_message || 'Telegram test failed', 'err');
+        onToast(res.log.error_message || sx.toasts.tgTestFailed, 'err');
       }
       await onRefresh();
     } catch (err) {
@@ -280,11 +286,11 @@ export function AdminSmsTab({
         body: JSON.stringify({ phone: testPhone.trim() || undefined }),
       });
       if (res.log.status === 'sent') {
-        onToast(`Test SMS sent to ${res.log.recipient_phone}`);
+        onToast(sx.toasts.smsTestSent.replace('{phone}', res.log.recipient_phone));
       } else if (res.log.status === 'logged_only') {
-        onToast(`Test SMS logged in Outbox for ${res.log.recipient_phone}`);
+        onToast(sx.toasts.smsTestLogged.replace('{phone}', res.log.recipient_phone));
       } else {
-        onToast(res.log.error_message || 'Test SMS failed', 'err');
+        onToast(res.log.error_message || sx.toasts.smsTestFailed, 'err');
       }
       await onRefresh();
     } catch (err) {
@@ -302,11 +308,15 @@ export function AdminSmsTab({
         { method: 'POST' }
       );
       if (res.log.status === 'sent') {
-        onToast(`SMS #${logId} delivered to ${res.log.recipient_phone}`);
+        onToast(
+          sx.toasts.smsDelivered
+            .replace('{id}', String(logId))
+            .replace('{phone}', res.log.recipient_phone)
+        );
       } else if (res.log.status === 'logged_only') {
-        onToast('No live SMS gateway configured yet — kept in Outbox', 'err');
+        onToast(sx.toasts.noLiveGateway, 'err');
       } else {
-        onToast(res.log.error_message || 'Retry failed', 'err');
+        onToast(res.log.error_message || sx.toasts.retryFailed, 'err');
       }
       await onRefresh();
     } catch (err) {
@@ -318,15 +328,15 @@ export function AdminSmsTab({
 
   const handleSendBroadcast = async () => {
     if (parsedRecipients.valid.length === 0) {
-      onToast('Paste at least one valid Ethiopian phone number (09... or 07...)', 'err');
+      onToast(sx.toasts.pasteValidPhone, 'err');
       return;
     }
     if (parsedRecipients.valid.length > 200) {
-      onToast('Limit bulk SMS broadcasts to 200 recipients at a time', 'err');
+      onToast(sx.toasts.limit200, 'err');
       return;
     }
     if (broadcastMessage.trim().length < 5) {
-      onToast('Enter a broadcast message of at least 5 characters', 'err');
+      onToast(sx.toasts.minMsg5, 'err');
       return;
     }
 
@@ -342,11 +352,15 @@ export function AdminSmsTab({
       });
       setBroadcastOutcome(res);
       if (res.sent > 0) {
-        onToast(`Bulk SMS sent to ${res.sent} of ${res.total_valid} recipients`);
+        onToast(
+          sx.toasts.bulkSent
+            .replace('{sent}', String(res.sent))
+            .replace('{total}', String(res.total_valid))
+        );
       } else if (res.logged_only > 0) {
-        onToast(`Logged ${res.logged_only} invite SMS in Outbox (connect SMS gateway to send live)`);
+        onToast(sx.toasts.bulkLogged.replace('{count}', String(res.logged_only)));
       } else {
-        onToast('Bulk SMS finished with delivery errors — check Outbox', 'err');
+        onToast(sx.toasts.bulkErrors, 'err');
       }
       await onRefresh();
     } catch (err) {
@@ -360,7 +374,10 @@ export function AdminSmsTab({
     const pid = Number(productIdStr);
     const prod = catalogProducts.find((p) => p.id === pid);
     if (!prod) return;
-    const promo = `Hello! Check out ${prod.name_en} (${formatETB(prod.base_price)}) now available on iSaw market. Order online: ${storeUrl}`;
+    const promo = sx.productPromo
+      .replace('{name}', getProductName(prod))
+      .replace('{price}', formatETB(prod.base_price, lang))
+      .replace('{url}', storeUrl);
     setBroadcastMessage(promo.slice(0, 480));
   };
 
@@ -406,18 +423,16 @@ export function AdminSmsTab({
         <div className="space-y-1 max-w-2xl">
           <div className="flex items-center gap-2 text-sm font-bold text-neutral-900">
             <SlidersHorizontal className="w-4 h-4 text-[#C2410C]" />
-            Channel Routing: Bulk SMS vs. Telegram Bot Automation
+            {sx.routingTitle}
           </div>
-          <p className="text-xs text-neutral-600 leading-relaxed">
-            Keep paid SMS strictly for one-off bulk announcements and store invites, while routing repetitive order alerts, payment proof approvals, 6-character handoff codes, and seller pack alerts through your free Telegram Bot.
-          </p>
+          <p className="text-xs text-neutral-600 leading-relaxed">{sx.routingDesc}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isBulkSmsOnly ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C]">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Bulk SMS Only Active
+              {sx.bulkOnlyActive}
             </span>
           ) : (
             <button
@@ -427,7 +442,7 @@ export function AdminSmsTab({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              {applyingBulkPreset ? 'Applying...' : 'Set SMS to Bulk Broadcasts Only'}
+              {applyingBulkPreset ? sx.applyingBtn : sx.switchBulkOnlyBtn}
             </button>
           )}
         </div>
@@ -436,36 +451,40 @@ export function AdminSmsTab({
       {/* 4 KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">SMS Broadcasts &amp; Logs</div>
+          <div className="text-xs font-medium text-neutral-500">{sx.kpiSms}</div>
           <div className="font-mono text-2xl font-bold text-neutral-900 tabular-nums mt-1">
             {summary.total}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
-            {summary.sent} sent · {summary.logged_only} outbox
+            {sx.kpiSmsSub
+              .replace('{sent}', String(summary.sent))
+              .replace('{outbox}', String(summary.logged_only))}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Telegram Bot Pushes</div>
+          <div className="text-xs font-medium text-neutral-500">{sx.kpiTg}</div>
           <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {tgSummary.total}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
-            {tgSummary.sent} pushed · {tgSummary.logged_only} logged
+            {sx.kpiTgSub
+              .replace('{sent}', String(tgSummary.sent))
+              .replace('{logged}', String(tgSummary.logged_only))}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Linked Telegram Users</div>
+          <div className="text-xs font-medium text-neutral-500">{sx.kpiLinkedUsers}</div>
           <div className="font-mono text-2xl font-bold text-neutral-900 tabular-nums mt-1">
             {telegramData?.linked_users_count ?? 0}
           </div>
-          <div className="text-xs text-neutral-400 mt-0.5">buyers, sellers &amp; admins</div>
+          <div className="text-xs text-neutral-400 mt-0.5">{sx.kpiLinkedSub}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-neutral-500">Failed Dispatches</div>
+          <div className="text-xs font-medium text-neutral-500">{sx.kpiFailed}</div>
           <div className="font-mono text-2xl font-bold text-red-600 tabular-nums mt-1">
             {summary.failed + tgSummary.failed}
           </div>
-          <div className="text-xs text-neutral-400 mt-0.5">SMS + Telegram errors</div>
+          <div className="text-xs text-neutral-400 mt-0.5">{sx.kpiFailedSub}</div>
         </div>
       </div>
 
@@ -475,17 +494,15 @@ export function AdminSmsTab({
           <div>
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
               <Users className="w-4 h-4 text-[#C2410C]" />
-              Bulk Share &amp; SMS Broadcast
+              {sx.bulkShareTitle}
             </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Share your store link or featured products with friends, family, and customers in a single bulk SMS dispatch.
-            </p>
+            <p className="text-xs text-neutral-500 mt-0.5">{sx.bulkShareSub}</p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono text-neutral-600">
             <span className="tabular-nums font-semibold text-[#C2410C]">
               {parsedRecipients.valid.length}
             </span>
-            <span>valid recipient{parsedRecipients.valid.length === 1 ? '' : 's'}</span>
+            <span>{sx.validRecipientsSuffix}</span>
           </div>
         </div>
 
@@ -493,7 +510,7 @@ export function AdminSmsTab({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-semibold text-neutral-700">
-                Recipient Mobile Numbers (comma, semicolon, or new line)
+                {sx.recipientPhonesLabel}
               </label>
               {broadcastPhonesRaw.trim() && (
                 <button
@@ -504,7 +521,7 @@ export function AdminSmsTab({
                   }}
                   className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 cursor-pointer"
                 >
-                  Clear
+                  {sx.clearBtn}
                 </button>
               )}
             </div>
@@ -516,15 +533,12 @@ export function AdminSmsTab({
               className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-neutral-200 focus:outline-none focus:border-[#EA580C] resize-y"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="text-neutral-500">
-                Accepts <span className="font-mono">09...</span>, <span className="font-mono">07...</span>, or{' '}
-                <span className="font-mono">+251...</span> · Duplicates removed automatically (max 200)
-              </span>
+              <span className="text-neutral-500">{sx.acceptsHint}</span>
               {parsedRecipients.invalid.length > 0 && (
                 <span className="text-red-600 font-medium">
-                  Unrecognized: {parsedRecipients.invalid.slice(0, 3).join(', ')}
+                  {sx.unrecognizedPrefix} {parsedRecipients.invalid.slice(0, 3).join(', ')}
                   {parsedRecipients.invalid.length > 3
-                    ? ` (+${parsedRecipients.invalid.length - 3} more)`
+                    ? ` (+${parsedRecipients.invalid.length - 3} ${sx.moreSuffix})`
                     : ''}
                 </span>
               )}
@@ -534,7 +548,7 @@ export function AdminSmsTab({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-neutral-700">
-                Invite Message &amp; Store Link
+                {sx.inviteMsgLabel}
               </label>
               <div className="flex items-center gap-2">
                 {catalogProducts.length > 0 && (
@@ -548,10 +562,10 @@ export function AdminSmsTab({
                     }}
                     className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-neutral-200 bg-white text-neutral-700 focus:outline-none focus:border-[#EA580C]"
                   >
-                    <option value="">Insert product highlight...</option>
+                    <option value="">{sx.insertProductOpt}</option>
                     {catalogProducts.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name_en} ({formatETB(p.base_price)})
+                        {getProductName(p)} ({formatETB(p.base_price, lang)})
                       </option>
                     ))}
                   </select>
@@ -561,7 +575,7 @@ export function AdminSmsTab({
                   onClick={() => setBroadcastMessage(defaultInviteMessage)}
                   className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  Reset link
+                  {sx.resetLinkBtn}
                 </button>
               </div>
             </div>
@@ -576,20 +590,21 @@ export function AdminSmsTab({
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
               <span className="font-mono tabular-nums">
-                {broadcastMessage.length} / 480 chars · {segmentCount} SMS segment
-                {segmentCount === 1 ? '' : 's'}
+                {sx.charsAndSegments
+                  .replace('{chars}', String(broadcastMessage.length))
+                  .replace('{segments}', String(segmentCount))}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     navigator.clipboard?.writeText(broadcastMessage);
-                    onToast('Invite message copied for WhatsApp / Telegram');
+                    onToast(sx.toasts.copiedInvite);
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-neutral-400 cursor-pointer whitespace-nowrap"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  Copy Text
+                  {sx.copyTextBtn}
                 </button>
                 <button
                   type="button"
@@ -599,8 +614,8 @@ export function AdminSmsTab({
                 >
                   <Send className="w-3.5 h-3.5" />
                   {sendingBroadcast
-                    ? 'Sending...'
-                    : `Send Bulk SMS (${parsedRecipients.valid.length})`}
+                    ? cm.sending
+                    : sx.sendBulkBtn.replace('{count}', String(parsedRecipients.valid.length))}
                 </button>
               </div>
             </div>
@@ -610,17 +625,17 @@ export function AdminSmsTab({
         {broadcastOutcome && (
           <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="font-semibold text-neutral-900">
-              Broadcast Complete ({broadcastOutcome.total_valid} valid recipients)
+              {sx.broadcastComplete.replace('{count}', String(broadcastOutcome.total_valid))}
             </div>
             <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
               <span className="text-[#C2410C] font-semibold">
-                Sent: {broadcastOutcome.sent}
+                {sx.sentCount} {broadcastOutcome.sent}
               </span>
               <span className="text-amber-700 font-semibold">
-                Outbox Logged: {broadcastOutcome.logged_only}
+                {sx.outboxCount} {broadcastOutcome.logged_only}
               </span>
               <span className="text-red-600 font-semibold">
-                Failed: {broadcastOutcome.failed}
+                {sx.failedCount} {broadcastOutcome.failed}
               </span>
             </div>
           </div>
@@ -633,11 +648,9 @@ export function AdminSmsTab({
           <div>
             <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
               <Bot className="w-4 h-4 text-[#C2410C]" />
-              Telegram Bot Automation (Repetitive Operational Tasks)
+              {sx.tgAutomationTitle}
             </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Handles order verification alerts, buyer 6-character handoff codes, seller packing alerts, and interactive bot commands at zero per-message cost.
-            </p>
+            <p className="text-xs text-neutral-500 mt-0.5">{sx.tgAutomationSub}</p>
           </div>
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
@@ -653,9 +666,9 @@ export function AdminSmsTab({
             )}
             {tgConfig?.bot_configured
               ? tgConfig.bot_username
-                ? `Bot Active (@${tgConfig.bot_username})`
-                : 'Bot Token Active'
-              : 'Add TELEGRAM_BOT_TOKEN in Secrets'}
+                ? sx.botActive.replace('{username}', tgConfig.bot_username)
+                : sx.botTokenActive
+              : sx.addBotToken}
           </span>
         </div>
 
@@ -663,13 +676,9 @@ export function AdminSmsTab({
           <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
             <div className="font-semibold flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-              Connect Your Telegram Bot Token
+              {sx.connectBotTitle}
             </div>
-            <p className="text-amber-800 leading-relaxed">
-              Create a bot with <span className="font-mono font-semibold">@BotFather</span> on Telegram, copy the token, and add{' '}
-              <span className="font-mono font-semibold">TELEGRAM_BOT_TOKEN</span> (and optional{' '}
-              <span className="font-mono font-semibold">TELEGRAM_BOT_USERNAME</span>) in your environment Secrets. Polling starts automatically.
-            </p>
+            <p className="text-amber-800 leading-relaxed">{sx.connectBotDesc}</p>
           </div>
         )}
 
@@ -677,17 +686,15 @@ export function AdminSmsTab({
           <div className="lg:col-span-2 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                Admin Telegram Chat ID(s) (optional extra IDs, comma-separated)
+                {sx.tgAdminChatIdsLabel}
               </label>
               <input
                 value={tgAdminChatIds}
                 onChange={(e) => setTgAdminChatIds(e.target.value)}
-                placeholder="e.g. 123456789, -1001234567890 (group or personal chat ID)"
+                placeholder={sx.tgAdminChatIdsPlaceholder}
                 className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
-              <p className="text-[11px] text-neutral-500 mt-1">
-                Any Admin who links their account in Profile (or below) automatically receives Admin bot alerts and can run <span className="font-mono">/pending</span> and <span className="font-mono">/verify</span>.
-              </p>
+              <p className="text-[11px] text-neutral-500 mt-1">{sx.tgAdminChatIdsHint}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -699,8 +706,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Enable Telegram Bot Alerts</div>
-                  <div className="text-neutral-500">Push automated workflow updates via Telegram</div>
+                  <div className="font-semibold text-neutral-900">{sx.enableTgTitle}</div>
+                  <div className="text-neutral-500">{sx.enableTgDesc}</div>
                 </div>
               </label>
 
@@ -712,8 +719,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Admin Order, RFQ &amp; Bypass Alerts</div>
-                  <div className="text-neutral-500">Alert Admin on new orders, payment proofs &amp; bypass flags</div>
+                  <div className="font-semibold text-neutral-900">{sx.tgAdminAlertsTitle}</div>
+                  <div className="text-neutral-500">{sx.tgAdminAlertsDesc}</div>
                 </div>
               </label>
 
@@ -725,8 +732,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Buyer Updates &amp; 6-Char Codes</div>
-                  <div className="text-neutral-500">Send order milestones and handoff codes to linked buyers</div>
+                  <div className="font-semibold text-neutral-900">{sx.tgBuyerUpdatesTitle}</div>
+                  <div className="text-neutral-500">{sx.tgBuyerUpdatesDesc}</div>
                 </div>
               </label>
 
@@ -738,16 +745,14 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Seller Pack, Inquiry &amp; Payout Alerts</div>
-                  <div className="text-neutral-500">Notify linked sellers on Escrow funding, inquiries &amp; payouts</div>
+                  <div className="font-semibold text-neutral-900">{sx.tgSellerUpdatesTitle}</div>
+                  <div className="text-neutral-500">{sx.tgSellerUpdatesDesc}</div>
                 </div>
               </label>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="text-[11px] text-neutral-500 font-mono">
-                Bot commands: /pending · /verify &lt;orderId&gt; · /myorders · /track &lt;orderId&gt; · /sellerorders
-              </div>
+              <div className="text-[11px] text-neutral-500 font-mono">{sx.botCommandsLabel}</div>
               <button
                 type="button"
                 disabled={savingTg}
@@ -755,7 +760,7 @@ export function AdminSmsTab({
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
-                {savingTg ? 'Saving...' : 'Save Telegram Rules'}
+                {savingTg ? cm.saving : sx.saveTgRulesBtn}
               </button>
             </div>
           </div>
@@ -763,10 +768,8 @@ export function AdminSmsTab({
           {/* Link Admin Telegram & Send Test */}
           <div className="border border-neutral-200 rounded-xl p-4 bg-neutral-50/70 space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
-              <div className="text-xs font-bold text-neutral-900">Link Admin Telegram &amp; Test</div>
-              <p className="text-[11px] text-neutral-600 leading-relaxed">
-                Generate a 30-minute link token to connect your Telegram chat with Admin commands, or test delivery to a chat ID.
-              </p>
+              <div className="text-xs font-bold text-neutral-900">{sx.linkAdminTgTitle}</div>
+              <p className="text-[11px] text-neutral-600 leading-relaxed">{sx.linkAdminTgDesc}</p>
 
               <button
                 type="button"
@@ -775,7 +778,7 @@ export function AdminSmsTab({
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-neutral-200 text-xs font-semibold text-neutral-800 hover:border-[#EA580C] hover:text-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Bot className="w-3.5 h-3.5" />
-                {generatingTgLink ? 'Generating...' : 'Generate Admin Link Token'}
+                {generatingTgLink ? sx.generatingBtn : sx.generateAdminTokenBtn}
               </button>
 
               {tgLinkInfo && (
@@ -787,7 +790,7 @@ export function AdminSmsTab({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:underline"
                     >
-                      Open in Telegram <ExternalLink className="w-3 h-3" />
+                      {sx.openInTelegram} <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                   <div className="flex items-center justify-between gap-2 bg-neutral-50 px-2 py-1 rounded border border-neutral-200">
@@ -796,7 +799,7 @@ export function AdminSmsTab({
                       type="button"
                       onClick={() => {
                         navigator.clipboard?.writeText(`/start ${tgLinkInfo.token}`);
-                        onToast('Copied /start command');
+                        onToast(sx.toasts.copiedStart);
                       }}
                       className="text-neutral-500 hover:text-neutral-900 cursor-pointer shrink-0"
                     >
@@ -808,12 +811,12 @@ export function AdminSmsTab({
 
               <div>
                 <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                  Test Chat ID (optional if linked)
+                  {sx.testChatIdLabel}
                 </label>
                 <input
                   value={tgTestChatId}
                   onChange={(e) => setTgTestChatId(e.target.value)}
-                  placeholder="Uses your linked chat if blank"
+                  placeholder={sx.testChatIdPlaceholder}
                   className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-neutral-200 bg-white focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -826,7 +829,7 @@ export function AdminSmsTab({
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] text-xs font-semibold hover:bg-[#FFF7ED] cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
-              {sendingTgTest ? 'Sending...' : 'Send Test Telegram'}
+              {sendingTgTest ? cm.sending : sx.sendTestTgBtn}
             </button>
           </div>
         </div>
@@ -835,28 +838,30 @@ export function AdminSmsTab({
         <div className="border-t border-neutral-100 pt-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold text-neutral-800">
-              Recent Telegram Bot Activity ({tgLogs.length})
+              {sx.recentTgActivity.replace('{count}', String(tgLogs.length))}
             </h3>
           </div>
           {tgLogs.length === 0 ? (
             <div className="py-6 text-center text-xs text-neutral-500 border border-dashed border-neutral-200 rounded-xl">
-              No Telegram bot events recorded yet. Link your Telegram or place an order to see automated pushes.
+              {sx.noTgEvents}
             </div>
           ) : (
             <div className="overflow-x-auto border border-neutral-200 rounded-xl max-h-64 overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-neutral-50 border-b border-neutral-200 text-neutral-500 font-semibold sticky top-0">
-                    <th className="py-2 px-3">Time</th>
-                    <th className="py-2 px-3">Chat ID / Role</th>
-                    <th className="py-2 px-3">Event</th>
-                    <th className="py-2 px-3">Message</th>
-                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">{sx.colTime}</th>
+                    <th className="py-2 px-3">{sx.colChatRole}</th>
+                    <th className="py-2 px-3">{sx.colEvent}</th>
+                    <th className="py-2 px-3">{sx.colMessage}</th>
+                    <th className="py-2 px-3">{sx.colStatus}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {tgLogs.slice(0, 25).map((tl) => {
-                    const st = STATUS_STYLE[tl.status] || STATUS_STYLE.logged_only;
+                    const cls = STATUS_CLS[tl.status] || STATUS_CLS.logged_only;
+                    const stLabel =
+                      sx.statusLabels[tl.status as keyof typeof sx.statusLabels] || tl.status;
                     return (
                       <tr key={tl.id} className="hover:bg-neutral-50/70">
                         <td className="py-2.5 px-3 font-mono text-neutral-500 whitespace-nowrap">
@@ -865,11 +870,12 @@ export function AdminSmsTab({
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <div className="font-mono font-semibold text-neutral-900">{tl.chat_id}</div>
                           <div className="text-[11px] text-neutral-500">
-                            {ROLE_LABEL[tl.recipient_role] || tl.recipient_role}
+                            {sx.roles[tl.recipient_role as keyof typeof sx.roles] ||
+                              tl.recipient_role}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-neutral-700 whitespace-nowrap">
-                          {tl.order_id ? `Order #${tl.order_id} · ` : ''}
+                          {tl.order_id ? `${cm.orderPrefix}${tl.order_id} · ` : ''}
                           {tl.event_type}
                         </td>
                         <td className="py-2.5 px-3 max-w-md">
@@ -882,9 +888,9 @@ export function AdminSmsTab({
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold ${st.cls}`}
+                            className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold ${cls}`}
                           >
-                            {tl.status === 'sent' ? 'Pushed' : st.label}
+                            {tl.status === 'sent' ? sx.pushedLabel : stLabel}
                           </span>
                         </td>
                       </tr>
@@ -904,11 +910,9 @@ export function AdminSmsTab({
             <div>
               <h2 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-[#C2410C]" />
-                Order SMS Alert Rules
+                {sx.orderSmsRulesTitle}
               </h2>
-              <p className="text-xs text-neutral-500 mt-0.5">
-                Automatically notify Admin when orders arrive and confirm order updates to Buyers.
-              </p>
+              <p className="text-xs text-neutral-500 mt-0.5">{sx.orderSmsRulesSub}</p>
             </div>
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
@@ -922,7 +926,11 @@ export function AdminSmsTab({
               ) : (
                 <Clock className="w-3.5 h-3.5" />
               )}
-              {config?.gateway_label || 'Checking Gateway...'}
+              {config?.gateway_configured
+                ? config.gateway_label || sx.botTokenActive
+                : config?.gateway_label && lang !== 'am'
+                  ? config.gateway_label
+                  : sx.liveCarrierTitle}
             </span>
           </div>
 
@@ -930,38 +938,31 @@ export function AdminSmsTab({
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
               <div className="font-semibold flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-                Live Mobile Carrier Delivery Setup
+                {sx.liveCarrierTitle}
               </div>
-              <p className="text-amber-800 leading-relaxed">
-                Every order SMS is recorded in the Outbox below. To deliver live SMS messages to Ethiopian phones, add server secrets for{' '}
-                <span className="font-mono font-semibold">AFROMESSAGE_API_KEY</span> (or{' '}
-                <span className="font-mono font-semibold">GEEZSMS_TOKEN</span> /{' '}
-                <span className="font-mono font-semibold">TWILIO_ACCOUNT_SID</span> +{' '}
-                <span className="font-mono font-semibold">TWILIO_AUTH_TOKEN</span> +{' '}
-                <span className="font-mono font-semibold">TWILIO_FROM_NUMBER</span>) in your environment Secrets.
-              </p>
+              <p className="text-amber-800 leading-relaxed">{sx.liveCarrierDesc}</p>
             </div>
           )}
 
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                Admin Alert Phone Number(s)
+                {sx.adminAlertPhonesLabel}
               </label>
               <input
                 value={adminPhones}
                 onChange={(e) => setAdminPhones(e.target.value)}
                 placeholder={
                   config?.fallback_admin_phones.length
-                    ? `Default: ${config.fallback_admin_phones.join(', ')} (or enter 0949497301)`
-                    : 'e.g. 0949497301, 0911000001'
+                    ? `${config.fallback_admin_phones.join(', ')} (0949497301)`
+                    : '0949497301, 0911000001'
                 }
                 className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
               <p className="text-[11px] text-neutral-500 mt-1">
-                Leave blank to alert active Operations Admin phone(s):{' '}
+                {sx.adminAlertPhonesBlankHint}{' '}
                 <span className="font-mono text-neutral-700">
-                  {config?.fallback_admin_phones.join(', ') || 'None configured'}
+                  {config?.fallback_admin_phones.join(', ') || sx.noneConfigured}
                 </span>
               </p>
             </div>
@@ -975,8 +976,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Master SMS Switch</div>
-                  <div className="text-neutral-500">Enable automated SMS alerts across the platform</div>
+                  <div className="font-semibold text-neutral-900">{sx.masterSmsTitle}</div>
+                  <div className="text-neutral-500">{sx.masterSmsDesc}</div>
                 </div>
               </label>
 
@@ -988,8 +989,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Admin SMS on New Order</div>
-                  <div className="text-neutral-500">Alert Admin immediately when a customer orders</div>
+                  <div className="font-semibold text-neutral-900">{sx.adminNewOrderTitle}</div>
+                  <div className="text-neutral-500">{sx.adminNewOrderDesc}</div>
                 </div>
               </label>
 
@@ -1001,8 +1002,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Buyer Order Confirmation</div>
-                  <div className="text-neutral-500">Send order summary SMS to buyer on checkout</div>
+                  <div className="font-semibold text-neutral-900">{sx.buyerConfirmTitle}</div>
+                  <div className="text-neutral-500">{sx.buyerConfirmDesc}</div>
                 </div>
               </label>
 
@@ -1014,8 +1015,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Buyer Delivery Milestones</div>
-                  <div className="text-neutral-500">SMS when payment verifies, courier leaves, or delivers</div>
+                  <div className="font-semibold text-neutral-900">{sx.buyerMilestonesTitle}</div>
+                  <div className="text-neutral-500">{sx.buyerMilestonesDesc}</div>
                 </div>
               </label>
 
@@ -1027,8 +1028,8 @@ export function AdminSmsTab({
                   className="mt-0.5 accent-[#EA580C]"
                 />
                 <div>
-                  <div className="font-semibold text-neutral-900">Merchant SMS on Verified Orders</div>
-                  <div className="text-neutral-500">Alert shop owners to pack items and request Fleet Pickup once payment clears</div>
+                  <div className="font-semibold text-neutral-900">{sx.sellerAlertsTitle}</div>
+                  <div className="text-neutral-500">{sx.sellerAlertsDesc}</div>
                 </div>
               </label>
             </div>
@@ -1041,7 +1042,7 @@ export function AdminSmsTab({
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
-                {savingSettings ? 'Saving...' : 'Save SMS Settings'}
+                {savingSettings ? cm.saving : sx.saveSmsSettingsBtn}
               </button>
             </div>
           </div>
@@ -1052,19 +1053,17 @@ export function AdminSmsTab({
           <div className="space-y-3">
             <h3 className="font-display text-base font-bold text-neutral-900 flex items-center gap-2">
               <Phone className="w-4 h-4 text-[#C2410C]" />
-              Send Test SMS
+              {sx.sendTestSmsTitle}
             </h3>
-            <p className="text-xs text-neutral-500">
-              Verify Ethiopian phone formatting (+251) and test your active SMS provider or Outbox logging.
-            </p>
+            <p className="text-xs text-neutral-500">{sx.sendTestSmsDesc}</p>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                Recipient Phone
+                {sx.recipientPhoneLabel}
               </label>
               <input
                 value={testPhone}
                 onChange={(e) => setTestPhone(e.target.value)}
-                placeholder="0949497301 or +2519..."
+                placeholder="0949497301 / +2519..."
                 className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -1077,7 +1076,7 @@ export function AdminSmsTab({
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] text-xs font-semibold hover:bg-[#FFF7ED] cursor-pointer disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
-            {sendingTest ? 'Dispatching...' : 'Send Test SMS'}
+            {sendingTest ? sx.dispatchingBtn : sx.sendTestSmsTitle}
           </button>
         </div>
       </div>
@@ -1088,15 +1087,18 @@ export function AdminSmsTab({
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { id: 'all', label: `All (${logs.length})` },
+                { id: 'all', label: sx.filterAll.replace('{count}', String(logs.length)) },
                 {
                   id: 'broadcast',
-                  label: `Broadcasts (${logs.filter((l) => l.event_type === 'admin_broadcast').length})`,
+                  label: sx.filterBroadcasts.replace(
+                    '{count}',
+                    String(logs.filter((l) => l.event_type === 'admin_broadcast').length)
+                  ),
                 },
-                { id: 'admin', label: 'Admin Alerts' },
-                { id: 'customer', label: 'Buyer Confirmations' },
-                { id: 'seller', label: 'Seller Alerts' },
-                { id: 'failed', label: `Failed (${summary.failed})` },
+                { id: 'admin', label: sx.filterAdmin },
+                { id: 'customer', label: sx.filterBuyer },
+                { id: 'seller', label: sx.filterSeller },
+                { id: 'failed', label: sx.filterFailed.replace('{count}', String(summary.failed)) },
               ] as const
             ).map((f) => (
               <button
@@ -1119,34 +1121,36 @@ export function AdminSmsTab({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search phone, order #, message..."
+              placeholder={sx.searchLogsPlaceholder}
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
             />
           </div>
         </div>
 
         {loading && logs.length === 0 ? (
-          <div className="py-12 text-center text-xs text-neutral-500">Loading SMS outbox...</div>
+          <div className="py-12 text-center text-xs text-neutral-500">{sx.loadingOutbox}</div>
         ) : filteredLogs.length === 0 ? (
           <div className="py-12 text-center text-xs text-neutral-500 border border-dashed border-neutral-200 rounded-xl">
-            No SMS alerts recorded yet. Place an order, send a Broadcast, or click Send Test SMS.
+            {sx.noLogsYet}
           </div>
         ) : (
           <div className="overflow-x-auto border border-neutral-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-neutral-50 border-b border-neutral-200 text-neutral-500 font-semibold">
-                  <th className="py-2.5 px-3.5">Time</th>
-                  <th className="py-2.5 px-3.5">Recipient</th>
-                  <th className="py-2.5 px-3.5">Role / Event</th>
-                  <th className="py-2.5 px-3.5">SMS Content</th>
-                  <th className="py-2.5 px-3.5">Delivery Status</th>
-                  <th className="py-2.5 px-3.5 text-right">Action</th>
+                  <th className="py-2.5 px-3.5">{sx.colTime}</th>
+                  <th className="py-2.5 px-3.5">{sx.colRecipient}</th>
+                  <th className="py-2.5 px-3.5">{sx.colRoleEvent}</th>
+                  <th className="py-2.5 px-3.5">{sx.colSmsContent}</th>
+                  <th className="py-2.5 px-3.5">{sx.colDeliveryStatus}</th>
+                  <th className="py-2.5 px-3.5 text-right">{ex.admin.tower.colAction}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {filteredLogs.map((log) => {
-                  const st = STATUS_STYLE[log.status] || STATUS_STYLE.logged_only;
+                  const cls = STATUS_CLS[log.status] || STATUS_CLS.logged_only;
+                  const stLabel =
+                    sx.statusLabels[log.status as keyof typeof sx.statusLabels] || log.status;
                   return (
                     <tr key={log.id} className="hover:bg-neutral-50/70">
                       <td className="py-3 px-3.5 font-mono text-neutral-500 whitespace-nowrap">
@@ -1158,11 +1162,12 @@ export function AdminSmsTab({
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <div className="font-semibold text-neutral-800">
                           {log.event_type === 'admin_broadcast'
-                            ? 'Bulk Invite'
-                            : ROLE_LABEL[log.recipient_role] || log.recipient_role}
+                            ? sx.bulkInviteLabel
+                            : sx.roles[log.recipient_role as keyof typeof sx.roles] ||
+                              log.recipient_role}
                         </div>
                         <div className="text-[11px] text-neutral-500 font-mono">
-                          {log.order_id ? `Order #${log.order_id}` : log.event_type}
+                          {log.order_id ? `${cm.orderPrefix}${log.order_id}` : log.event_type}
                         </div>
                       </td>
                       <td className="py-3 px-3.5 max-w-md">
@@ -1173,9 +1178,9 @@ export function AdminSmsTab({
                       </td>
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold ${st.cls}`}
+                          className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold ${cls}`}
                         >
-                          {st.label}
+                          {stLabel}
                         </span>
                         <div className="text-[11px] text-neutral-400 font-mono mt-0.5">
                           {log.provider}
@@ -1192,7 +1197,7 @@ export function AdminSmsTab({
                             <RefreshCw
                               className={`w-3 h-3 ${retryingId === log.id ? 'animate-spin' : ''}`}
                             />
-                            Retry
+                            {sx.retryBtn}
                           </button>
                         )}
                       </td>

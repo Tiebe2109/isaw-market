@@ -2,6 +2,7 @@ import { Bot, ExternalLink, ShieldCheck, Truck, Store, Phone, Send } from 'lucid
 import type { User } from '../types';
 import type { AppView } from './Navbar';
 import { useI18n } from '../lib/i18n';
+import { useExtraTranslations } from '../lib/amharicHelpers';
 
 interface FooterProps {
   user: User | null;
@@ -74,6 +75,8 @@ export function Footer({
   onOpenAssistant,
 }: FooterProps) {
   const { t } = useI18n();
+  const extra = useExtraTranslations();
+  const f = extra.footer;
 
   const goTop = (view: AppView) => {
     onNavigate(view);
@@ -87,25 +90,25 @@ export function Footer({
           {/* Column 1: Brand Identity + Official Social Channels */}
           <div className="lg:col-span-4 space-y-4">
             <div>
-              <button
-                type="button"
-                onClick={() => goTop('shop')}
-                className="font-display text-xl font-bold tracking-tight text-[#0F172A] cursor-pointer"
-              >
-                iSaw <span className="text-[#EA580C]">market</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => goTop('shop')}
+                  className="font-display text-xl font-bold tracking-tight text-[#0F172A] cursor-pointer"
+                >
+                  {extra.brand.firstWord} <span className="text-[#EA580C]">{extra.brand.secondWord}</span>
+                </button>
               <p className="text-xs font-medium text-slate-500 mt-1">
                 {t('footer.tagline')}
               </p>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed max-w-sm">
-              Verified Ethiopian wholesale and retail commerce with escrow protection, Request for Quotation (RFQ) sourcing, and doorstep fleet delivery across Addis Ababa and regional hubs.
+              {f.description}
             </p>
 
             <div className="space-y-2 pt-1">
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Follow @isawmarket
+                {f.followHandle}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {SOCIAL_LINKS.map((item) => (
@@ -128,7 +131,7 @@ export function Footer({
           {/* Column 2: Marketplace Navigation */}
           <div className="lg:col-span-3 space-y-3">
             <h2 className="text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-              Marketplace
+              {f.marketplaceHeading}
             </h2>
             <ul className="space-y-2.5 text-xs text-slate-600">
               <li>
@@ -155,7 +158,7 @@ export function Footer({
                   onClick={() => goTop('misa150')}
                   className="hover:text-[#C2410C] transition-colors cursor-pointer"
                 >
-                  {t('nav.misa150')} (Foods)
+                  {t('nav.misa150')} ({f.foodsTag})
                 </button>
               </li>
               <li>
@@ -164,7 +167,7 @@ export function Footer({
                   onClick={() => goTop('delalaw')}
                   className="hover:text-[#C2410C] transition-colors cursor-pointer"
                 >
-                  {t('nav.delalaw')} (Broker)
+                  {t('nav.delalaw')} ({f.brokerTag})
                 </button>
               </li>
               <li>
@@ -222,20 +225,20 @@ export function Footer({
           {/* Column 3: Trade Assurance & Logistics */}
           <div className="lg:col-span-3 space-y-3">
             <h2 className="text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-              Trade Assurance &amp; Delivery
+              {f.tradeHeading}
             </h2>
             <ul className="space-y-2.5 text-xs text-slate-600">
               <li className="flex items-start gap-2">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#059669] shrink-0 mt-0.5" />
-                <span>Telebirr, CBE &amp; Cash on Delivery escrow protection</span>
+                <span>{f.tradeBullet1}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Truck className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5" />
-                <span>11 Addis Ababa subcities &amp; 8 regional freight hubs</span>
+                <span>{f.tradeBullet2}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Store className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5" />
-                <span>Verified supplier storefronts &amp; 6-code handoff verification</span>
+                <span>{f.tradeBullet3}</span>
               </li>
             </ul>
           </div>
@@ -243,7 +246,7 @@ export function Footer({
           {/* Column 4: Support & Channels */}
           <div className="lg:col-span-2 space-y-3">
             <h2 className="text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-              Support
+              {f.supportHeading}
             </h2>
             <ul className="space-y-2.5 text-xs text-slate-600">
               <li>
@@ -252,7 +255,7 @@ export function Footer({
                   onClick={onOpenAccount}
                   className="hover:text-[#C2410C] transition-colors cursor-pointer"
                 >
-                  {user ? 'Account & Alerts' : t('nav.signIn')}
+                  {user ? f.accountAlerts : t('nav.signIn')}
                 </button>
               </li>
               <li>
@@ -281,7 +284,7 @@ export function Footer({
                   className="inline-flex items-center gap-1.5 font-semibold text-[#C2410C] hover:underline whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5 shrink-0" />
-                  <span>Telegram (More Detail)</span>
+                  <span>{f.telegramMoreDetail}</span>
                   <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
               </li>
@@ -304,10 +307,15 @@ export function Footer({
         {/* Bottom Copyright & Official Handle Bar */}
         <div className="mt-8 pt-6 border-t border-neutral-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-500">
           <div>
-            © {new Date().getFullYear()} <span className="font-semibold text-neutral-800">iSaw market</span> · Developed by <span className="font-semibold text-neutral-800">iSaw Tech</span> · Addis Ababa, Ethiopia
+            {f.copyrightPrefix} {new Date().getFullYear()}{' '}
+            <span className="font-semibold text-neutral-800">
+              {extra.brand.firstWord} {extra.brand.secondWord}
+            </span>{' '}
+            · {f.developedBy}{' '}
+            <span className="font-semibold text-neutral-800">{f.techName}</span> · {f.locationName}
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-500">
-            <span>TikTok · Telegram · Facebook · Instagram · X:</span>
+            <span>{f.socialsLabel}</span>
             <span className="font-mono font-semibold text-neutral-800">@isawmarket</span>
           </div>
         </div>

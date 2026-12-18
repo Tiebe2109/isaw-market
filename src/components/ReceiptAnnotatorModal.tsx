@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import type { Order } from '../types';
 import { apiFetch, formatETB, getStoredToken } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { tPaymentMethod, useExtraTranslations } from '../lib/amharicHelpers';
 
 type ToolType = 'pen' | 'highlighter' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'pan';
 
@@ -44,27 +46,7 @@ interface ReceiptAnnotatorModalProps {
   onToast: (msg: string, type?: 'ok' | 'err') => void;
 }
 
-const COLORS = [
-  { id: 'red', hex: '#DC2626', label: 'Error Red' },
-  { id: 'amber', hex: '#D97706', label: 'Warning Amber' },
-  { id: 'blue', hex: '#2563EB', label: 'Info Blue' },
-  { id: 'black', hex: '#111827', label: 'Dark Ink' },
-];
-
-const SIZES = [
-  { label: 'Thin', value: 4 },
-  { label: 'Medium', value: 8 },
-  { label: 'Bold', value: 14 },
-];
-
 const ZOOM_PRESETS = [100, 150, 200, 300, 400];
-
-const PRESET_REASONS = [
-  'Amount mismatch',
-  'Reference not found',
-  'Blurry / unreadable receipt',
-  'Wrong receiving account',
-];
 
 function drawArrowHead(
   ctx: CanvasRenderingContext2D,
@@ -165,6 +147,23 @@ export function ReceiptAnnotatorModal({
   onRejected,
   onToast,
 }: ReceiptAnnotatorModalProps) {
+  const { lang } = useI18n();
+  const ex = useExtraTranslations();
+  const an = ex.admin.annotator;
+
+  const colors = [
+    { id: 'red', hex: '#DC2626', label: an.colors.red },
+    { id: 'amber', hex: '#D97706', label: an.colors.amber },
+    { id: 'blue', hex: '#2563EB', label: an.colors.blue },
+    { id: 'black', hex: '#111827', label: an.colors.black },
+  ];
+
+  const sizes = [
+    { label: an.sizes.Thin, value: 4 },
+    { label: an.sizes.Medium, value: 8 },
+    { label: an.sizes.Bold, value: 14 },
+  ];
+
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImgRef = useRef<HTMLImageElement | null>(null);
@@ -177,7 +176,7 @@ export function ReceiptAnnotatorModal({
   const [tool, setTool] = useState<ToolType>('pen');
   const [color, setColor] = useState('#DC2626');
   const [brushSize, setBrushSize] = useState(8);
-  const [labelText, setLabelText] = useState('Wrong amount');
+  const [labelText, setLabelText] = useState(an.defaultLabelText);
   const [zoomPct, setZoomPct] = useState(100);
 
   const [strokes, setStrokes] = useState<AnnotationStroke[]>([]);
@@ -196,7 +195,7 @@ export function ReceiptAnnotatorModal({
 
     if (!order.proof_image) {
       setImgLoading(false);
-      setImgError('No screenshot uploaded for this order.');
+      setImgError(an.noScreenshotError);
       return;
     }
 
@@ -207,12 +206,12 @@ export function ReceiptAnnotatorModal({
         let imgSrc = order.proof_image!;
         if (imgSrc.startsWith('/api/')) {
           const token = getStoredToken();
-          if (!token) throw new Error('Authentication required');
+          if (!token) throw new Error(an.authRequiredError);
           const res = await fetch(imgSrc, {
             headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
           });
-          if (!res.ok) throw new Error(`Unable to load receipt (${res.status})`);
+          if (!res.ok) throw new Error(an.unableLoadError.replace('{status}', String(res.status)));
           const blob = await res.blob();
           objUrl = URL.createObjectURL(blob);
           imgSrc = objUrl;
@@ -244,13 +243,13 @@ export function ReceiptAnnotatorModal({
         };
         img.onerror = () => {
           if (!active) return;
-          setImgError('Failed to decode screenshot image.');
+          setImgError(an.decodeError);
           setImgLoading(false);
         };
         img.src = imgSrc;
       } catch (err) {
         if (active) {
-          setImgError((err as Error).message || 'Failed to load screenshot.');
+          setImgError((err as Error).message || an.decodeError);
           setImgLoading(false);
         }
       }
@@ -262,7 +261,7 @@ export function ReceiptAnnotatorModal({
       active = false;
       if (objUrl) URL.revokeObjectURL(objUrl);
     };
-  }, [order.proof_image]);
+  }, [order.proof_image, an.noScreenshotError, an.authRequiredError, an.unableLoadError, an.decodeError]);
 
   // Redraw canvas whenever base image, dimensions, or strokes change
   const redrawCanvas = (previewStroke?: AnnotationStroke | null) => {
@@ -329,7 +328,7 @@ export function ReceiptAnnotatorModal({
     if (tool === 'text') {
       const clean = labelText.trim();
       if (!clean) {
-        onToast('Enter label text in the toolbar first', 'err');
+        onToast(an.enterLabelToast, 'err');
         return;
       }
       setStrokes((prev) => [
@@ -391,7 +390,7 @@ export function ReceiptAnnotatorModal({
   const handleSubmitReject = async () => {
     const cleanReason = reason.trim();
     if (cleanReason.length < 5) {
-      onToast('Enter a rejection reason (at least 5 characters)', 'err');
+      onToast(an.minReasonToast, 'err');
       return;
     }
 
@@ -422,9 +421,10 @@ export function ReceiptAnnotatorModal({
       }
 
       onToast(
-        annotatedBlob
-          ? `Order #${order.id} rejected with marked receipt screenshot`
-          : `Order #${order.id} rejected & stock restored`
+        (annotatedBlob ? an.rejectedAnnotatedToast : an.rejectedPlainToast).replace(
+          '{id}',
+          String(order.id)
+        )
       );
       await onRejected();
       onClose();
@@ -452,17 +452,17 @@ export function ReceiptAnnotatorModal({
           <div className="min-w-0">
             <h3 className="font-display text-base sm:text-lg font-bold text-neutral-900 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-              Mark Receipt Error &amp; Reject · Order #{order.id}
+              {an.headerTitle.replace('{id}', String(order.id))}
             </h3>
             <p className="text-[11px] text-neutral-500 mt-0.5 flex flex-wrap items-center gap-x-2">
-              <span>{order.payment_method}</span>
+              <span>{tPaymentMethod(order.payment_method, lang)}</span>
               <span>·</span>
               <span className="font-mono font-semibold text-neutral-700">
-                Ref {order.payment_reference || '—'}
+                {ex.admin.common.refPrefix} {order.payment_reference || '—'}
               </span>
               <span>·</span>
               <span className="font-mono tabular-nums text-[#C2410C] font-semibold">
-                Expected {formatETB(order.total_amount)}
+                {an.expectedPrefix} {formatETB(order.total_amount, lang)}
               </span>
             </p>
           </div>
@@ -481,13 +481,13 @@ export function ReceiptAnnotatorModal({
           <div className="flex flex-wrap items-center gap-1">
             {(
               [
-                { id: 'pen', label: 'Pen', Icon: Pencil },
-                { id: 'highlighter', label: 'Highlight', Icon: Highlighter },
-                { id: 'ellipse', label: 'Circle', Icon: Circle },
-                { id: 'rect', label: 'Box', Icon: Square },
-                { id: 'arrow', label: 'Arrow', Icon: ArrowUpRight },
-                { id: 'text', label: 'Label', Icon: Type },
-                { id: 'pan', label: 'Move Paper', Icon: Hand },
+                { id: 'pen', label: an.tools.pen, Icon: Pencil },
+                { id: 'highlighter', label: an.tools.highlighter, Icon: Highlighter },
+                { id: 'ellipse', label: an.tools.ellipse, Icon: Circle },
+                { id: 'rect', label: an.tools.rect, Icon: Square },
+                { id: 'arrow', label: an.tools.arrow, Icon: ArrowUpRight },
+                { id: 'text', label: an.tools.text, Icon: Type },
+                { id: 'pan', label: an.tools.pan, Icon: Hand },
               ] as const
             ).map(({ id, label, Icon }) => (
               <button
@@ -511,7 +511,7 @@ export function ReceiptAnnotatorModal({
           {/* Colors, Brush Size, Paper Zoom & History */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 bg-neutral-800 px-2 py-1 rounded-lg">
-              {COLORS.map((c) => (
+              {colors.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -530,9 +530,9 @@ export function ReceiptAnnotatorModal({
             </div>
 
             <div className="flex items-center gap-1 bg-neutral-800 p-0.5 rounded-lg">
-              {SIZES.map((s) => (
+              {sizes.map((s) => (
                 <button
-                  key={s.label}
+                  key={s.value}
                   type="button"
                   onClick={() => setBrushSize(s.value)}
                   className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
@@ -553,7 +553,7 @@ export function ReceiptAnnotatorModal({
                 disabled={zoomPct <= 100}
                 onClick={() => adjustZoom(zoomPct - 50)}
                 className="p-1 rounded hover:bg-neutral-700 disabled:opacity-40 cursor-pointer"
-                title="Zoom out paper"
+                title={an.zoomOutTitle}
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -565,7 +565,7 @@ export function ReceiptAnnotatorModal({
                 disabled={zoomPct >= 400}
                 onClick={() => adjustZoom(zoomPct + 50)}
                 className="p-1 rounded hover:bg-neutral-700 disabled:opacity-40 cursor-pointer"
-                title="Zoom in paper"
+                title={an.zoomInTitle}
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -590,7 +590,7 @@ export function ReceiptAnnotatorModal({
                   type="button"
                   onClick={() => adjustZoom(100)}
                   className="p-1 rounded text-neutral-300 hover:bg-neutral-700 cursor-pointer"
-                  title="Fit paper to screen (1x)"
+                  title={an.fitScreenTitle}
                 >
                   <RotateCcw className="w-3 h-3" />
                 </button>
@@ -604,7 +604,7 @@ export function ReceiptAnnotatorModal({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
-              Undo
+              {an.undoBtn}
             </button>
             <button
               type="button"
@@ -613,7 +613,7 @@ export function ReceiptAnnotatorModal({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-red-900/60 disabled:opacity-40 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Clear
+              {an.clearBtn}
             </button>
           </div>
         </div>
@@ -621,17 +621,17 @@ export function ReceiptAnnotatorModal({
         {/* Inline text input bar when Label tool is active */}
         {tool === 'text' && (
           <div className="px-4 py-2 bg-neutral-800 border-b border-neutral-700 flex flex-wrap items-center gap-2 text-xs text-neutral-200">
-            <span className="font-semibold">Label Text:</span>
+            <span className="font-semibold">{an.labelTextPrefix}</span>
             <input
               type="text"
               maxLength={40}
               value={labelText}
               onChange={(e) => setLabelText(e.target.value)}
-              placeholder="Type note, then click on the screenshot"
+              placeholder={an.labelPlaceholder}
               className="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-600 text-white text-xs w-56 focus:outline-none focus:border-[#FB923C]"
             />
             <span className="text-[11px] text-neutral-400">
-              Click anywhere on the zoomed paper to stamp this label.
+              {an.labelHint}
             </span>
           </div>
         )}
@@ -650,7 +650,7 @@ export function ReceiptAnnotatorModal({
           {imgLoading ? (
             <div className="m-auto flex flex-col items-center gap-2 text-neutral-400 text-xs py-12">
               <Lock className="w-5 h-5 animate-pulse" />
-              <span>Loading encrypted receipt onto paper canvas...</span>
+              <span>{an.loadingCanvas}</span>
             </div>
           ) : imgError ? (
             <div className="m-auto text-red-400 text-xs py-12 text-center">{imgError}</div>
@@ -685,7 +685,7 @@ export function ReceiptAnnotatorModal({
         <div className="p-4 sm:p-5 bg-white border-t border-neutral-200 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {PRESET_REASONS.map((preset) => (
+              {an.presets.map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -698,8 +698,10 @@ export function ReceiptAnnotatorModal({
             </div>
             <span className="text-[11px] font-medium text-neutral-500 tabular-nums">
               {strokes.length > 0
-                ? `${strokes.length} mark${strokes.length === 1 ? '' : 's'} will be saved (${zoomPct}% view)`
-                : `Zoom paper up to 4x and paint marks to highlight errors`}
+                ? an.marksSavedHint
+                    .replace('{count}', String(strokes.length))
+                    .replace('{zoom}', String(zoomPct))
+                : an.zoomPaintHint}
             </span>
           </div>
 
@@ -707,7 +709,7 @@ export function ReceiptAnnotatorModal({
             <input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain why the payment screenshot is rejected (min 5 chars) *"
+              placeholder={an.reasonPlaceholder}
               className="flex-1 px-3.5 py-2.5 text-xs rounded-lg border border-neutral-200 focus:outline-none focus:border-red-600"
             />
             <div className="flex items-center justify-end gap-2 shrink-0">
@@ -716,7 +718,7 @@ export function ReceiptAnnotatorModal({
                 onClick={onClose}
                 className="px-4 py-2.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 cursor-pointer whitespace-nowrap"
               >
-                Cancel
+                {ex.admin.common.cancel}
               </button>
               <button
                 type="button"
@@ -725,10 +727,10 @@ export function ReceiptAnnotatorModal({
                 className="px-5 py-2.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 {submitting
-                  ? 'Saving Rejection...'
+                  ? an.savingRejection
                   : strokes.length > 0
-                  ? 'Reject & Send Marked Error'
-                  : 'Confirm Reject'}
+                  ? an.rejectMarkedBtn
+                  : an.confirmRejectBtn}
               </button>
             </div>
           </div>

@@ -12,6 +12,7 @@ import {
 import type { ChatMessage, ChatRolePreset, User } from '../types';
 import { apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { useExtraTranslations } from '../lib/amharicHelpers';
 
 interface AssistantDrawerProps {
   open: boolean;
@@ -120,7 +121,8 @@ export function AssistantDrawer({
   initialPrompt,
   onConsumeInitialPrompt,
 }: AssistantDrawerProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const extra = useExtraTranslations();
   const [rolePreset, setRolePreset] = useState<ChatRolePreset>('advisor');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -210,7 +212,21 @@ export function AssistantDrawer({
 
   if (!open) return null;
 
-  const activePresetMeta = ROLE_PRESETS.find((p) => p.id === rolePreset) || ROLE_PRESETS[0];
+  const isAm = lang === 'am';
+  const presets = isAm
+    ? [
+        { id: 'advisor' as const, label: 'የግዢ አማካሪ', subtitle: 'ምርቶች እና የጅምላ ዋጋ', icon: ShoppingBag },
+        { id: 'logistics' as const, label: 'የመላኪያ ረዳት', subtitle: 'መላኪያ፣ ዋጋ እና ኮዶች', icon: Truck },
+        { id: 'fast' as const, label: 'ፈጣን ድጋፍ', subtitle: 'ፈጣን የገበያ እና የአማርኛ መልስ', icon: Zap },
+      ]
+    : ROLE_PRESETS;
+  const starterPrompts = isAm
+    ? extra.assistant.presets.map((label, idx) => ({
+        label,
+        preset: (['advisor', 'logistics', 'fast', 'advisor'] as ChatRolePreset[])[idx % 4],
+      }))
+    : STARTER_PROMPTS;
+  const activePresetMeta = presets.find((p) => p.id === rolePreset) || presets[0];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]">
@@ -254,7 +270,7 @@ export function AssistantDrawer({
         {/* Role Selector */}
         <div className="px-5 py-3 bg-neutral-50 border-b border-neutral-200 space-y-2">
           <div className="grid grid-cols-3 gap-1.5">
-            {ROLE_PRESETS.map((preset) => {
+            {presets.map((preset) => {
               const Icon = preset.icon;
               const active = rolePreset === preset.id;
               return (
@@ -269,7 +285,7 @@ export function AssistantDrawer({
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{preset.label.split(' ')[0]}</span>
+                  <span className="truncate">{isAm ? preset.label : preset.label.split(' ')[0]}</span>
                 </button>
               );
             })}
@@ -293,7 +309,7 @@ export function AssistantDrawer({
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                   {t('ai.suggested')}
                 </div>
-                {STARTER_PROMPTS.map((sp) => (
+                {starterPrompts.map((sp) => (
                   <button
                     key={sp.label}
                     type="button"
@@ -347,7 +363,7 @@ export function AssistantDrawer({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-red-200 text-[11px] font-semibold text-red-800 hover:border-red-400 cursor-pointer disabled:opacity-50"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        Retry
+                        {isAm ? 'እንደገና ሞክር' : 'Retry'}
                       </button>
                       {msg.retryPayload.preset !== 'fast' && (
                         <button
@@ -360,7 +376,7 @@ export function AssistantDrawer({
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EA580C] text-[11px] font-semibold text-white hover:bg-[#C2410C] cursor-pointer disabled:opacity-50"
                         >
                           <Zap className="w-3 h-3" />
-                          Retry in Quick Support
+                          {isAm ? 'በፈጣን ድጋፍ ሞክር' : 'Retry in Quick Support'}
                         </button>
                       )}
                     </div>
@@ -380,7 +396,7 @@ export function AssistantDrawer({
             <div className="flex items-start">
               <div className="bg-white border border-neutral-200 rounded-2xl px-4 py-3 text-xs text-neutral-500 flex items-center gap-2">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C2410C]" />
-                <span>Thinking...</span>
+                <span>{extra.assistant.thinking}</span>
               </div>
             </div>
           )}

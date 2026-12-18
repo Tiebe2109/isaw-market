@@ -47,9 +47,19 @@ export async function apiFetch<T = unknown>(
   return data as T;
 }
 
-export function formatETB(amount: number | string | null | undefined): string {
+function isAmharicActive(): boolean {
+  try {
+    return typeof window !== 'undefined' && localStorage.getItem('isaw_lang') === 'am';
+  } catch {
+    return false;
+  }
+}
+
+export function formatETB(amount: number | string | null | undefined, lang?: string): string {
   const num = Number(amount || 0);
-  return `ETB ${num.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const formatted = num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const am = lang ? lang === 'am' : isAmharicActive();
+  return am ? `${formatted} ብር` : `ETB ${formatted}`;
 }
 
 export function formatDateTime(iso: string | null | undefined): string {

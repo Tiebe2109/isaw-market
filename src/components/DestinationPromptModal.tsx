@@ -4,6 +4,7 @@ import type { Address, User } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useFormTranslations } from '../lib/formTranslations';
+import { tPlace, useExtraTranslations } from '../lib/amharicHelpers';
 
 interface DestinationPromptModalProps {
   open: boolean;
@@ -47,9 +48,11 @@ export function DestinationPromptModal({
   onDestinationConfirmed,
   onToast,
 }: DestinationPromptModalProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const ft = useFormTranslations();
   const f = ft.forms;
+  const extra = useExtraTranslations();
+  const cd = extra.cartDest;
   const [mode, setMode] = useState<'select' | 'create'>('create');
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -99,7 +102,9 @@ export function DestinationPromptModal({
       }
       await onDestinationConfirmed({ ...picked, is_default: 1 });
       onToast(
-        `Delivering to ${picked.city}${picked.subcity_region ? ` · ${picked.subcity_region}` : ''}`
+        `${cd.deliveringToToast} ${tPlace(picked.city, lang)}${
+          picked.subcity_region ? ` · ${tPlace(picked.subcity_region, lang)}` : ''
+        }`
       );
       onClose();
     } catch (err) {
@@ -156,9 +161,9 @@ export function DestinationPromptModal({
 
       await onDestinationConfirmed(res.address);
       onToast(
-        `Destination saved: ${res.address.city}${
+        `${cd.savedDestToast}: ${tPlace(res.address.city, lang)}${
           res.address.subcity_region && res.address.subcity_region !== 'Regional'
-            ? ` · ${res.address.subcity_region}`
+            ? ` · ${tPlace(res.address.subcity_region, lang)}`
             : ''
         }`
       );
@@ -266,18 +271,28 @@ export function DestinationPromptModal({
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 text-sm font-semibold text-neutral-900">
-                          <span>{addr.label}</span>
+                          <span>
+                            {addr.label === 'Home'
+                              ? f.addrLabelHome
+                              : addr.label === 'Office'
+                              ? f.addrLabelOffice
+                              : addr.label === 'Warehouse'
+                              ? f.addrLabelWarehouse
+                              : addr.label === 'Other'
+                              ? f.addrLabelOther
+                              : addr.label}
+                          </span>
                           <span className="text-neutral-300">·</span>
                           <span className="truncate">
-                            {addr.city}
+                            {tPlace(addr.city, lang)}
                             {addr.subcity_region && addr.subcity_region !== 'Regional'
-                              ? ` (${addr.subcity_region})`
+                              ? ` (${tPlace(addr.subcity_region, lang)})`
                               : ''}
                           </span>
                         </div>
                         <p className="text-xs text-neutral-600 truncate">
                           {addr.specific_address}
-                          {addr.landmark ? ` · Near ${addr.landmark}` : ''}
+                          {addr.landmark ? ` · ${cd.nearPrefix} ${addr.landmark}` : ''}
                         </p>
                         <div className="text-xs text-neutral-500 font-mono tabular-nums">
                           {addr.full_name} · {addr.phone_number}
@@ -285,7 +300,7 @@ export function DestinationPromptModal({
                       </div>
                       <div className="text-right shrink-0 space-y-1">
                         <div className="font-mono text-xs font-semibold text-[#C2410C] tabular-nums">
-                          {formatETB(zoneFee)}
+                          {formatETB(zoneFee, lang)}
                         </div>
                         {active && (
                           <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#EA580C] text-white">
@@ -305,7 +320,7 @@ export function DestinationPromptModal({
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add another destination
+                  {cd.addAnotherDest.replace(/^\+\s*/, '')}
                 </button>
                 <div className="flex items-center gap-2">
                   <button
@@ -321,7 +336,7 @@ export function DestinationPromptModal({
                     onClick={handleConfirmExisting}
                     className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {busy ? 'Confirming...' : t('dest.confirmBtn')}
+                    {busy ? cd.confirmingBtn : t('dest.confirmBtn')}
                   </button>
                 </div>
               </div>
@@ -373,7 +388,7 @@ export function DestinationPromptModal({
                     >
                       {ADDIS_SUBCITIES.map((s) => (
                         <option key={s.name} value={s.name}>
-                          {s.name} ({formatETB(s.fee)})
+                          {tPlace(s.name, lang)} ({formatETB(s.fee, lang)})
                         </option>
                       ))}
                     </select>
@@ -385,7 +400,7 @@ export function DestinationPromptModal({
                     >
                       {REGIONAL_CITIES.map((c) => (
                         <option key={c.name} value={c.name}>
-                          {c.name} ({formatETB(c.fee)})
+                          {tPlace(c.name, lang)} ({formatETB(c.fee, lang)})
                         </option>
                       ))}
                     </select>
@@ -415,12 +430,14 @@ export function DestinationPromptModal({
                   <Truck className="w-4 h-4 text-[#C2410C]" />
                   <span>
                     <strong className="text-neutral-900">
-                      {zone === 'addis_ababa' ? `${subcity}, Addis Ababa` : regionalCity}
+                      {zone === 'addis_ababa'
+                        ? `${tPlace(subcity, lang)}, ${extra.brand.addisFull}`
+                        : tPlace(regionalCity, lang)}
                     </strong>
                   </span>
                 </span>
                 <span className="font-mono font-bold text-[#C2410C] tabular-nums">
-                  {formatETB(estimatedFee)}
+                  {formatETB(estimatedFee, lang)}
                 </span>
               </div>
 
@@ -461,7 +478,7 @@ export function DestinationPromptModal({
                   type="text"
                   value={street}
                   onChange={(e) => setStreet(e.target.value)}
-                  placeholder="Bole Medhanialem, House #24"
+                  placeholder={f.streetBldgLabel}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>

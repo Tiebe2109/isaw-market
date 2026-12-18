@@ -19,6 +19,8 @@ import {
 import type { User } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
 import { useFormTranslations } from '../lib/formTranslations';
+import { useI18n } from '../lib/i18n';
+import { useExtraTranslations, tPlace } from '../lib/amharicHelpers';
 import houseHeroImg from '../assets/images/delalaw_addis_homes_1797566379875.jpg';
 import homeCareImg from '../assets/images/delalaw_home_care_1797566382159.jpg';
 
@@ -142,8 +144,11 @@ const ARRANGEMENT_LABELS: Record<DelalawHelper['work_arrangement'], string> = {
 };
 
 export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
+  const { lang } = useI18n();
   const ft = useFormTranslations();
+  const extra = useExtraTranslations();
   const d = ft.delalaw;
+  const dExtra = extra.delalaw;
   const arrangementLabels: Record<DelalawHelper['work_arrangement'], string> = {
     live_in: d.schedLiveIn,
     daily_commute: d.schedDaily,
@@ -286,9 +291,11 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
       });
       setLastReceipt({
         code: res.listing_code,
-        title: 'House Posted Successfully',
+        title: lang === 'am' ? 'ቤቱ በተሳካ ሁኔታ ተለጥፏል' : 'House Posted Successfully',
         detail:
-          'Your house is now live. Your personal phone number is hidden from public buyers and visible only to Admin (0949497301).',
+          lang === 'am'
+            ? `ቤትዎ አሁን ለህዝብ ይታያል። የእርስዎ ስልክ ቁጥር ከገዢዎች ተደብቆ ለአስተዳዳሪ (${BROKER_PHONE}) ብቻ ይታያል።`
+            : `Your house is now live. Your personal phone number is hidden from public buyers and visible only to Admin (${BROKER_PHONE}).`,
       });
       setPostHousePlace('');
       setPostHousePrice('');
@@ -296,7 +303,11 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
       setPostHouseTitle('');
       setPostHouseDesc('');
       setHousePanel('none');
-      onToast(`House posted (${res.listing_code}). Your phone is hidden from public view.`);
+      onToast(
+        lang === 'am'
+          ? `ቤቱ ተለጥፏል (${res.listing_code})። ስልክ ቁጥርዎ ከህዝብ ተደብቋል።`
+          : `House posted (${res.listing_code}). Your phone is hidden from public view.`
+      );
       await loadOverview();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -330,14 +341,21 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
       );
       setLastReceipt({
         code: res.inquiry_code,
-        title: 'Broker Request Sent',
-        detail: `Call Delalaw Broker directly at ${BROKER_PHONE} or message us on Telegram to arrange a viewing.`,
+        title: lang === 'am' ? 'የደላላ ጥያቄ ተልኳል' : 'Broker Request Sent',
+        detail:
+          lang === 'am'
+            ? `ቤቱን ለማየት በቀጥታ ለደላላው በ ${BROKER_PHONE} ይደውሉ ወይም በቴሌግራም መልዕክት ይላኩ።`
+            : `Call Delalaw Broker directly at ${BROKER_PHONE} or message us on Telegram to arrange a viewing.`,
       });
       setInqMessage('');
       setInqBudget('');
       setInquireTargetHouse(null);
       setHousePanel('none');
-      onToast(`Inquiry ${res.inquiry_code} sent to Broker (${BROKER_PHONE}).`);
+      onToast(
+        lang === 'am'
+          ? `ጥያቄው (${res.inquiry_code}) ለደላላው (${BROKER_PHONE}) ተልኳል።`
+          : `Inquiry ${res.inquiry_code} sent to Broker (${BROKER_PHONE}).`
+      );
       await loadOverview();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -367,8 +385,11 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
       );
       setLastReceipt({
         code: res.helper_code,
-        title: 'Home Helper Profile Posted',
-        detail: `Your phone number is strictly hidden from employers to protect brokerage placement. You can call ${BROKER_PHONE} or message us on Telegram anytime.`,
+        title: lang === 'am' ? 'የቤት ሰራተኛ መገለጫ ተለጥፏል' : 'Home Helper Profile Posted',
+        detail:
+          lang === 'am'
+            ? `ስልክ ቁጥርዎ ከአሰሪዎች በጥብቅ ተደብቋል። በማንኛውም ጊዜ በ ${BROKER_PHONE} ወይም በቴሌግራም ሊያገኙን ይችላሉ።`
+            : `Your phone number is strictly hidden from employers to protect brokerage placement. You can call ${BROKER_PHONE} or message us on Telegram anytime.`,
       });
       setWorkerName('');
       setWorkerPlace('');
@@ -376,7 +397,11 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
       setWorkerMinSalary('');
       setWorkerSkills('');
       setHelperPanel('none');
-      onToast(`Helper profile posted (${res.helper_code}). Worker phone hidden from employers.`);
+      onToast(
+        lang === 'am'
+          ? `መረጃዎ ተለጥፏል (${res.helper_code})። ስልክ ቁጥርዎ ተደብቋል።`
+          : `Helper profile posted (${res.helper_code}). Worker phone hidden from employers.`
+      );
       await loadOverview();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -406,17 +431,26 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
       );
       setLastReceipt({
         code: res.request_code,
-        title: 'Hiring Request Submitted',
-        detail: `Our broker team received your request${
-          selectedHelperForHire ? ` for ${selectedHelperForHire.full_name}` : ''
-        }. Call ${BROKER_PHONE} or contact us on Telegram for immediate placement.`,
+        title: lang === 'am' ? 'የቅጥር ጥያቄ ተልኳል' : 'Hiring Request Submitted',
+        detail:
+          lang === 'am'
+            ? `ደላላ ቡድናችን ጥያቄዎን ተቀብሏል${
+                selectedHelperForHire ? ` (${selectedHelperForHire.full_name})` : ''
+              }። ለፈጣን አገልግሎት በ ${BROKER_PHONE} ወይም በቴሌግራም ያግኙን።`
+            : `Our broker team received your request${
+                selectedHelperForHire ? ` for ${selectedHelperForHire.full_name}` : ''
+              }. Call ${BROKER_PHONE} or contact us on Telegram for immediate placement.`,
       });
       setHirePlace('');
       setHireMaxSalary('');
       setHireNotes('');
       setSelectedHelperForHire(null);
       setHelperPanel('none');
-      onToast(`Hiring request ${res.request_code} sent! Contact ${BROKER_PHONE}.`);
+      onToast(
+        lang === 'am'
+          ? `የቅጥር ጥያቄ (${res.request_code}) ተልኳል! በ ${BROKER_PHONE} ይደውሉ።`
+          : `Hiring request ${res.request_code} sent! Contact ${BROKER_PHONE}.`
+      );
       await loadOverview();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -432,7 +466,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      onToast('House listing updated.');
+      onToast(dExtra.toastUpdated);
       await loadOverview();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -448,7 +482,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      onToast('Helper listing updated.');
+      onToast(dExtra.toastUpdated);
       await loadOverview();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -702,7 +736,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   <option value="all">{d.allSubcities}</option>
                   {DELALAW_SUBCITIES.map((sc) => (
                     <option key={sc} value={sc}>
-                      {sc}
+                      {tPlace(sc, lang)}
                     </option>
                   ))}
                 </select>
@@ -761,7 +795,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   >
                     {DELALAW_SUBCITIES.map((sc) => (
                       <option key={sc} value={sc}>
-                        {sc}
+                        {tPlace(sc, lang)}
                       </option>
                     ))}
                   </select>
@@ -791,7 +825,15 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     required
                     value={postHousePrice}
                     onChange={(e) => setPostHousePrice(e.target.value)}
-                    placeholder={postHouseType === 'rent' ? 'e.g. 25000' : 'e.g. 12500000'}
+                    placeholder={
+                      postHouseType === 'rent'
+                        ? lang === 'am'
+                          ? 'ለምሳሌ፡ 25000'
+                          : 'e.g. 25000'
+                        : lang === 'am'
+                        ? 'ለምሳሌ፡ 12500000'
+                        : 'e.g. 12500000'
+                    }
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -833,7 +875,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     max={30}
                     value={postHouseBedrooms}
                     onChange={(e) => setPostHouseBedrooms(e.target.value)}
-                    placeholder="e.g. 3"
+                    placeholder={lang === 'am' ? 'ለምሳሌ፡ 3' : 'e.g. 3'}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -969,7 +1011,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                       >
                         {DELALAW_SUBCITIES.map((sc) => (
                           <option key={sc} value={sc}>
-                            {sc}
+                            {tPlace(sc, lang)}
                           </option>
                         ))}
                       </select>
@@ -1062,12 +1104,13 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     <div className="flex items-start gap-1.5 text-xs text-slate-600">
                       <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5" />
                       <span>
-                        <strong className="text-[#0F172A]">{house.subcity}</strong> · {house.known_place}
+                        <strong className="text-[#0F172A]">{tPlace(house.subcity, lang)}</strong> ·{' '}
+                        {house.known_place}
                       </span>
                     </div>
 
                     <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums pt-1">
-                      {formatETB(house.price_etb)}
+                      {formatETB(house.price_etb, lang)}
                       {house.listing_type === 'rent' && (
                         <span className="text-xs font-sans font-normal text-slate-500"> {d.perMonth}</span>
                       )}
@@ -1085,7 +1128,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     {data?.is_admin_view && house.owner_phone ? (
                       <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs space-y-1">
                         <div className="font-semibold text-emerald-900">
-                          Admin View · Owner: {house.owner_name || 'Poster'}
+                          {dExtra.adminViewOwner} {house.owner_name || dExtra.posterFallback}
                         </div>
                         <a
                           href={`tel:${house.owner_phone}`}
@@ -1101,10 +1144,10 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                             onChange={(e) => void handleAdminHouseStatus(house.id, e.target.value)}
                             className="px-2 py-1 text-[11px] rounded border border-emerald-300 bg-white text-slate-800"
                           >
-                            <option value="active">Active</option>
-                            <option value="pending">Pending</option>
-                            <option value="closed">Closed</option>
-                            <option value="delete">Delete</option>
+                            <option value="active">{dExtra.adminStatuses.active}</option>
+                            <option value="pending">{dExtra.adminStatuses.pending}</option>
+                            <option value="closed">{dExtra.adminStatuses.closed}</option>
+                            <option value="delete">{dExtra.adminStatuses.delete}</option>
                           </select>
                         </div>
                       </div>
@@ -1202,7 +1245,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   <option value="all">{d.allPrefSubcities}</option>
                   {DELALAW_SUBCITIES.map((sc) => (
                     <option key={sc} value={sc}>
-                      {sc}
+                      {tPlace(sc, lang)}
                     </option>
                   ))}
                 </select>
@@ -1281,7 +1324,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   >
                     {DELALAW_SUBCITIES.map((sc) => (
                       <option key={sc} value={sc}>
-                        {sc}
+                        {tPlace(sc, lang)}
                       </option>
                     ))}
                   </select>
@@ -1325,7 +1368,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     required
                     value={workerMinSalary}
                     onChange={(e) => setWorkerMinSalary(e.target.value)}
-                    placeholder="e.g. 5000"
+                    placeholder={lang === 'am' ? 'ለምሳሌ፡ 5000' : 'e.g. 5000'}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -1464,7 +1507,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     required
                     value={hireMaxSalary}
                     onChange={(e) => setHireMaxSalary(e.target.value)}
-                    placeholder="e.g. 7000"
+                    placeholder={lang === 'am' ? 'ለምሳሌ፡ 7000' : 'e.g. 7000'}
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -1480,7 +1523,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                   >
                     {DELALAW_SUBCITIES.map((sc) => (
                       <option key={sc} value={sc}>
-                        {sc}
+                        {tPlace(sc, lang)}
                       </option>
                     ))}
                   </select>
@@ -1568,7 +1611,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                       <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5" />
                       <span>
                         {d.wantsToWorkIn}{' '}
-                        <strong className="text-[#0F172A]">{helper.preferred_subcity}</strong> ·{' '}
+                        <strong className="text-[#0F172A]">{tPlace(helper.preferred_subcity, lang)}</strong> ·{' '}
                         {helper.preferred_place}
                       </span>
                     </div>
@@ -1576,7 +1619,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     <div className="text-xs text-slate-600 pt-1">
                       {d.minSalaryShort}{' '}
                       <span className="font-mono text-base font-bold text-[#0F172A] tabular-nums">
-                        {formatETB(helper.min_salary_etb)}
+                        {formatETB(helper.min_salary_etb, lang)}
                       </span>
                       <span className="text-slate-500"> {d.perMonth}</span>
                     </div>
@@ -1593,7 +1636,7 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     {data?.is_admin_view && helper.worker_phone ? (
                       <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs space-y-1">
                         <div className="font-semibold text-emerald-900">
-                          Admin View · Worker Phone
+                          {dExtra.adminViewWorker}
                         </div>
                         <a
                           href={`tel:${helper.worker_phone}`}
@@ -1609,10 +1652,10 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                             onChange={(e) => void handleAdminHelperStatus(helper.id, e.target.value)}
                             className="px-2 py-1 text-[11px] rounded border border-emerald-300 bg-white text-slate-800"
                           >
-                            <option value="available">Available</option>
-                            <option value="placed">Placed</option>
-                            <option value="paused">Paused</option>
-                            <option value="delete">Delete</option>
+                            <option value="available">{dExtra.adminStatuses.available}</option>
+                            <option value="placed">{dExtra.adminStatuses.placed}</option>
+                            <option value="paused">{dExtra.adminStatuses.paused}</option>
+                            <option value="delete">{dExtra.adminStatuses.delete}</option>
                           </select>
                         </div>
                       </div>
@@ -1681,16 +1724,16 @@ export function DelalawView({ user, syncTick = 0, onToast }: DelalawViewProps) {
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-bold text-[#C2410C]">{req.request_code}</span>
                       <span className="font-mono font-bold text-[#0F172A] tabular-nums">
-                        Max {formatETB(req.max_salary_etb)}
+                        {dExtra.maxPrefix} {formatETB(req.max_salary_etb, lang)}
                       </span>
                     </div>
                     <div className="font-semibold text-[#0F172A]">
-                      {req.work_subcity} · {req.work_place}
+                      {tPlace(req.work_subcity, lang)} · {req.work_place}
                     </div>
                     {req.notes && <div className="text-slate-600">{req.notes}</div>}
                     {data.is_admin_view && req.employer_phone ? (
                       <div className="pt-1 text-emerald-800 font-semibold">
-                        Admin · {req.employer_name} ({req.employer_phone})
+                        {dExtra.adminPrefix} {req.employer_name} ({req.employer_phone})
                       </div>
                     ) : (
                       <div className="pt-1 text-[11px] text-slate-500 flex items-center justify-between gap-2">

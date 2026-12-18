@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import multer from 'multer';
 import {
   initializeApp as initializeAdminApp,
@@ -9,7 +10,23 @@ import {
   getApp as getAdminApp,
 } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import firebaseAppletConfig from './firebase-applet-config.json' with { type: 'json' };
+
+let firebaseAppletConfig: { projectId?: string } = {};
+try {
+  const cwdConfigPath = path.join(process.cwd(), 'firebase-applet-config.json');
+  if (fs.existsSync(cwdConfigPath)) {
+    firebaseAppletConfig = JSON.parse(fs.readFileSync(cwdConfigPath, 'utf8')) as {
+      projectId?: string;
+    };
+  } else if (import.meta.url) {
+    const requireFromServer = createRequire(import.meta.url);
+    firebaseAppletConfig = requireFromServer('./firebase-applet-config.json') as {
+      projectId?: string;
+    };
+  }
+} catch {
+  firebaseAppletConfig = {};
+}
 import {
   db,
   isMysql,
@@ -9753,7 +9770,8 @@ async function startServer() {
   await ensureAppReady();
 
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(/* @vite-ignore */ vitePkg);
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

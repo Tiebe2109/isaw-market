@@ -15,6 +15,7 @@ import {
 import type { AgentDelivery, User } from '../types';
 import { apiFetch, formatETB } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { tPlace, tStatus, useExtraTranslations } from '../lib/amharicHelpers';
 
 interface AgentProfile {
   id: number;
@@ -37,14 +38,7 @@ interface AgentConsoleViewProps {
   onToast: (msg: string, type?: 'ok' | 'err') => void;
 }
 
-const STEPS = ['assigned', 'picked_up', 'on_the_way', 'pending_approval', 'delivered'];
-const STEP_LABELS: Record<string, string> = {
-  assigned: 'Assigned',
-  picked_up: 'Picked Up',
-  on_the_way: 'En Route',
-  pending_approval: 'Code Sent',
-  delivered: 'Delivered',
-};
+const STEPS = ['assigned', 'picked_up', 'on_the_way', 'pending_approval', 'delivered'] as const;
 
 const REGIONS = [
   'Addis Ketema',
@@ -74,7 +68,11 @@ export function AgentConsoleView({
   onOpenAccount,
   onToast,
 }: AgentConsoleViewProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const ex = useExtraTranslations();
+  const ax = ex.agentExtra;
+  const stepLabels: Record<string, string> = ax.steps;
+
   const [profile, setProfile] = useState<AgentProfile | null>(null);
   const [deliveries, setDeliveries] = useState<AgentDelivery[]>([]);
   const [loading, setLoading] = useState(false);
@@ -115,17 +113,17 @@ export function AgentConsoleView({
       <div className="max-w-3xl mx-auto px-4 py-16">
         <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center space-y-4">
           <h2 className="font-display text-2xl font-bold text-neutral-900">
-            Agent Fleet Console
+            {ex.agent.signInTitle}
           </h2>
           <p className="text-sm text-neutral-600 max-w-md mx-auto">
-            Sign in with a Delivery Agent account to toggle availability, advance pickups, submit buyer handoff codes, and file delivery reports.
+            {ex.agent.signInDesc}
           </p>
           <button
             type="button"
             onClick={onOpenAccount}
             className="px-6 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold hover:bg-[#C2410C] cursor-pointer"
           >
-            Sign In as Agent
+            {ex.agent.signInBtn}
           </button>
         </div>
       </div>
@@ -141,7 +139,7 @@ export function AgentConsoleView({
         body: JSON.stringify({ is_online: !!nextOnline }),
       });
       setProfile((prev) => (prev ? { ...prev, is_online: nextOnline } : prev));
-      onToast(nextOnline ? 'You are now Online for auto-dispatch' : 'You are now Offline');
+      onToast(nextOnline ? ax.nowOnlineToast : ax.nowOfflineToast);
     } catch (err) {
       onToast((err as Error).message, 'err');
     }
@@ -155,7 +153,7 @@ export function AgentConsoleView({
         body: JSON.stringify({ name: profile.name, region }),
       });
       setProfile((prev) => (prev ? { ...prev, region } : prev));
-      onToast(`Assigned zone updated to ${region}`);
+      onToast(`${ax.zoneUpdatedToast} ${region ? tPlace(region, lang) : t('agent.allZones')}`);
     } catch (err) {
       onToast((err as Error).message, 'err');
     }
@@ -168,7 +166,7 @@ export function AgentConsoleView({
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       });
-      onToast(`Delivery marked ${nextStatus.replace(/_/g, ' ')}`);
+      onToast(`${ax.markedStatusToast} ${tStatus(nextStatus, lang)}`);
       await loadData();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -180,7 +178,7 @@ export function AgentConsoleView({
   const handleSubmitCode = async (itemId: number) => {
     const code = (codeInputs[itemId] || '').trim().toUpperCase();
     if (code.length < 4) {
-      onToast('Enter the full 6-character code from the buyer', 'err');
+      onToast(ax.enterFullCodeToast, 'err');
       return;
     }
     setBusyId(itemId);
@@ -189,7 +187,7 @@ export function AgentConsoleView({
         method: 'POST',
         body: JSON.stringify({ code }),
       });
-      onToast('Code verified & sent to Admin for final approval');
+      onToast(ax.codeVerifiedToast);
       await loadData();
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -202,7 +200,7 @@ export function AgentConsoleView({
 
   const handleSubmitFlag = async () => {
     if (!flagItemId || !flagReason) {
-      onToast('Select a problem category', 'err');
+      onToast(ax.selectReasonToast, 'err');
       return;
     }
     setFlagBusy(true);
@@ -211,7 +209,7 @@ export function AgentConsoleView({
         method: 'POST',
         body: JSON.stringify({ reason: flagReason, note: flagNote }),
       });
-      onToast('Problem report sent to Operations Admin');
+      onToast(ax.reportSentToast);
       setFlagItemId(null);
       setFlagReason('');
       setFlagNote('');
@@ -248,7 +246,7 @@ export function AgentConsoleView({
               <option value="">{t('agent.allZones')}</option>
               {REGIONS.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {tPlace(r, lang)}
                 </option>
               ))}
             </select>
@@ -270,6 +268,7 @@ export function AgentConsoleView({
             type="button"
             onClick={loadData}
             className="p-2 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:border-[#EA580C] cursor-pointer"
+            title={ex.agent.refreshBtn}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -279,27 +278,27 @@ export function AgentConsoleView({
       {/* 4 KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="text-xs text-neutral-500 font-medium">Active Tasks</div>
+          <div className="text-xs text-neutral-500 font-medium">{ex.agent.kpiActive}</div>
           <div className="font-mono text-2xl font-bold text-blue-700 tabular-nums mt-1">
             {profile?.stats.active ?? 0}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="text-xs text-neutral-500 font-medium">Need Buyer Code</div>
+          <div className="text-xs text-neutral-500 font-medium">{ax.needBuyerCode}</div>
           <div className="font-mono text-2xl font-bold text-amber-600 tabular-nums mt-1">
             {needCodeCount}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="text-xs text-neutral-500 font-medium">Completed</div>
+          <div className="text-xs text-neutral-500 font-medium">{ex.agent.completedTab}</div>
           <div className="font-mono text-2xl font-bold text-[#C2410C] tabular-nums mt-1">
             {profile?.stats.delivered ?? 0}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="text-xs text-neutral-500 font-medium">Fees Credited</div>
+          <div className="text-xs text-neutral-500 font-medium">{ax.feesCredited}</div>
           <div className="font-mono text-2xl font-bold text-neutral-900 tabular-nums mt-1">
-            {formatETB(profile?.stats.total_fees ?? 0)}
+            {formatETB(profile?.stats.total_fees ?? 0, lang)}
           </div>
         </div>
       </div>
@@ -307,13 +306,13 @@ export function AgentConsoleView({
       {/* Deliveries List */}
       {deliveries.length === 0 ? (
         <div className="bg-white border border-neutral-200 rounded-xl p-12 text-center text-sm text-neutral-500">
-          No deliveries assigned to you right now. Keep your status Online to receive zone-matched dispatches.
+          {ax.noDeliveriesAssigned}
         </div>
       ) : (
         <div className="space-y-4">
           {deliveries.map((d) => {
             const st = d.delivery_status;
-            const ci = STEPS.indexOf(st);
+            const ci = STEPS.indexOf(st as (typeof STEPS)[number]);
             const isEnRoute = st === 'on_the_way';
             const isPendingApproval = st === 'pending_approval';
             const isDelivered = st === 'delivered';
@@ -334,13 +333,17 @@ export function AgentConsoleView({
                 <div className="px-5 py-4 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="font-display text-base font-bold text-neutral-900">
-                      Item #{d.order_item_id} · Order #{d.order_id} — {d.product_name}
+                      {ax.itemOrderPrefix
+                        .replace('{itemId}', String(d.order_item_id))
+                        .replace('{orderId}', String(d.order_id))}{' '}
+                      — {d.product_name}
                     </div>
                     <div className="text-xs text-neutral-600 flex items-center gap-3 flex-wrap">
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-neutral-400" />
-                        {d.city}
-                        {d.subcity_region ? `, ${d.subcity_region}` : ''} — {d.specific_address}
+                        {tPlace(d.city, lang)}
+                        {d.subcity_region ? `, ${tPlace(d.subcity_region, lang)}` : ''} —{' '}
+                        {d.specific_address}
                       </span>
                       <span className="inline-flex items-center gap-1 font-mono">
                         <Phone className="w-3.5 h-3.5 text-[#C2410C]" />
@@ -352,17 +355,19 @@ export function AgentConsoleView({
                   <div className="text-right shrink-0 space-y-1">
                     <div>
                       <div className="text-[11px] uppercase tracking-wider text-neutral-400">
-                        Delivery Fee
+                        {ax.deliveryFeeLabel}
                       </div>
                       <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">
-                        {formatETB(d.delivery_fee)}
+                        {formatETB(d.delivery_fee, lang)}
                       </div>
                     </div>
                     <div className="font-mono text-xs font-semibold tabular-nums">
                       {d.collect_amount > 0 ? (
-                        <span className="text-amber-700">Collect COD: {formatETB(d.collect_amount)}</span>
+                        <span className="text-amber-700">
+                          {ax.collectCod} {formatETB(d.collect_amount, lang)}
+                        </span>
                       ) : (
-                        <span className="text-neutral-500">Prepaid · Collect ETB 0</span>
+                        <span className="text-neutral-500">{ax.prepaidCollectZero}</span>
                       )}
                     </div>
                   </div>
@@ -381,24 +386,24 @@ export function AgentConsoleView({
                     >
                       <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
                         <Store className="w-3.5 h-3.5 text-amber-700" />
-                        {d.pickup_source === 'seller' ? 'Leg 1 · Pickup from Seller' : 'Leg 1 · Pickup from Hub'}
+                        {d.pickup_source === 'seller' ? ax.leg1Seller : ax.leg1Hub}
                       </div>
                       <div className="font-semibold text-neutral-900 mt-1">
                         {d.pickup_source === 'seller'
-                          ? d.seller_name || 'Partner Seller'
-                          : 'iSaw market Central Hub'}
+                          ? d.seller_name || ax.partnerSeller
+                          : ex.brand.centralHub}
                       </div>
                       <div className="text-neutral-700 mt-0.5">
-                        {d.seller_pickup_address || 'iSaw market Bole Hub'}
+                        {tPlace(d.seller_pickup_address, lang) || ex.brand.boleHub}
                       </div>
                       {d.pickup_source === 'seller' && d.seller_phone && (
                         <div className="font-mono text-neutral-700 mt-1">
-                          Seller Phone: {d.seller_phone}
+                          {ax.sellerPhoneLabel} {d.seller_phone}
                         </div>
                       )}
                       {d.seller_pickup_note && (
                         <div className="mt-1.5 text-amber-900 bg-white/80 px-2.5 py-1.5 rounded border border-amber-200/80">
-                          Note: {d.seller_pickup_note}
+                          {ax.noteLabel} {d.seller_pickup_note}
                         </div>
                       )}
                     </div>
@@ -406,17 +411,20 @@ export function AgentConsoleView({
                     <div className="p-3.5 rounded-xl border bg-neutral-50 border-neutral-200">
                       <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-[#C2410C]" />
-                        Leg 2 · Deliver to Buyer
+                        {ax.leg2Buyer}
                       </div>
                       <div className="font-semibold text-neutral-900 mt-1">
                         {d.buyer_name} · <span className="font-mono">{d.buyer_phone}</span>
                       </div>
                       <div className="text-neutral-700 mt-0.5">
-                        {d.city}
-                        {d.subcity_region ? `, ${d.subcity_region}` : ''} — {d.specific_address}
+                        {tPlace(d.city, lang)}
+                        {d.subcity_region ? `, ${tPlace(d.subcity_region, lang)}` : ''} —{' '}
+                        {d.specific_address}
                       </div>
                       {d.landmark && (
-                        <div className="text-neutral-500 mt-0.5">Landmark: {d.landmark}</div>
+                        <div className="text-neutral-500 mt-0.5">
+                          {ax.landmarkLabel} {d.landmark}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -448,7 +456,7 @@ export function AgentConsoleView({
                                 : 'text-neutral-400'
                             }`}
                           >
-                            {STEP_LABELS[step]}
+                            {stepLabels[step]}
                           </span>
                         </div>
                       );
@@ -464,7 +472,7 @@ export function AgentConsoleView({
                         onClick={() => handleAdvance(d.order_item_id, 'picked_up')}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 cursor-pointer disabled:opacity-50"
                       >
-                        {d.pickup_source === 'seller' ? 'Picked Up from Seller' : 'Picked Up from Hub'}
+                        {d.pickup_source === 'seller' ? ax.pickedUpSellerBtn : ax.pickedUpHubBtn}
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                       <button
@@ -473,7 +481,7 @@ export function AgentConsoleView({
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-red-500 hover:text-red-600 cursor-pointer"
                       >
                         <Flag className="w-3.5 h-3.5" />
-                        Report Problem
+                        {ax.reportProblemBtn}
                       </button>
                     </div>
                   )}
@@ -486,7 +494,7 @@ export function AgentConsoleView({
                         onClick={() => handleAdvance(d.order_item_id, 'on_the_way')}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 cursor-pointer disabled:opacity-50"
                       >
-                        Mark as En Route
+                        {ax.markEnRouteBtn}
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                       <button
@@ -495,7 +503,7 @@ export function AgentConsoleView({
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-red-500 hover:text-red-600 cursor-pointer"
                       >
                         <Flag className="w-3.5 h-3.5" />
-                        Report Problem
+                        {ax.reportProblemBtn}
                       </button>
                     </div>
                   )}
@@ -506,9 +514,9 @@ export function AgentConsoleView({
                         <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
                           <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                           <div>
-                            <p className="font-semibold">Previous code submission rejected by Admin</p>
+                            <p className="font-semibold">{ax.prevRejectedTitle}</p>
                             <p className="mt-0.5 text-amber-800">
-                              {d.reject_note || 'Please re-confirm the 6-character verification code with the buyer.'}
+                              {d.reject_note || ax.prevRejectedFallback}
                             </p>
                           </div>
                         </div>
@@ -518,9 +526,11 @@ export function AgentConsoleView({
                         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2.5">
                           <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                           <div>
-                            <p className="font-semibold">Buyer has not accepted delivery yet</p>
+                            <p className="font-semibold">{ax.buyerNotAcceptedTitle}</p>
                             <p className="mt-0.5 text-red-800">
-                              Ask {d.buyer_name} to open Track Delivery and tap &ldquo;I Accept This Delivery&rdquo; so their 6-character code unlocks.
+                              {ax.buyerNotAcceptedDesc
+                                .replace('{name}', d.buyer_name)
+                                .replace('{btn}', t('track.acceptDelivery'))}
                             </p>
                           </div>
                         </div>
@@ -536,11 +546,11 @@ export function AgentConsoleView({
                         <div className="flex items-center justify-between gap-2 mb-2">
                           <span className="text-xs font-bold text-[#C2410C] flex items-center gap-1.5">
                             <ShieldCheck className="w-4 h-4" />
-                            Enter Buyer&apos;s 6-Character Verification Code
+                            {ax.enterCodeTitle}
                           </span>
                           {d.failed_code_attempts > 0 && (
                             <span className="text-xs font-semibold text-red-600">
-                              {d.failed_code_attempts} failed attempt(s)
+                              {d.failed_code_attempts} {ax.failedAttemptsSuffix}
                             </span>
                           )}
                         </div>
@@ -563,7 +573,7 @@ export function AgentConsoleView({
                             onClick={() => handleSubmitCode(d.order_item_id)}
                             className="px-5 py-2.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
-                            {busyId === d.order_item_id ? 'Verifying...' : 'Submit Code'}
+                            {busyId === d.order_item_id ? ax.verifyingBtn : ex.agent.submitCodeBtn}
                           </button>
                         </div>
                       </div>
@@ -575,7 +585,7 @@ export function AgentConsoleView({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-red-500 hover:text-red-600 cursor-pointer"
                         >
                           <Flag className="w-3.5 h-3.5" />
-                          Report Problem
+                          {ax.reportProblemBtn}
                         </button>
                       </div>
                     </div>
@@ -584,14 +594,14 @@ export function AgentConsoleView({
                   {isPendingApproval && (
                     <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 flex items-center gap-2">
                       <Clock className="w-4 h-4 text-amber-700" />
-                      Code {d.agent_submitted_code} submitted — awaiting final Admin sign-off.
+                      {ax.pendingApprovalMsg.replace('{code}', String(d.agent_submitted_code || ''))}
                     </div>
                   )}
 
                   {isDelivered && (
                     <div className="p-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-xs font-semibold text-[#C2410C] flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4" />
-                      Delivery verified and completed.
+                      {ax.deliveredMsg}
                     </div>
                   )}
                 </div>
@@ -607,7 +617,7 @@ export function AgentConsoleView({
           <div className="bg-white rounded-2xl max-w-md w-full p-6 border border-neutral-200 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-neutral-900">
-                Report Delivery Issue
+                {ax.reportModalTitle}
               </h3>
               <button
                 type="button"
@@ -618,7 +628,7 @@ export function AgentConsoleView({
               </button>
             </div>
             <p className="text-xs text-neutral-600">
-              Submit an issue report directly to Operations Admin so they can coordinate with the buyer or reassign.
+              {ax.reportModalDesc}
             </p>
             <div className="space-y-3">
               <select
@@ -626,19 +636,19 @@ export function AgentConsoleView({
                 onChange={(e) => setFlagReason(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200 bg-white"
               >
-                <option value="">Select problem type...</option>
-                <option value="buyer_not_responding">Buyer not responding</option>
-                <option value="buyer_not_accepting">Buyer refuses to accept delivery</option>
-                <option value="wrong_address">Wrong or unclear address</option>
-                <option value="buyer_not_home">Buyer not home / unreachable</option>
-                <option value="item_damaged">Package appears damaged</option>
-                <option value="other">Other issue</option>
+                <option value="">{ax.selectProblemType}</option>
+                <option value="buyer_not_responding">{ax.reasons.buyer_not_responding}</option>
+                <option value="buyer_not_accepting">{ax.reasons.buyer_not_accepting}</option>
+                <option value="wrong_address">{ax.reasons.wrong_address}</option>
+                <option value="buyer_not_home">{ax.reasons.buyer_not_home}</option>
+                <option value="item_damaged">{ax.reasons.item_damaged}</option>
+                <option value="other">{ax.reasons.other}</option>
               </select>
               <textarea
                 value={flagNote}
                 onChange={(e) => setFlagNote(e.target.value)}
                 rows={3}
-                placeholder="Additional details for Admin..."
+                placeholder={ax.reportDetailsPlaceholder}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-neutral-200"
               />
             </div>
@@ -648,7 +658,7 @@ export function AgentConsoleView({
                 onClick={() => setFlagItemId(null)}
                 className="px-4 py-2 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 cursor-pointer"
               >
-                Cancel
+                {t('cart.cancel')}
               </button>
               <button
                 type="button"
@@ -656,7 +666,7 @@ export function AgentConsoleView({
                 onClick={handleSubmitFlag}
                 className="px-5 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer"
               >
-                {flagBusy ? 'Sending...' : 'Submit Report'}
+                {flagBusy ? ax.sendingBtn : ax.submitReportBtn}
               </button>
             </div>
           </div>

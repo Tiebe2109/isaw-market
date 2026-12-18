@@ -35,6 +35,7 @@ import {
 } from '../lib/firebase';
 import { useI18n, type LanguageCode } from '../lib/i18n';
 import { useFormTranslations } from '../lib/formTranslations';
+import { tPlace, tStatus, useExtraTranslations } from '../lib/amharicHelpers';
 import type { AppView } from './Navbar';
 
 interface AccountModalProps {
@@ -85,6 +86,8 @@ export function AccountModal({
   const { lang, setLang, t, languages } = useI18n();
   const ft = useFormTranslations();
   const f = ft.forms;
+  const extra = useExtraTranslations();
+  const isAm = lang === 'am';
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
   const [userTab, setUserTab] = useState<'notifications' | 'profile'>('notifications');
 
@@ -413,27 +416,27 @@ export function AccountModal({
     if (r === 'admin') {
       return (
         <span className="inline-flex items-center gap-1 text-[#C2410C] font-semibold">
-          <Shield className="w-3.5 h-3.5" /> Operations Admin
+          <Shield className="w-3.5 h-3.5" /> {extra.account.roleAdmin}
         </span>
       );
     }
     if (r === 'agent') {
       return (
         <span className="inline-flex items-center gap-1 text-blue-700 font-semibold">
-          <Truck className="w-3.5 h-3.5" /> Delivery Agent
+          <Truck className="w-3.5 h-3.5" /> {extra.account.roleAgent}
         </span>
       );
     }
     if (r === 'seller' || user?.shop) {
       return (
         <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
-          <Store className="w-3.5 h-3.5" /> Buyer &amp; Shop Owner
+          <Store className="w-3.5 h-3.5" /> {isAm ? 'ገዢ እና የሱቅ ባለቤት' : 'Buyer & Shop Owner'}
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1 text-neutral-700 font-semibold">
-        <UserIcon className="w-3.5 h-3.5" /> Standard Account
+        <UserIcon className="w-3.5 h-3.5" /> {isAm ? 'መደበኛ መለያ' : 'Standard Account'}
       </span>
     );
   };
@@ -452,7 +455,8 @@ export function AccountModal({
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-4">
                 <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-                  iSaw <span className="text-[#FB923C]">market</span>
+                  {extra.brand.firstWord}{' '}
+                  <span className="text-[#FB923C]">{extra.brand.secondWord}</span>
                 </span>
                 <button
                   type="button"
@@ -480,27 +484,27 @@ export function AccountModal({
                 <div className="flex items-start gap-3">
                   <ShieldCheck className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-semibold text-white">Trade Assurance Escrow</div>
+                    <div className="font-semibold text-white">{t('vp.escrowTitle')}</div>
                     <div className="text-slate-300 leading-relaxed mt-0.5">
-                      Payments stay protected until your 6-character handoff code is confirmed.
+                      {t('vp.escrowDesc')}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Truck className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-semibold text-white">Addis &amp; Regional Dispatch</div>
+                    <div className="font-semibold text-white">{t('vp.logisticsLabel')}</div>
                     <div className="text-slate-300 leading-relaxed mt-0.5">
-                      Doorstep fleet delivery across Addis sub-cities and major regional hubs.
+                      {t('vp.logisticsDesc')}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Store className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-semibold text-white">Wholesale &amp; Storefronts</div>
+                    <div className="font-semibold text-white">{t('vp.chatTitle')}</div>
                     <div className="text-slate-300 leading-relaxed mt-0.5">
-                      Request bulk supplier quotes or launch your own shop anytime.
+                      {t('vp.chatDesc')}
                     </div>
                   </div>
                 </div>
@@ -509,7 +513,10 @@ export function AccountModal({
 
             <div className="pt-4 border-t border-white/15 flex items-center gap-2 text-[11px] text-slate-300">
               <MapPin className="w-3.5 h-3.5 text-[#FB923C] shrink-0" />
-              <span className="truncate">Addis Ababa · Dire Dawa · Hawassa · Bahir Dar</span>
+              <span className="truncate">
+                {tPlace('Addis Ababa', lang)} · {tPlace('Dire Dawa', lang)} ·{' '}
+                {tPlace('Hawassa', lang)} · {tPlace('Bahir Dar', lang)}
+              </span>
             </div>
           </div>
 
@@ -604,7 +611,7 @@ export function AccountModal({
                         autoComplete="username"
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="0912345678 or you@example.com"
+                        placeholder={isAm ? '0912345678 ወይም ኢሜይል' : '0912345678 or you@example.com'}
                         className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] focus-visible:ring-2 focus-visible:ring-[#EA580C]/15 transition-colors"
                       />
                     </div>
@@ -666,7 +673,7 @@ export function AccountModal({
                         autoComplete="name"
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
-                        placeholder="Abebe Kebede"
+                        placeholder={isAm ? 'አበበ ከበደ' : 'Abebe Kebede'}
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
@@ -696,7 +703,7 @@ export function AccountModal({
                         autoComplete="email"
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="you@example.com"
+                        placeholder={isAm ? 'ኢሜይል አድራሻ' : 'you@example.com'}
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C] transition-colors"
                       />
                     </div>
@@ -720,7 +727,11 @@ export function AccountModal({
 
                   <p className="text-[11px] text-neutral-500">
                     {regRole === 'agent'
-                      ? 'Fleet couriers pick up parcels from shops and confirm buyer 6-character codes.'
+                      ? isAm
+                        ? 'የመላኪያ መልእክተኞች እሽጎችን ከሱቆች ተረክበው የገዢውን ባለ 6-ፊደል ኮድ ያረጋግጣሉ።'
+                        : 'Fleet couriers pick up parcels from shops and confirm buyer 6-character codes.'
+                      : isAm
+                      ? 'ከማንኛውም ሱቅ ይግዙ እንዲሁም በሻጭ ማዕከል የራስዎን የተረጋገጠ ሱቅ ይክፈቱ።'
                       : 'Shop from any store and open your own verified shop anytime in Seller Hub.'}
                   </p>
 
@@ -736,7 +747,7 @@ export function AccountModal({
                       >
                         {REGIONS.map((r) => (
                           <option key={r} value={r}>
-                            {r}
+                            {tPlace(r, lang)}
                           </option>
                         ))}
                       </select>
@@ -752,7 +763,7 @@ export function AccountModal({
                         type="text"
                         value={regPickupAddress}
                         onChange={(e) => setRegPickupAddress(e.target.value)}
-                        placeholder="Bole, Edna Mall Area, Building 2F Shop #12"
+                        placeholder={f.regPickupLabel}
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
@@ -850,9 +861,17 @@ export function AccountModal({
                 {user.name}
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5 truncate">
-                {`${user.role.toUpperCase()} · ${
+                {`${
+                  user.role === 'admin'
+                    ? extra.account.roleAdmin
+                    : user.role === 'agent'
+                    ? extra.account.roleAgent
+                    : extra.account.roleBuyerSeller
+                } · ${
                   user.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
                     ? user.phone
+                    : isAm
+                    ? 'ስልክ ቁጥር አልተጨመረም'
                     : 'Phone not added yet'
                 }${user.email ? ` · ${user.email}` : ''}`}
               </p>
@@ -911,7 +930,7 @@ export function AccountModal({
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-semibold text-neutral-500">
-                  Recent Dispatch & Order Alerts
+                  {isAm ? 'የቅርብ ጊዜ የመላኪያና የትዕዛዝ ማሳወቂያዎች' : 'Recent Dispatch & Order Alerts'}
                 </span>
                 <button
                   type="button"
@@ -966,7 +985,7 @@ export function AccountModal({
                 >
                   {languages.map((opt) => (
                     <option key={opt.code} value={opt.code}>
-                      {opt.nativeName} ({opt.englishName})
+                      {isAm ? opt.nativeName : `${opt.nativeName} (${opt.englishName})`}
                     </option>
                   ))}
                 </select>
@@ -974,22 +993,30 @@ export function AccountModal({
 
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-500">Account Role</span>
+                  <span className="text-neutral-500">{isAm ? 'የመለያ ደረጃ' : 'Account Role'}</span>
                   {roleBadge(user.role)}
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-500">Registered Phone</span>
+                  <span className="text-neutral-500">{isAm ? 'የተመዘገበ ስልክ' : 'Registered Phone'}</span>
                   <span className="font-mono font-semibold text-neutral-900">
                     {user.phone && !user.phone.startsWith('google:') && !user.phone.startsWith('firebase:')
                       ? user.phone
+                      : isAm
+                      ? 'ገና አልተጨመረም'
                       : 'Not set yet'}
                   </span>
                 </div>
                 {(user.auth_provider === 'google' || user.auth_provider === 'firebase') && (
                   <div className="flex items-center justify-between">
-                    <span className="text-neutral-500">Sign-In Method</span>
+                    <span className="text-neutral-500">{isAm ? 'የመግቢያ ዘዴ' : 'Sign-In Method'}</span>
                     <span className="font-semibold text-[#C2410C]">
-                      {user.auth_provider === 'google' ? 'Google Account' : 'Firebase Email'}
+                      {user.auth_provider === 'google'
+                        ? isAm
+                          ? 'የጉግል መለያ'
+                          : 'Google Account'
+                        : isAm
+                        ? 'የኢሜይል መለያ'
+                        : 'Firebase Email'}
                     </span>
                   </div>
                 )}
@@ -1000,7 +1027,7 @@ export function AccountModal({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
                     <Bot className="w-4 h-4 text-[#C2410C] shrink-0" />
-                    Telegram Bot Alerts
+                    {isAm ? 'የቴሌግራም ቦት ማሳወቂያዎች' : 'Telegram Bot Alerts'}
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
@@ -1012,15 +1039,25 @@ export function AccountModal({
                     {tgMe?.linked
                       ? tgMe.telegram_username
                         ? `@${tgMe.telegram_username}`
+                        : isAm
+                        ? 'ተገናኝቷል'
                         : 'Connected'
+                      : isAm
+                      ? 'አልተገናኘም'
                       : 'Not Linked'}
                   </span>
                 </div>
                 <p className="text-[11px] text-neutral-600 leading-relaxed">
                   {user.role === 'admin'
-                    ? 'Receive instant order, payment proof, and bypass alerts and run /pending or /verify directly on Telegram.'
+                    ? isAm
+                      ? 'የትዕዛዝ፣ የክፍያ ደረሰኝ እና የመድረክ ጥሰት ማሳወቂያዎችን በቴሌግራም በቀጥታ ያግኙ።'
+                      : 'Receive instant order, payment proof, and bypass alerts and run /pending or /verify directly on Telegram.'
                     : user.shop
-                    ? 'Get instant order & 6-character code updates as a buyer, plus Escrow funding, inquiries & payout alerts for your shop.'
+                    ? isAm
+                      ? 'የትዕዛዝ እና ባለ 6-ፊደል ኮድ ማሳወቂያዎችን እንዲሁም የሱቅዎን የአደራ ክፍያ መልዕክቶች በቴሌግራም ያግኙ።'
+                      : 'Get instant order & 6-character code updates as a buyer, plus Escrow funding, inquiries & payout alerts for your shop.'
+                    : isAm
+                    ? 'የትዕዛዝ ማረጋገጫዎችን፣ የመልእክተኛ ጉዞ መረጃን እና ባለ 6-ፊደል መረከቢያ ኮድ በቴሌግራም ያግኙ።'
                     : 'Get instant order confirmations, courier en-route updates, and your 6-character handoff code on Telegram.'}
                 </p>
 
@@ -1032,7 +1069,7 @@ export function AccountModal({
                       onClick={() => void loadTelegramMe()}
                       className="text-[11px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
                     >
-                      Refresh Status
+                      {isAm ? 'ሁኔታ አድስ' : 'Refresh Status'}
                     </button>
                     <button
                       type="button"
@@ -1040,7 +1077,7 @@ export function AccountModal({
                       onClick={handleUnlinkTelegram}
                       className="px-3 py-1.5 rounded-lg border border-neutral-200 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-50"
                     >
-                      {tgBusy ? 'Updating...' : 'Disconnect Telegram'}
+                      {tgBusy ? (isAm ? 'በማዘመን ላይ...' : 'Updating...') : isAm ? 'ቴሌግራምን አቋርጥ' : 'Disconnect Telegram'}
                     </button>
                   </div>
                 ) : (
@@ -1052,7 +1089,7 @@ export function AccountModal({
                       className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] text-xs font-semibold hover:bg-[#FFF7ED] cursor-pointer disabled:opacity-50"
                     >
                       <Bot className="w-3.5 h-3.5" />
-                      {tgBusy ? 'Generating Link...' : 'Connect Telegram Bot'}
+                      {tgBusy ? (isAm ? 'ሊንክ በመፍጠር ላይ...' : 'Generating Link...') : isAm ? 'የቴሌግራም ቦት አገናኝ' : 'Connect Telegram Bot'}
                     </button>
                     {tgLink && (
                       <div className="p-2.5 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1.5 text-[11px]">
@@ -1063,12 +1100,12 @@ export function AccountModal({
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:underline"
                           >
-                            Open @{tgLink.bot_username} on Telegram{' '}
+                            {isAm ? `@${tgLink.bot_username} በቴሌግራም ክፈት` : `Open @${tgLink.bot_username} on Telegram`}{' '}
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ) : (
                           <div className="text-neutral-600">
-                            Open the iSaw market Telegram bot and send this command:
+                            {isAm ? 'የአይሶው ገበያ ቴሌግራም ቦትን ከፍተው ይህን ትዕዛዝ ይላኩ፦' : 'Open the iSaw market Telegram bot and send this command:'}
                           </div>
                         )}
                         <div className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded border border-neutral-200">
@@ -1121,8 +1158,8 @@ export function AccountModal({
                             {user.shop.shop_name}
                           </div>
                           <div className="text-[11px] text-neutral-600 truncate">
-                            {user.shop.city}
-                            {user.shop.subcity_region ? ` · ${user.shop.subcity_region}` : ''}
+                            {tPlace(user.shop.city, lang)}
+                            {user.shop.subcity_region ? ` · ${tPlace(user.shop.subcity_region, lang)}` : ''}
                           </div>
                         </div>
                       </div>
@@ -1133,7 +1170,7 @@ export function AccountModal({
                             : 'bg-neutral-200 text-neutral-700'
                         }`}
                       >
-                        {user.shop.status}
+                        {tStatus(user.shop.status, lang)}
                       </span>
                     </div>
                     <button
@@ -1144,17 +1181,19 @@ export function AccountModal({
                       }}
                       className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                     >
-                      Open Seller Hub &amp; Manage Shop
+                      {isAm ? 'የሻጭ ማዕከልን ክፈት እና ሱቅ አስተዳድር' : 'Open Seller Hub & Manage Shop'}
                     </button>
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
                       <Store className="w-4 h-4 text-amber-700 shrink-0" />
-                      Want to sell on iSaw market?
+                      {isAm ? 'በአይሶው ገበያ መሸጥ ይፈልጋሉ?' : 'Want to sell on iSaw market?'}
                     </div>
                     <p className="text-[11px] text-neutral-600 leading-relaxed">
-                      Open your own verified shop using this same account. Keep shopping as a buyer while listing products for fleet pickup.
+                      {isAm
+                        ? 'በዚሁ መለያ የራስዎን የተረጋገጠ ሱቅ ይክፈቱ። እንደ ገዢ እየተገበያዩ ምርቶችን ለመላኪያ ያዘጋጁ።'
+                        : 'Open your own verified shop using this same account. Keep shopping as a buyer while listing products for fleet pickup.'}
                     </p>
                     <button
                       type="button"
@@ -1164,7 +1203,7 @@ export function AccountModal({
                       }}
                       className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] cursor-pointer"
                     >
-                      Create Your Shop
+                      {isAm ? 'ሱቅዎን ይፍጠሩ' : 'Create Your Shop'}
                     </button>
                   </div>
                 )
@@ -1202,7 +1241,7 @@ export function AccountModal({
                   type="email"
                   value={profEmail}
                   onChange={(e) => setProfEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={isAm ? 'ኢሜይል አድራሻ' : 'you@example.com'}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -1219,7 +1258,7 @@ export function AccountModal({
                   >
                     {REGIONS.map((r) => (
                       <option key={r} value={r}>
-                        {r}
+                        {tPlace(r, lang)}
                       </option>
                     ))}
                   </select>
@@ -1235,7 +1274,7 @@ export function AccountModal({
                     type="text"
                     value={profPickupAddress}
                     onChange={(e) => setProfPickupAddress(e.target.value)}
-                    placeholder="Kirkos, Africa Ave, Tech Plaza 2F Shop #14"
+                    placeholder={f.profPickupLabel}
                     className="w-full px-3.5 py-2 text-sm rounded-lg border border-neutral-200 focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>

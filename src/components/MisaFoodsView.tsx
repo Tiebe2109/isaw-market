@@ -23,8 +23,10 @@ import type {
   MisaWalletMetrics,
   User,
 } from '../types';
-import { apiFetch } from '../lib/api';
+import { apiFetch, formatETB } from '../lib/api';
 import { useFormTranslations } from '../lib/formTranslations';
+import { useI18n, type LanguageCode } from '../lib/i18n';
+import { useExtraTranslations, tPlace, tPaymentMethod } from '../lib/amharicHelpers';
 import mesobImg from '../assets/images/misa_shared_mesob_1797562046971.jpg';
 import shiroImg from '../assets/images/misa_shiro_claypot_1797562047261.jpg';
 import beyaynetuImg from '../assets/images/misa_beyaynetu_plate_1797562049706.jpg';
@@ -56,10 +58,10 @@ const ADDIS_SUBCITIES = [
   'Lemi Kura',
 ];
 
-function formatShortDate(value: string): string {
+function formatShortDate(value: string, lang: LanguageCode): string {
   const parsed = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString('en-US', {
+  return parsed.toLocaleDateString(lang === 'am' ? 'am-ET' : 'en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -84,6 +86,9 @@ function WalletCardVisual({
   metrics: MisaWalletMetrics;
   totalRemainingEtb: number;
 }) {
+  const { lang } = useI18n();
+  const extra = useExtraTranslations();
+  const w = extra.misa;
   const greenWidth = Math.max(0, Math.min(100, metrics.green_percent));
   const redWidth = 100 - greenWidth;
   const isPaid = metrics.remaining_days > 0;
@@ -116,7 +121,7 @@ function WalletCardVisual({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-widest text-white/80">
-                iSaw Wallet Card · {paymentMode === 'equb' ? 'Equb Mode' : 'Single Payer'}
+                {paymentMode === 'equb' ? w.walletHeaderEqub : w.walletHeaderSingle}
               </div>
               <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight mt-0.5">
                 {teamName}
@@ -132,10 +137,10 @@ function WalletCardVisual({
               >
                 <CreditCard className="w-3.5 h-3.5 shrink-0" />
                 {metrics.card_state === 'green_full'
-                  ? 'PAID · FULL GREEN'
+                  ? w.paidFullGreen
                   : metrics.card_state === 'green_partial'
-                  ? 'ACTIVE · SHRINKING GREEN'
-                  : 'UNPAID · FULL RED'}
+                  ? w.activeShrinking
+                  : w.unpaidFullRed}
               </span>
             </div>
           </div>
@@ -143,24 +148,24 @@ function WalletCardVisual({
           {/* Card Code & Balance */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
             <div>
-              <div className="text-[11px] text-white/75 uppercase tracking-wider">Card Serial</div>
+              <div className="text-[11px] text-white/75 uppercase tracking-wider">{w.cardSerial}</div>
               <div className="font-mono text-sm sm:text-base font-bold tracking-wider mt-0.5 tabular-nums">
                 {cardCode}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-white/75 uppercase tracking-wider">Days Funded</div>
+              <div className="text-[11px] text-white/75 uppercase tracking-wider">{w.daysFunded}</div>
               <div className="font-mono text-xl font-bold mt-0.5 tabular-nums">
                 {metrics.remaining_days} / {planDays}{' '}
-                <span className="text-xs font-sans font-medium text-white/80">days left</span>
+                <span className="text-xs font-sans font-medium text-white/80">{w.daysLeft}</span>
               </div>
             </div>
             <div className="sm:text-right">
               <div className="text-[11px] text-white/75 uppercase tracking-wider">
-                Team Card Value
+                {w.teamCardValue}
               </div>
               <div className="font-mono text-xl font-bold mt-0.5 tabular-nums">
-                {totalRemainingEtb.toLocaleString()} ETB
+                {formatETB(totalRemainingEtb, lang)}
               </div>
             </div>
           </div>
@@ -169,10 +174,10 @@ function WalletCardVisual({
           <div className="bg-slate-950/60 border border-white/15 rounded-xl p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
               <span className="text-emerald-300">
-                Green (Paid): {greenWidth}% ({metrics.remaining_days}d)
+                {w.greenPaid} {greenWidth}% ({metrics.remaining_days}{w.daysShortSuffix})
               </span>
               <span className="text-red-300">
-                Red (Used / Due): {redWidth}%
+                {w.redUsedDue} {redWidth}%
               </span>
             </div>
             <div className="w-full h-3.5 rounded-full overflow-hidden flex bg-red-700 border border-white/20">
@@ -186,11 +191,9 @@ function WalletCardVisual({
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/80">
-              <span>Holder: {ownerLabel}</span>
+              <span>{w.holderPrefix} {ownerLabel}</span>
               <span>
-                {metrics.remaining_days === 0
-                  ? 'Card is 100% Red — pay plan or Equb round to refill Green'
-                  : 'Each daily order reduces Green slice until final day reaches 100% Red'}
+                {metrics.remaining_days === 0 ? w.redEmptyHint : w.greenShrinkHint}
               </span>
             </div>
           </div>
@@ -206,8 +209,21 @@ export function MisaFoodsView({
   onOpenAccount,
   onToast,
 }: MisaFoodsViewProps) {
+  const { lang } = useI18n();
   const ft = useFormTranslations();
+  const extra = useExtraTranslations();
   const m = ft.misa;
+  const mExtra = extra.misa;
+
+  const getFoodDisplay = (food: MisaFoodItem) => {
+    const loc = mExtra.foods[food.id as keyof typeof mExtra.foods];
+    return {
+      name: lang === 'am' ? loc?.name || food.name_am : `${food.name_am} · ${food.name_en}`,
+      selectName: lang === 'am' ? loc?.name || food.name_am : `${food.name_am} — ${food.name_en}`,
+      tag: loc?.tag || food.tag,
+      description: loc?.description || food.description,
+    };
+  };
   const [foods, setFoods] = useState<MisaFoodItem[]>([]);
   const [teams, setTeams] = useState<MisaTeam[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
@@ -310,10 +326,10 @@ export function MisaFoodsView({
     try {
       await navigator.clipboard.writeText(code);
       setCopiedCode(true);
-      onToast(`Team invite code ${code} copied`);
+      onToast(`${mExtra.copiedInviteToast} (${code})`);
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
-      onToast(`Invite code: ${code}`);
+      onToast(`${mExtra.invitePromptToast} ${code}`);
     }
   };
 
@@ -339,7 +355,7 @@ export function MisaFoodsView({
       setSelectedTeamId(res.team.id);
       setSetupPanel('none');
       setSpecificPlace('');
-      onToast(`Team created (${res.team.team_code}) — share the code or add up to 4 teammates!`);
+      onToast(`${mExtra.teamCreatedToast} (${res.team.team_code})`);
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -354,7 +370,7 @@ export function MisaFoodsView({
     }
     const clean = joinCode.trim().toUpperCase();
     if (!clean) {
-      onToast('Enter a team invite code (e.g. MISA-4821)', 'err');
+      onToast(m.joinFormSubtitle, 'err');
       return;
     }
     setBusyAction('lookup');
@@ -363,7 +379,7 @@ export function MisaFoodsView({
         `/api/misa/teams/lookup/${encodeURIComponent(clean)}`
       );
       setLookupResult(info);
-      onToast(`Found "${info.team_name}" at ${info.location_name}`);
+      onToast(`${mExtra.foundTeamToast} "${info.team_name}" · ${tPlace(info.location_name, lang)}`);
     } catch (err) {
       setLookupResult(null);
       onToast((err as Error).message, 'err');
@@ -392,7 +408,7 @@ export function MisaFoodsView({
       setSetupPanel('none');
       setJoinCode('');
       setLookupResult(null);
-      onToast(`Joined "${res.team.team_name}"!`);
+      onToast(`${mExtra.joinedTeamToast} (${res.team.team_name})`);
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -419,7 +435,7 @@ export function MisaFoodsView({
       setAddMemberName('');
       setAddMemberPhone('');
       await loadData();
-      onToast('Teammate added and iSaw Wallet Card issued');
+      onToast(mExtra.teammateAddedToast);
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -460,7 +476,7 @@ export function MisaFoodsView({
       preferred_food_id: foods[idx % foods.length].id,
     }));
     await handleUpdateSettings({ member_selections: memberSelections });
-    onToast(`Assigned ${activeTeam.members.length} different 150 ETB dishes across your team!`);
+    onToast(mExtra.mixedDishesToast);
   };
 
   const handlePayWallet = async (scope: 'team_plan' | 'equb_round' | 'member', memberId?: number) => {
@@ -484,10 +500,10 @@ export function MisaFoodsView({
       setTeams((prev) => prev.map((t) => (t.id === res.team.id ? res.team : t)));
       onToast(
         scope === 'equb_round'
-          ? 'Equb turn paid — all 5 iSaw Wallet Cards turned Green!'
+          ? mExtra.equbPaidToast
           : scope === 'member'
-          ? 'Member card funded (+1 day Green)'
-          : `Team plan funded (${payDays} days) — iSaw Wallet Card is Green!`
+          ? mExtra.memberFundedToast
+          : mExtra.teamFundedToast
       );
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -513,9 +529,9 @@ export function MisaFoodsView({
       });
       setTeams((prev) => prev.map((t) => (t.id === res.team.id ? res.team : t)));
       if (res.unlocked_free_meal) {
-        onToast(`Order ${res.order_code} placed! 5-Day Streak completed — 1 FREE 150 ETB Meal unlocked for Team Creator!`);
+        onToast(`${res.order_code} · ${mExtra.streakUnlockedToast}`);
       } else {
-        onToast(`Group lunch order ${res.order_code} placed — Green wallet balance updated!`);
+        onToast(`${res.order_code} · ${mExtra.orderPlacedToast}`);
       }
     } catch (err) {
       onToast((err as Error).message, 'err');
@@ -538,7 +554,7 @@ export function MisaFoodsView({
         body: JSON.stringify({ food_id: rewardFoodId }),
       });
       setTeams((prev) => prev.map((t) => (t.id === res.team.id ? res.team : t)));
-      onToast(`Free meal (${res.reward_code}) dispatched to team creator ${res.delivered_to}!`);
+      onToast(`${mExtra.freeRewardDispatchedToast} (${res.reward_code} · ${res.delivered_to})`);
     } catch (err) {
       onToast((err as Error).message, 'err');
     } finally {
@@ -581,19 +597,27 @@ export function MisaFoodsView({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
               <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
                 <div className="text-[11px] font-medium text-slate-500">{m.dishPrice}</div>
-                <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">150 ETB</div>
+                <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">
+                  {formatETB(150, lang)}
+                </div>
               </div>
               <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
                 <div className="text-[11px] font-medium text-slate-500">{m.teamDaily}</div>
-                <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">5 Members</div>
+                <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">
+                  5 {mExtra.membersCountSuffix}
+                </div>
               </div>
               <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
                 <div className="text-[11px] font-medium text-slate-500">{m.recommendedDistance}</div>
-                <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">~100 m</div>
+                <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">
+                  {lang === 'am' ? '~100 ሜ' : '~100 m'}
+                </div>
               </div>
               <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3">
                 <div className="text-[11px] font-medium text-[#C2410C]">{m.freeMeal}</div>
-                <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">1 Free</div>
+                <div className="font-mono text-lg font-bold text-[#C2410C] tabular-nums">
+                  1 {mExtra.freeLabel}
+                </div>
               </div>
             </div>
 
@@ -633,12 +657,12 @@ export function MisaFoodsView({
           <div className="lg:col-span-5 h-64 lg:h-full min-h-[260px] bg-slate-100 relative">
             <img
               src={mesobImg}
-              alt="Five Ethiopian lunch dishes served together on one shared Mesob"
+              alt={m.mesobModeTitle}
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent text-white flex items-center justify-between text-xs">
               <span className="font-semibold">{m.mesobModeTitle} · {m.separateModeTitle}</span>
-              <span className="font-mono font-bold tabular-nums">750 ETB</span>
+              <span className="font-mono font-bold tabular-nums">{formatETB(750, lang)}</span>
             </div>
           </div>
         </div>
@@ -669,7 +693,7 @@ export function MisaFoodsView({
                 >
                   {ADDIS_SUBCITIES.map((sc) => (
                     <option key={sc} value={sc}>
-                      {sc}
+                      {tPlace(sc, lang)}
                     </option>
                   ))}
                 </select>
@@ -765,7 +789,7 @@ export function MisaFoodsView({
                 type="text"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="MISA-1234"
+                placeholder={lang === 'am' ? 'ሚሳ-1234' : 'MISA-1234'}
                 className="w-full px-3.5 py-2.5 text-sm font-mono uppercase rounded-lg border border-slate-200 focus:outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -785,14 +809,14 @@ export function MisaFoodsView({
                 <div>
                   <div className="text-sm font-bold text-[#0F172A]">{lookupResult.team_name}</div>
                   <div className="text-xs text-slate-600">
-                    {lookupResult.creator_name} · {lookupResult.location_name} ·{' '}
+                    {lookupResult.creator_name} · {tPlace(lookupResult.location_name, lang)} ·{' '}
                     <span className="font-mono font-semibold tabular-nums">
                       {lookupResult.member_count}/{lookupResult.max_members}
                     </span>
                   </div>
                 </div>
                 <span className="text-[11px] font-medium text-slate-500">
-                  ~100m
+                  {lang === 'am' ? '~100 ሜ' : '~100m'}
                 </span>
               </div>
 
@@ -807,7 +831,7 @@ export function MisaFoodsView({
                 >
                   {foods.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.name_am} — {f.name_en} (150 ETB)
+                      {getFoodDisplay(f).selectName} ({formatETB(150, lang)})
                     </option>
                   ))}
                 </select>
@@ -867,19 +891,19 @@ export function MisaFoodsView({
 
               <span className="inline-flex items-center gap-1 text-xs text-slate-600">
                 <MapPin className="w-3.5 h-3.5 text-[#EA580C]" />
-                <span>{activeTeam.location_name}</span>
+                <span>{tPlace(activeTeam.location_name, lang)}</span>
               </span>
             </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-                {activeTeam.members.length}/5 Members (Recommended ~100m)
+                {activeTeam.members.length}/5 {mExtra.membersRecommended}
               </span>
               <button
                 type="button"
                 onClick={() => void loadData()}
                 className="p-2 rounded-lg border border-slate-200 hover:border-[#EA580C] text-slate-600 cursor-pointer"
-                aria-label="Refresh team"
+                aria-label={extra.seller.refreshBtn}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -893,7 +917,7 @@ export function MisaFoodsView({
               <WalletCardVisual
                 cardCode={`ISAW-WC-${activeTeam.team_code.replace('MISA-', '')}-TEAM`}
                 teamName={activeTeam.team_name}
-                ownerLabel={`${activeTeam.creator_name} (Creator)`}
+                ownerLabel={`${activeTeam.creator_name} (${mExtra.creatorRole})`}
                 paymentMode={activeTeam.payment_mode}
                 planDays={activeTeam.plan_days}
                 metrics={activeTeam.wallet_card}
@@ -908,7 +932,7 @@ export function MisaFoodsView({
                       {m.teamRosterTitle} ({activeTeam.members.length}/5)
                     </h3>
                     <p className="text-xs text-slate-500">
-                      {activeTeam.location_name} · ~100m
+                      {tPlace(activeTeam.location_name, lang)} · {lang === 'am' ? '~100 ሜ' : '~100m'}
                     </p>
                   </div>
                 </div>
@@ -948,7 +972,7 @@ export function MisaFoodsView({
                             )}
                             {isEqubNext && (
                               <div className="text-[10px] font-semibold text-[#C2410C] mt-0.5">
-                                Equb #{activeTeam.equb_round}
+                                {m.equbRotation} #{activeTeam.equb_round}
                               </div>
                             )}
                           </div>
@@ -963,11 +987,11 @@ export function MisaFoodsView({
                               }
                             >
                               {mem.remaining_days > 0
-                                ? `GREEN ${mem.green_percent}% (${mem.remaining_days}/${activeTeam.plan_days}d)`
-                                : 'RED 100%'}
+                                ? `${mExtra.greenBadge} ${mem.green_percent}% (${mem.remaining_days}/${activeTeam.plan_days}${mExtra.daysShortSuffix})`
+                                : `${mExtra.redBadge} 100%`}
                             </span>
                             <span className="font-mono text-slate-600">
-                              {mem.remaining_etb} ETB
+                              {formatETB(mem.remaining_etb, lang)}
                             </span>
                           </div>
                           <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-red-600">
@@ -997,13 +1021,13 @@ export function MisaFoodsView({
                             >
                               {foods.map((f) => (
                                 <option key={f.id} value={f.id}>
-                                  {f.name_am} ({f.name_en})
+                                  {getFoodDisplay(f).name}
                                 </option>
                               ))}
                             </select>
                           ) : (
                             <span className="text-xs font-medium text-slate-700 truncate">
-                              {dish ? `${dish.name_am} (${dish.name_en})` : mem.preferred_food_id}
+                              {dish ? getFoodDisplay(dish).name : mem.preferred_food_id}
                             </span>
                           )}
                           <button
@@ -1012,7 +1036,7 @@ export function MisaFoodsView({
                             onClick={() => void handlePayWallet('member', mem.id)}
                             className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-[#0F172A] hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer disabled:opacity-50"
                           >
-                            +1d (150 ETB)
+                            +1{mExtra.perDayAddBtn} ({formatETB(150, lang)})
                           </button>
                         </div>
                       </div>
@@ -1028,7 +1052,7 @@ export function MisaFoodsView({
                         {m.addToTeamBtn} #{activeTeam.members.length + 1} ({activeTeam.members.length}/5)
                       </div>
                       <span className="text-[11px] font-medium text-slate-500">
-                        ~100m
+                        {lang === 'am' ? '~100 ሜ' : '~100m'}
                       </span>
                     </div>
 
@@ -1057,7 +1081,7 @@ export function MisaFoodsView({
                           >
                             {foods.map((f) => (
                               <option key={f.id} value={f.id}>
-                                {f.name_am} — {f.name_en}
+                                {getFoodDisplay(f).selectName}
                               </option>
                             ))}
                           </select>
@@ -1076,7 +1100,7 @@ export function MisaFoodsView({
                       </form>
                     ) : (
                       <p className="text-xs text-slate-600">
-                        Share invite code <span className="font-mono font-bold">{activeTeam.team_code}</span> so teammates can join using their own accounts.
+                        {mExtra.invitePromptToast} <span className="font-mono font-bold">{activeTeam.team_code}</span>
                       </p>
                     )}
                   </div>
@@ -1144,8 +1168,8 @@ export function MisaFoodsView({
                       onChange={(e) => setPayMethod(e.target.value as 'Telebirr' | 'CBE')}
                       className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
                     >
-                      <option value="Telebirr">Telebirr</option>
-                      <option value="CBE">CBE Birr</option>
+                      <option value="Telebirr">{tPaymentMethod('Telebirr', lang)}</option>
+                      <option value="CBE">{tPaymentMethod('CBE Birr', lang)}</option>
                     </select>
                   </div>
                 </div>
@@ -1171,11 +1195,10 @@ export function MisaFoodsView({
                     >
                       {busyAction?.startsWith('pay:equb')
                         ? ft.submitting
-                        : `${m.payEqubBtn} #${activeTeam.equb_round} (${(
-                            payDays *
-                            Math.max(1, activeTeam.members.length) *
-                            150
-                          ).toLocaleString()} ETB)`}
+                        : `${m.payEqubBtn} #${activeTeam.equb_round} (${formatETB(
+                            payDays * Math.max(1, activeTeam.members.length) * 150,
+                            lang
+                          )})`}
                     </button>
                   </div>
                 ) : (
@@ -1187,11 +1210,10 @@ export function MisaFoodsView({
                   >
                     {busyAction?.startsWith('pay:team_plan')
                       ? ft.saving
-                      : `${m.paySingleBtn} · ${payDays}d (${(
-                          payDays *
-                          Math.max(1, activeTeam.members.length) *
-                          150
-                        ).toLocaleString()} ETB)`}
+                      : `${m.paySingleBtn} · ${payDays}${mExtra.daysShortSuffix} (${formatETB(
+                          payDays * Math.max(1, activeTeam.members.length) * 150,
+                          lang
+                        )})`}
                   </button>
                 )}
               </div>
@@ -1204,7 +1226,7 @@ export function MisaFoodsView({
                     <span>{m.orderPanelTitle}</span>
                   </h3>
                   <span className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
-                    750 ETB
+                    {formatETB(750, lang)}
                   </span>
                 </div>
 
@@ -1259,7 +1281,7 @@ export function MisaFoodsView({
                             #{mem.slot_number} {mem.member_name}
                           </span>
                           <span className="font-semibold text-[#0F172A] truncate shrink-0">
-                            {dish ? `${dish.name_am} · ${dish.name_en}` : mem.preferred_food_id}
+                            {dish ? getFoodDisplay(dish).name : mem.preferred_food_id}
                           </span>
                         </div>
                       );
@@ -1271,15 +1293,15 @@ export function MisaFoodsView({
                   <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      +{5 - activeTeam.members.length} ({activeTeam.members.length}/5 · ~100m)
+                      {lang === 'am'
+                        ? `ለቡድን ትዕዛዝ ተጨማሪ ${5 - activeTeam.members.length} አባላትን ያስገቡ (${activeTeam.members.length}/5)`
+                        : `Add ${5 - activeTeam.members.length} more member(s) before ordering (${activeTeam.members.length}/5 · ~100m)`}
                     </span>
                   </div>
                 ) : activeTeam.wallet_card.remaining_days < 1 ? (
                   <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      0 days left — Red Card
-                    </span>
+                    <span>{mExtra.redCardAlert}</span>
                   </div>
                 ) : null}
 
@@ -1333,7 +1355,7 @@ export function MisaFoodsView({
                         <Sparkles className="w-4 h-4" />
                         {activeTeam.available_free_meals} {m.freeMeal}
                       </span>
-                      <span className="font-mono">0 ETB</span>
+                      <span className="font-mono">{formatETB(0, lang)}</span>
                     </div>
                     <select
                       value={rewardFoodId}
@@ -1342,7 +1364,7 @@ export function MisaFoodsView({
                     >
                       {foods.map((f) => (
                         <option key={f.id} value={f.id}>
-                          {f.name_am} — {f.name_en}
+                          {getFoodDisplay(f).selectName}
                         </option>
                       ))}
                     </select>
@@ -1370,11 +1392,11 @@ export function MisaFoodsView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3">
               <h3 className="font-display text-base font-bold text-[#0F172A]">
-                Recent Team Lunch &amp; Reward Orders
+                {mExtra.recentOrdersHeading}
               </h3>
               {activeTeam.orders.length === 0 ? (
                 <p className="text-xs text-slate-500 py-6 text-center">
-                  No daily orders placed yet. Fund the iSaw Wallet Card and place Day #1 lunch above.
+                  {mExtra.noOrdersYet}
                 </p>
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -1383,18 +1405,29 @@ export function MisaFoodsView({
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-mono font-bold text-[#0F172A]">{ord.order_code}</span>
                         <span className="font-mono font-bold tabular-nums text-[#C2410C]">
-                          {ord.is_free_reward ? 'FREE BONUS (0 ETB)' : `${ord.total_etb} ETB`}
+                          {ord.is_free_reward
+                            ? `${mExtra.freeBonusLabel} (${formatETB(0, lang)})`
+                            : formatETB(ord.total_etb, lang)}
                         </span>
                       </div>
                       <div className="text-xs text-slate-600">
                         {ord.is_free_reward
-                          ? `Creator Bonus delivered to ${ord.delivery_to_name} (${ord.delivery_location})`
-                          : `Day #${ord.day_number} · ${
-                              ord.service_mode === 'mesob' ? '5 Foods in 1 Mesob' : '5 Separate Plates'
-                            } · ${ord.delivery_location}`}
+                          ? `${mExtra.creatorBonusDelivered} · ${ord.delivery_to_name} (${tPlace(ord.delivery_location, lang)})`
+                          : `${mExtra.dayPrefix} #${ord.day_number} · ${
+                              ord.service_mode === 'mesob' ? m.mesobModeTitle : m.separateModeTitle
+                            } · ${tPlace(ord.delivery_location, lang)}`}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        {ord.items.map((it) => `${it.member_name}: ${it.food_name_en}`).join(' · ')}
+                        {ord.items
+                          .map((it) => {
+                            const f = foodMap.get(it.food_id);
+                            const foodLabel = f
+                              ? getFoodDisplay(f).name
+                              : (mExtra.foods as Record<string, { name: string }>)[it.food_id]?.name ||
+                                it.food_name_en;
+                            return `${it.member_name}: ${foodLabel}`;
+                          })
+                          .join(' · ')}
                       </div>
                     </div>
                   ))}
@@ -1404,11 +1437,11 @@ export function MisaFoodsView({
 
             <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3">
               <h3 className="font-display text-base font-bold text-[#0F172A]">
-                iSaw Wallet Card Activity Ledger
+                {mExtra.ledgerHeading}
               </h3>
               {activeTeam.transactions.length === 0 ? (
                 <p className="text-xs text-slate-500 py-6 text-center">
-                  No wallet transactions yet.
+                  {mExtra.noTransactionsYet}
                 </p>
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -1419,7 +1452,7 @@ export function MisaFoodsView({
                           {tx.note || tx.tx_type}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {tx.payment_method} · {formatShortDate(tx.created_at)}
+                          {tPaymentMethod(tx.payment_method, lang)} · {formatShortDate(tx.created_at, lang)}
                         </div>
                       </div>
                       <div className="text-right shrink-0 font-mono font-bold tabular-nums">
@@ -1433,12 +1466,14 @@ export function MisaFoodsView({
                           }
                         >
                           {tx.days_delta > 0
-                            ? `+${tx.days_delta}d`
+                            ? `+${tx.days_delta}${mExtra.daysShortSuffix}`
                             : tx.days_delta < 0
-                            ? `${tx.days_delta}d`
-                            : 'BONUS'}
+                            ? `${tx.days_delta}${mExtra.daysShortSuffix}`
+                            : mExtra.bonusLabel}
                         </div>
-                        <div className="text-[11px] text-slate-600">{tx.amount_etb} ETB</div>
+                        <div className="text-[11px] text-slate-600">
+                          {formatETB(tx.amount_etb, lang)}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1452,33 +1487,18 @@ export function MisaFoodsView({
       {/* When logged in with 0 teams OR signed out: How It Works + 150 ETB Menu */}
       {(!user || (!loading && teams.length === 0)) && (
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2">
-            <ShieldCheck className="w-5 h-5 text-[#EA580C]" />
-            <h3 className="font-display text-base font-bold text-[#0F172A]">
-              Recommended ~100m Proximity
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Form an office, campus, or workshop group of 5 members. Just pick your subcity and building/road—staying within ~100m is recommended for hot delivery, with no GPS required.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2">
-            <CreditCard className="w-5 h-5 text-emerald-600" />
-            <h3 className="font-display text-base font-bold text-[#0F172A]">
-              Green / Red iSaw Wallet Card
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Pay once on Day 1 to fill your iSaw Wallet Card 100% Green (or rotate turns via Equb). Each daily lunch shrinks Green into Red until the final day turns fully Red.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2">
-            <Gift className="w-5 h-5 text-[#C2410C]" />
-            <h3 className="font-display text-base font-bold text-[#0F172A]">
-              5-Day Streak Free Meal
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Keep your 5-member streak alive for 5 days and unlock 1 free 150 ETB dish delivered directly to the team creator.
-            </p>
-          </div>
+          {mExtra.howItWorks.map((card, idx) => {
+            const Icon = idx === 0 ? ShieldCheck : idx === 1 ? CreditCard : Gift;
+            const iconColor =
+              idx === 0 ? 'text-[#EA580C]' : idx === 1 ? 'text-emerald-600' : 'text-[#C2410C]';
+            return (
+              <div key={card.title} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2">
+                <Icon className={`w-5 h-5 ${iconColor}`} />
+                <h3 className="font-display text-base font-bold text-[#0F172A]">{card.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{card.body}</p>
+              </div>
+            );
+          })}
         </section>
       )}
 
@@ -1494,7 +1514,7 @@ export function MisaFoodsView({
             </p>
           </div>
           <div className="text-xs font-mono font-bold text-[#C2410C] tabular-nums">
-            150 ETB · 5× = 750 ETB
+            {mExtra.menuRateHint}
           </div>
         </div>
 
@@ -1555,7 +1575,7 @@ export function MisaFoodsView({
                       {mem.member_name}
                     </div>
                     <div className="text-[11px] font-medium text-[#C2410C] truncate mt-0.5">
-                      {dish ? `${dish.name_am} · ${dish.name_en}` : mem.preferred_food_id}
+                      {dish ? getFoodDisplay(dish).name : mem.preferred_food_id}
                     </div>
                   </button>
                 );
@@ -1567,6 +1587,7 @@ export function MisaFoodsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {foods.map((food) => {
             const imgSrc = IMAGE_BY_KEY[food.image_key] || beyaynetuImg;
+            const foodDisp = getFoodDisplay(food);
             const myMember = activeTeam?.members.find((mem) => user && mem.user_id === user.id);
             const targetMember = activeTeam
               ? activeTeam.members.find((mem) => mem.id === activeSlotId) || myMember || activeTeam.members[0]
@@ -1583,7 +1604,7 @@ export function MisaFoodsView({
                 const canEditTarget = isCreator || (user && targetMember.user_id === user.id);
                 const editableMember = canEditTarget ? targetMember : myMember;
                 if (!editableMember) {
-                  onToast('Only team members can pick dishes for their slot.', 'err');
+                  onToast(mExtra.onlyMembersToast, 'err');
                   return;
                 }
                 void handleUpdateSettings({
@@ -1595,15 +1616,15 @@ export function MisaFoodsView({
                   const nextMember = activeTeam.members[(idx + 1) % activeTeam.members.length];
                   setActiveSlotId(nextMember.id);
                   onToast(
-                    `${food.name_en} → #${editableMember.slot_number} ${editableMember.member_name}`
+                    `${foodDisp.name} → #${editableMember.slot_number} ${editableMember.member_name}`
                   );
                 } else {
-                  onToast(`${food.name_en} → ${editableMember.member_name}`);
+                  onToast(`${foodDisp.name} → ${editableMember.member_name}`);
                 }
               } else {
                 setCreatorFoodId(food.id);
                 if (!activeTeam && user) setSetupPanel('create');
-                onToast(`${food.name_en} (${food.price_etb} ETB)`);
+                onToast(`${foodDisp.name} (${formatETB(food.price_etb, lang)})`);
               }
             };
 
@@ -1617,24 +1638,24 @@ export function MisaFoodsView({
                 <div className="aspect-[16/10] bg-slate-100 overflow-hidden relative">
                   <img
                     src={imgSrc}
-                    alt={food.name_en}
+                    alt={foodDisp.name}
                     className="w-full h-full object-cover"
                     loading="lazy"
                   />
                   <div className="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-slate-950/80 text-white font-mono text-xs font-bold tabular-nums">
-                    {food.price_etb} ETB
+                    {formatETB(food.price_etb, lang)}
                   </div>
                 </div>
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-semibold text-[#C2410C] uppercase tracking-wider">
-                      {food.tag}
+                      {foodDisp.tag}
                     </div>
                     <h3 className="font-display text-base font-bold text-[#0F172A]">
-                      {food.name_am} · {food.name_en}
+                      {foodDisp.name}
                     </h3>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      {food.description}
+                      {foodDisp.description}
                     </p>
                     {assignedMembers.length > 0 && (
                       <div className="text-[11px] font-semibold text-emerald-700 pt-1">
